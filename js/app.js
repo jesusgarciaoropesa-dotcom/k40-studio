@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.0.5";
+  const VERSION = "2.0.6";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -80,7 +80,7 @@
       const busy = S.state === "running" || S.state === "paused";
       $("btnPause").disabled = !busy; $("btnPause").lastChild.textContent = S.state === "paused" ? "Seguir" : "Pausa";
       if (S.state !== "idle") disarm();
-      const bed = S.bed_mm.join("x"); if (bed !== lastBed) { lastBed = bed; dirtyEst(); fitIfFirst(); }
+      const bed = S.bed_mm.join("x"); if (bed !== lastBed) { lastBed = bed; dirtyEst(); sizeStage(); if (!userView) fit(); }
       if (tab === "machine") updateMachineLive();
       $("btnGo").disabled = !!running;
       draw();
@@ -307,19 +307,29 @@
   const cv = $("cv"), ctx = cv.getContext("2d");
   let view = { s: 2, ox: 40, oy: 40 }, dpr = 1, fitted = false;
   function resize() {
+    sizeStage();
     const r = cv.getBoundingClientRect(); dpr = window.devicePixelRatio || 1;
-    cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr)); draw();
+    cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
+    if (!userView && fitted) fit(); else draw();
   }
+  // La mesa ocupa todo su hueco: solo deja sitio a las reglas (arriba e izquierda) y un borde fino.
+  let userView = false;   // si el usuario ha hecho zoom o ha movido la vista, no se reajusta sola
+  const M = { l: 30, t: 22, r: 18, b: 10 };
   function fit() {
-    const r = cv.getBoundingClientRect(), m = 36;
-    view.s = Math.max(0.2, Math.min((r.width - 2 * m) / bedW(), (r.height - 2 * m - 30) / bedH()));
-    view.ox = (r.width - bedW() * view.s) / 2; view.oy = (r.height - bedH() * view.s) / 2 + 6; draw();
+    const r = cv.getBoundingClientRect(); userView = false;
+    view.s = Math.max(0.2, Math.min((r.width - M.l - M.r) / bedW(), (r.height - M.t - M.b) / bedH()));
+    view.ox = M.l + (r.width - M.l - M.r - bedW() * view.s) / 2; view.oy = M.t + (r.height - M.t - M.b - bedH() * view.s) / 2; draw();
+  }
+  // En vertical, el hueco de la mesa se ajusta a su forma y el panel de abajo se queda con el resto.
+  function sizeStage() {
+    const w = $("stage").getBoundingClientRect().width;
+    document.documentElement.style.setProperty("--stageH", Math.round((w - M.l - M.r) * bedH() / bedW() + M.t + M.b) + "px");
   }
   function fitIfFirst() { if (!fitted) { fitted = true; fit(); } }
   const toWorld = (x, y) => [(x - view.ox) / view.s, (y - view.oy) / view.s];
   const toScr = (x, y) => [view.ox + x * view.s, view.oy + y * view.s];
   function viewCenter() { const r = cv.getBoundingClientRect(); const c = toWorld(r.width / 2, r.height / 2); return [clamp(c[0], 0, bedW()), clamp(c[1], 0, bedH())]; }
-  function zoomAt(f, sx, sy) { const [wx, wy] = toWorld(sx, sy); view.s = clamp(view.s * f, 0.15, 80); view.ox = sx - wx * view.s; view.oy = sy - wy * view.s; draw(); }
+  function zoomAt(f, sx, sy) { const [wx, wy] = toWorld(sx, sy); view.s = clamp(view.s * f, 0.15, 80); userView = true; view.ox = sx - wx * view.s; view.oy = sy - wy * view.s; draw(); }
 
   let raf = 0;
   function draw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); }
@@ -504,11 +514,11 @@
     if (gest.kind === "pinch" && pts.size >= 2) {
       const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       const f = d / gest.d, s = clamp(gest.v.s * f, 0.15, 80), wx = (gest.m[0] - gest.v.ox) / gest.v.s, wy = (gest.m[1] - gest.v.oy) / gest.v.s;
-      view.s = s; view.ox = m[0] - wx * s; view.oy = m[1] - wy * s; draw(); return;
+      view.s = s; userView = true; view.ox = m[0] - wx * s; view.oy = m[1] - wy * s; draw(); return;
     }
     const dx = p[0] - gest.start[0], dy = p[1] - gest.start[1];
     if (Math.hypot(dx, dy) > 4) gest.moved = true;
-    if (gest.kind === "pan") { view.ox = gest.ox + dx; view.oy = gest.oy + dy; draw(); }
+    if (gest.kind === "pan") { userView = true; view.ox = gest.ox + dx; view.oy = gest.oy + dy; draw(); }
     else if (gest.kind === "move" && gest.moved) {
       const o = gest.o; o.x = gest.ox + dx / view.s; o.y = gest.oy + dy / view.s;
       snapMove(o); planCache.v = -1; draw(); updObjFields();

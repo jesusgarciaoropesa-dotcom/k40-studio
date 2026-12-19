@@ -1,4 +1,4 @@
-K40 Studio 2.0.5 (19-12-2026)
+K40 Studio 2.0.6 (19-12-2026)
 
 INSTALAR O ACTUALIZAR EN LA TABLET (sin internet ni Netlify)
 1. Borra la carpeta k40_web antigua de Descargas y descomprime esta en su lugar (mismo nombre: k40_web).
@@ -6,7 +6,7 @@ INSTALAR O ACTUALIZAR EN LA TABLET (sin internet ni Netlify)
      cd ~/storage/downloads/k40_web
      python -m http.server 8080
 3. Abre la app K40 (el icono) o Chrome en http://localhost:8080 . Espera a que cargue, ciérrala y ábrela otra vez.
-   Abajo a la izquierda del logo debe poner v2.0.5.
+   Abajo a la izquierda del logo debe poner v2.0.6.
 4. Ya puedes cerrar Termux.
 
 EN EL PC (modo servidor)
