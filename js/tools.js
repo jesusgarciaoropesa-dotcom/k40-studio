@@ -191,5 +191,61 @@
     return out.filter(p => p.length > 3);
   };
 
+  // ------------------------------------------------------------------ foto de la mesa ----
+  // Homografía que lleva 4 puntos a otros 4 (para enderezar una foto hecha en ángulo).
+  X.homography = function (src, dst) {
+    const A = [], b = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = src[i], [u, v] = dst[i];
+      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+      A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+    }
+    const n = 8; // eliminación gaussiana
+    for (let c = 0; c < n; c++) {
+      let piv = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+      [A[c], A[piv]] = [A[piv], A[c]]; [b[c], b[piv]] = [b[piv], b[c]];
+      if (Math.abs(A[c][c]) < 1e-12) throw new Error("Los 4 puntos no pueden estar en línea.");
+      for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < n; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; }
+    }
+    const h = b.map((v, i) => v / A[i][i]); return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
+  };
+  // Endereza la foto: devuelve un lienzo de la mesa (bw × bh mm a pxmm píxeles por mm).
+  // imgPts: 4 puntos en la foto (px); bedPts: los mismos 4 puntos en la mesa (mm).
+  X.warpPhoto = function (img, imgPts, bedPts, bw, bh, pxmm) {
+    const H = X.homography(bedPts, imgPts);        // de mesa (mm) a foto (px)
+    const W = Math.round(bw * pxmm), Hh = Math.round(bh * pxmm);
+    const sc = document.createElement("canvas"); sc.width = img.naturalWidth || img.width; sc.height = img.naturalHeight || img.height;
+    const sg = sc.getContext("2d"); sg.drawImage(img, 0, 0); const sd = sg.getImageData(0, 0, sc.width, sc.height).data, SW = sc.width, SH = sc.height;
+    const out = document.createElement("canvas"); out.width = W; out.height = Hh; const og = out.getContext("2d"), od = og.createImageData(W, Hh), o = od.data;
+    for (let y = 0; y < Hh; y++) {
+      const my = (y + 0.5) / pxmm;
+      for (let x = 0; x < W; x++) {
+        const mx = (x + 0.5) / pxmm, w = H[6] * mx + H[7] * my + 1;
+        const u = (H[0] * mx + H[1] * my + H[2]) / w, v = (H[3] * mx + H[4] * my + H[5]) / w;
+        const i = (y * W + x) * 4;
+        if (u < 0 || v < 0 || u >= SW - 1 || v >= SH - 1) { o[i + 3] = 0; continue; }
+        const x0 = u | 0, y0 = v | 0, fx = u - x0, fy = v - y0, j = (y0 * SW + x0) * 4, j2 = j + SW * 4;
+        for (let c = 0; c < 3; c++) o[i + c] = (sd[j + c] * (1 - fx) + sd[j + 4 + c] * fx) * (1 - fy) + (sd[j2 + c] * (1 - fx) + sd[j2 + 4 + c] * fx) * fy;
+        o[i + 3] = 255;
+      }
+    }
+    og.putImageData(od, 0, 0); return out;
+  };
+  // Textura de madera para la vista realista (se genera una vez).
+  let wood = null;
+  X.wood = function () {
+    if (wood) return wood;
+    const W = 512, H = 512, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"), d = g.createImageData(W, H), a = d.data;
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const ph = Array.from({ length: 6 }, () => rnd() * 6.28);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const t = y / H * 6.28, wav = Math.sin(t * 3 + ph[0]) * 6 + Math.sin(t * 7 + ph[1]) * 2.5 + Math.sin(x / W * 6.28 * 2 + ph[2]) * 3;
+      const ring = Math.sin((y + wav + Math.sin(x / 37 + ph[3]) * 2) / 3.1) * 0.5 + 0.5, fine = rnd() * 0.08;
+      const k = 0.86 + ring * 0.1 - fine;
+      const i = (y * W + x) * 4; a[i] = 214 * k; a[i + 1] = 176 * k; a[i + 2] = 128 * k; a[i + 3] = 255;
+    }
+    g.putImageData(d, 0, 0); wood = c; return c;
+  };
+
   window.KX = X;
 })();

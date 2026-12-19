@@ -76,6 +76,8 @@ header{display:flex;align-items:center;gap:8px;padding:8px 12px;padding-top:max(
 .float button:active,.float button.on{background:rgba(28,25,21,.92)}
 #zoomBox{right:16px;bottom:16px;flex-direction:column}
 #viewBox{left:36px;bottom:16px}
+.float button.on{background:var(--accent,#ff7a1a);color:#1a1209}
+.calib{position:relative;touch-action:none;user-select:none}.calib img{width:100%;display:block;border-radius:10px}.calib .pt{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid #ff7a1a;background:rgba(255,122,26,.18);display:flex;align-items:center;justify-content:center;font:700 14px system-ui;color:#fff;text-shadow:0 1px 2px #000}.calib .pt::after{content:"";position:absolute;width:4px;height:4px;background:#ff7a1a;border-radius:50%}
 #viewBox button span{display:none}
 #hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:1}
 #hint div{pointer-events:auto;text-align:center;max-width:340px;padding:22px;border-radius:18px;background:rgba(28,25,21,.85);border:1px dashed var(--line2)}
@@ -191,7 +193,7 @@ dialog .df{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;borde
     <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
     <symbol id="i-redo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
-    <symbol id="i-repeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></symbol><symbol id="i-tpl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="9" rx="2"/><circle cx="6.5" cy="11.5" r="1.3"/><path d="M9.5 11.5h4"/><path d="M18 4l3 3-3 3"/><path d="M21 7h-5"/></symbol><symbol id="i-frame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-dasharray="3 2.5"><rect x="4" y="5" width="16" height="14" rx="1"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></symbol><symbol id="i-tpl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="9" rx="2"/><circle cx="6.5" cy="11.5" r="1.3"/><path d="M9.5 11.5h4"/><path d="M18 4l3 3-3 3"/><path d="M21 7h-5"/></symbol><symbol id="i-wood" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10c4-2 7 2 11 0s5-1 7 0M3 15c3-1 6 1 9 0s6-2 9 0"/></symbol><symbol id="i-cam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="i-frame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-dasharray="3 2.5"><rect x="4" y="5" width="16" height="14" rx="1"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
@@ -236,6 +238,8 @@ dialog .df{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;borde
     <div class="float" id="coords"></div>
     <div class="float" id="viewBox">
       <button id="btnPath" title="Ver el recorrido del láser"><svg><use href="#i-path"/></svg><span>Recorrido</span></button>
+      <button id="btnReal" title="Vista realista: cómo quedará en madera"><svg><use href="#i-wood"/></svg><span>Realista</span></button>
+      <button id="btnPhoto" title="Foto de la pieza en la mesa"><svg><use href="#i-cam"/></svg><span>Foto</span></button>
     </div>
     <div class="float" id="zoomBox">
       <button id="zIn" aria-label="Acercar">+</button>
@@ -264,6 +268,7 @@ dialog .df{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;borde
   <button id="btnStop">PARAR</button>
 </footer>
 
+<input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="fileIn" accept="*/*" multiple hidden>
 <input type="file" id="projIn" accept="*/*" hidden>
 <dialog id="dlg"><div class="dh"><h3 id="dlgT"></h3><button class="ghost" id="dlgX" aria-label="Cerrar">✕</button></div><div class="db" id="dlgB"></div><div class="df" id="dlgF"></div></dialog>

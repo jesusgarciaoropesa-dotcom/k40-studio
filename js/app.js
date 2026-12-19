@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.2.0";
+  const VERSION = "2.3.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -98,7 +98,7 @@
       { id: uid(), name: "Corte", color: "#ff3b30", mode: "cut", speed: 10, passes: 1, on: true, kerf: 0, tabsN: 0, tabsW: 0.6, tabsOuter: true, inside: true },
     ];
   }
-  let P = newProject(), SRC = {}, sel = null, tab = "obj", showPath = false;
+  let P = newProject(), SRC = {}, sel = null, tab = "obj", showPath = false, realView = false, BG = null;
   function newProject() { return { id: uid(), name: "Sin título", layers: defaultLayers(), objects: [], created: Date.now() }; }
   const layerById = id => P.layers.find(l => l.id === id);
   const layerFor = mode => P.layers.find(l => l.mode === mode) || addLayer(mode);
@@ -518,6 +518,7 @@
     }
     return part._pv.c;
   }
+  const BURN = "#3b2312";
   function drawObjects(g, s, thumb) {
     for (const o of P.objects) {
       if (o.hidden) continue;
@@ -537,16 +538,19 @@
         g.strokeStyle = "#3d7bff"; g.lineWidth = lw; g.stroke();
         g.restore(); continue;
       }
+      const real = realView && !thumb;
       for (const part of o.parts) {
         const L = layerById(part.layer); if (!L) continue;
+        if (real && !L.on) continue;
         g.globalAlpha = L.on ? 1 : 0.28;
         if (part.kind === "img") {
-          const c = imgPreview(o, part, L.color);
-          if (c) { g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, o.w0, o.h0); }
+          const c = imgPreview(o, part, real ? BURN : L.color);
+          if (c) { g.imageSmoothingEnabled = real; if (real) g.globalAlpha = 0.9; g.drawImage(c, 0, 0, o.w0, o.h0); }
         } else {
           g.beginPath();
           for (const p of part.paths) { g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); if (L.mode === "raster") g.closePath(); }
-          if (L.mode === "raster") { g.fillStyle = L.color; g.globalAlpha *= 0.9; g.fill("evenodd"); }
+          if (L.mode === "raster") { g.fillStyle = real ? BURN : L.color; g.globalAlpha *= real ? 0.86 : 0.9; g.fill("evenodd"); }
+          else if (real) { g.strokeStyle = L.mode === "cut" ? "#1b1009" : BURN; g.globalAlpha = L.mode === "cut" ? 0.95 : 0.8; g.lineWidth = Math.max((L.mode === "cut" ? 0.3 : 0.22) / sc, (L.mode === "cut" ? 1.3 : 1) / (s * sc)); g.lineJoin = "round"; g.stroke(); }
           else { g.strokeStyle = L.color; g.lineWidth = lw; g.lineJoin = "round"; g.stroke(); }
         }
         g.globalAlpha = 1;
@@ -572,7 +576,10 @@
     // mesa
     g.save(); g.translate(view.ox, view.oy); g.scale(s, s);
     g.fillStyle = "#221e19"; g.fillRect(0, 0, bw, bh);
+    if (realView && !BG) { g.imageSmoothingEnabled = true; g.drawImage(KX.wood(), 0, 0, bw, bh); }
+    if (BG) { g.imageSmoothingEnabled = true; g.globalAlpha = BG.op; g.drawImage(BG.canvas, 0, 0, bw, bh); g.globalAlpha = 1; }
     const minor = s > 6 ? 1 : s > 2.2 ? 5 : 10;
+    if (!realView) {
     g.beginPath();
     for (let x = 0; x <= bw + 1e-6; x += minor) { g.moveTo(x, 0); g.lineTo(x, bh); }
     for (let y = 0; y <= bh + 1e-6; y += minor) { g.moveTo(0, y); g.lineTo(bw, y); }
@@ -581,6 +588,7 @@
     for (let x = 0; x <= bw + 1e-6; x += 50) { g.moveTo(x, 0); g.lineTo(x, bh); }
     for (let y = 0; y <= bh + 1e-6; y += 50) { g.moveTo(0, y); g.lineTo(bw, y); }
     g.strokeStyle = "rgba(255,255,255,.10)"; g.stroke();
+    }
     g.strokeStyle = "#4a4237"; g.lineWidth = 1.5 / s; g.strokeRect(0, 0, bw, bh);
     drawObjects(g, s, false);
     // recorrido
@@ -652,7 +660,7 @@
   function hitHandle(sx, sy) {
     const o = selObj(); if (!o) return null;
     const rh = rotHandle(o); if (Math.hypot(sx - rh[0], sy - rh[1]) < 24) return { kind: "rot" };
-    if (o.type === "test" || o.type === "box") return null; // prueba y caja van siempre a tamaño real
+    if (o.type === "test" || o.type === "box" || o.type === "marks") return null; // prueba y caja van siempre a tamaño real
     const cs = KG.corners(o).map(p => toScr(p[0], p[1]));
     for (let i = 0; i < 4; i++) if (Math.hypot(sx - cs[i][0], sy - cs[i][1]) < 24) return { kind: "corner", i };
     return null;
@@ -1306,6 +1314,59 @@
   $("zOut").onclick = () => { const r = cv.getBoundingClientRect(); zoomAt(0.8, r.width / 2, r.height / 2); };
   $("zFit").onclick = fit;
   $("btnPath").onclick = () => { showPath = !showPath; $("btnPath").classList.toggle("on", showPath); draw(); };
+  $("btnReal").onclick = () => { realView = !realView; $("btnReal").classList.toggle("on", realView); for (const o of P.objects) for (const p of o.parts) p._pv = null; draw(); if (realView) toast("Vista realista: así quedará grabado (aproximado)"); };
+  // ---- foto de la pieza en la mesa ----
+  $("btnPhoto").onclick = async () => {
+    if (!BG) { $("photoIn").click(); return; }
+    const r = await dialog("Foto de la mesa", `<label class="f"><span>Transparencia de la foto <b id="phV">${Math.round(BG.op * 100)}%</b></span><input id="phO" type="range" min="15" max="100" value="${Math.round(BG.op * 100)}"></label>
+      <p class="muted" style="margin:0;font-size:13px">Coloca el diseño encima de la pieza que ves en la foto. Si mueves la pieza, haz otra foto.</p>`,
+      [{ label: "Quitar foto", value: "off" }, { label: "Ajustar puntos", value: "calib" }, { label: "Nueva foto", value: "new" }, { label: "Listo", cls: "primary", value: null }], b => {
+        b.querySelector("#phO").oninput = e => { BG.op = +e.target.value / 100; LS.set("photoOp", BG.op); b.querySelector("#phV").textContent = e.target.value + "%"; draw(); };
+      });
+    if (r === "off") { BG = null; $("btnPhoto").classList.remove("on"); draw(); }
+    else if (r === "new") $("photoIn").click();
+    else if (r === "calib") calibPhoto(BG.img);
+  };
+  $("photoIn").onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    try { const url = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(f); }); calibPhoto(await loadImage(url)); }
+    catch (er) { toast("No se pudo abrir la foto: " + er.message, true); }
+  };
+  async function calibPhoto(img) {
+    const bw = bedW(), bh = bedH(), m = 10;
+    const REFS = { corners: [[0, 0], [bw, 0], [bw, bh], [0, bh]], crosses: [[m, m], [bw - m, m], [bw - m, bh - m], [m, bh - m]] };
+    let pts = LS.get("photoPts", [[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]]), ref = LS.get("photoRef", "corners");
+    const r = await dialog("Ajustar la foto", `<p class="muted" style="margin:0;font-size:14px">Arrastra los 4 puntos naranjas a <b id="phWhat">${ref === "corners" ? "las 4 esquinas de la zona de trabajo" : "las 4 cruces de referencia"}</b>, en orden: 1 arriba a la izquierda, 2 arriba a la derecha, 3 abajo a la derecha y 4 abajo a la izquierda (según el láser, no según la foto).</p>
+      <div class="calib" id="phBox"><img src="${img.src}" alt="">${[0, 1, 2, 3].map(i => `<div class="pt" data-p="${i}">${i + 1}</div>`).join("")}</div>
+      <label class="f"><span>Los puntos son</span><select id="phRef"><option value="corners" ${ref === "corners" ? "selected" : ""}>Las esquinas de la zona de trabajo (0,0 y ${bw},${bh})</option><option value="crosses" ${ref === "crosses" ? "selected" : ""}>Cruces de referencia (a ${m} mm de cada esquina)</option></select></label>
+      <button id="phMarks" class="ghost">Añadir las cruces de referencia a la mesa para grabarlas</button>`,
+      [{ label: "Cancelar", value: null }, { label: "Usar la foto", cls: "primary", value: "ok" }], b => {
+        const box = b.querySelector("#phBox"), els = [...box.querySelectorAll(".pt")];
+        const place = () => els.forEach((el, i) => { el.style.left = pts[i][0] * 100 + "%"; el.style.top = pts[i][1] * 100 + "%"; });
+        place();
+        els.forEach((el, i) => {
+          el.onpointerdown = ev => { ev.preventDefault(); el.setPointerCapture(ev.pointerId); el.onpointermove = mv => { const rc = box.getBoundingClientRect(); pts[i] = [clamp((mv.clientX - rc.left) / rc.width, 0, 1), clamp((mv.clientY - rc.top) / rc.height, 0, 1)]; place(); }; };
+          el.onpointerup = () => { el.onpointermove = null; };
+        });
+        b.querySelector("#phRef").onchange = e => { ref = e.target.value; b.querySelector("#phWhat").textContent = ref === "corners" ? "las 4 esquinas de la zona de trabajo" : "las 4 cruces de referencia"; };
+        b.querySelector("#phMarks").onclick = () => { addRefMarks(m); toast("Cruces añadidas en la capa de línea. Grábalas en un cartón fijo a la mesa."); };
+      });
+    if (r !== "ok") return;
+    LS.set("photoPts", pts); LS.set("photoRef", ref);
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    try {
+      const pxmm = Math.min(5, 1600 / Math.max(bw, bh));
+      const canvas = KX.warpPhoto(img, pts.map(q => [q[0] * iw, q[1] * ih]), REFS[ref], bw, bh, pxmm);
+      BG = { canvas, img, op: LS.get("photoOp", 0.85) }; $("btnPhoto").classList.add("on"); draw();
+      toast("Foto colocada. Ahora pon el diseño encima de la pieza.");
+    } catch (e) { toast(e.message, true); }
+  }
+  function addRefMarks(m) {
+    const bw = bedW(), bh = bedH(), c = 4, pts = [[m, m], [bw - m, m], [bw - m, bh - m], [m, bh - m]], paths = [];
+    for (const [x, y] of pts) { paths.push([[x - c, y], [x + c, y]]); paths.push([[x, y - c], [x, y + c]]); }
+    const o = baseObj("marks", "Cruces de referencia", bw, bh); o.parts.push({ layer: layerFor("line").id, kind: "paths", paths, cls: "line" });
+    P.objects.push(o); sel = o.id; commit(); renderPanel(); draw();
+  }
   document.addEventListener("keydown", e => {
     if (e.target.closest("input,textarea,select,dialog")) return;
     const o = selObj(), k = e.key, mod = e.ctrlKey || e.metaKey;
