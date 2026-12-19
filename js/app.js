@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.6.1";
+  const VERSION = "2.7.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -797,6 +797,13 @@
       g.font = "600 12px system-ui"; const tw = g.measureText(label).width + 16;
       g.fillStyle = "rgba(20,18,15,.9)"; roundRect(g, bx - tw / 2, by + 10, tw, 24, 12); g.fill(); g.fillStyle = "#f2ece1"; g.textAlign = "center"; g.fillText(label, bx, by + 26); g.textAlign = "left";
     }
+    // puntos guardados (soportes fijos)
+    for (const q of savedPts()) {
+      const [px, py] = toScr(q.x, q.y); g.strokeStyle = "#5ac8fa"; g.fillStyle = "#5ac8fa"; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(px - 7, py); g.lineTo(px + 7, py); g.moveTo(px, py - 7); g.lineTo(px, py + 7); g.stroke();
+      g.beginPath(); g.arc(px, py, 3, 0, 7); g.fill();
+      g.font = "600 11px system-ui"; g.fillText(q.name, px + 7, py - 6);
+    }
     // cabezal
     if (S.state !== "disconnected" && !S.lost) {
       const [px, py] = toScr(S.x_mm, S.y_mm); g.strokeStyle = "#ff7a1a"; g.lineWidth = 1.6;
@@ -1239,6 +1246,36 @@
   // ---- Máquina ----
   let jogStep = LS.get("jog", 10), anchor = LS.get("anchor", 0);
   const ANCHORS = ["Arriba a la izquierda", "Arriba al centro", "Arriba a la derecha", "Centro a la izquierda", "Centro", "Centro a la derecha", "Abajo a la izquierda", "Abajo al centro", "Abajo a la derecha"];
+  // ---- puntos guardados: posiciones fijas de la mesa (soportes, plantillas de sujeción...) ----
+  const savedPts = () => LS.get("points", []);
+  const setPts = l => { LS.set("points", l); draw(); };
+  async function pointDialog(q) {
+    q = q || { name: "Soporte " + (savedPts().length + 1), x: r1(S.x_mm || 0), y: r1(S.y_mm || 0) };
+    const r = await dialog(q.id ? "Cambiar punto" : "Nuevo punto", `<label class="f"><span>Nombre</span><input id="ptN" value="${esc(q.name)}"></label>
+      <div class="g2">${num("ptX", "X (mm)", q.x, 'step="0.1" min="0"')}${num("ptY", "Y (mm)", q.y, 'step="0.1" min="0"')}</div>
+      ${!S.lost && S.state !== "disconnected" ? `<button id="ptHere" class="ghost">Usar donde está ahora el cabezal (X ${r1(S.x_mm)} · Y ${r1(S.y_mm)})</button>` : ""}`,
+      [{ label: "Cancelar", value: null }, { label: "Guardar", cls: "primary", value: () => ({ name: $("ptN").value.trim() || "Punto", x: clamp(+$("ptX").value || 0, 0, bedW()), y: clamp(+$("ptY").value || 0, 0, bedH()) }) }],
+      b => { const h = b.querySelector("#ptHere"); if (h) h.onclick = () => { b.querySelector("#ptX").value = r1(S.x_mm); b.querySelector("#ptY").value = r1(S.y_mm); }; });
+    if (!r) return;
+    const l = savedPts();
+    if (q.id) { const i = l.findIndex(z => z.id === q.id); if (i >= 0) l[i] = Object.assign(l[i], r); } else l.push(Object.assign({ id: uid() }, r));
+    setPts(l); renderPanel();
+  }
+  async function gotoPoint(q) {
+    if (S.state !== "idle") { toast("Conecta el láser primero.", true); return; }
+    if (S.lost) { toast("Primero pulsa ⌂ (casa) para que la app sepa dónde está el cabezal.", true); return; }
+    await act(() => api("/goto", { x_mm: q.x, y_mm: q.y })); toast("Cabezal en «" + q.name + "»");
+  }
+  // coloca el diseño (o lo seleccionado) con su punto elegido en la cuadrícula justo en el punto guardado
+  function placeAtPoint(q) {
+    const o = selObj(), objs = o ? [o] : P.objects.filter(z => !z.hidden);
+    if (!objs.length) { toast("No hay nada en la mesa.", true); return; }
+    const box = objs.map(z => KG.objBox(z)).reduce((a, b) => KG.unionBox(a, b), null);
+    const ax = box.x + box.w * (anchor % 3) / 2, ay = box.y + box.h * Math.floor(anchor / 3) / 2;
+    for (const z of objs) { z.x += q.x - ax; z.y += q.y - ay; }
+    planCache.v = -1; commit(); draw(); renderPanel();
+    toast(`Colocado en «${q.name}» (${ANCHORS[anchor].toLowerCase()}). Pulsa Marco para comprobarlo.`);
+  }
   function placeAtHead() {
     const o = selObj(), objs = o ? [o] : P.objects.filter(q => !q.hidden);
     if (!objs.length) { toast("No hay nada en la mesa.", true); return; }
@@ -1275,6 +1312,11 @@
         ${S.lost ? `<div class="warnbox" style="font-size:13px">El cabezal se ha soltado o movido a mano. Ponlo donde quieras y pulsa el botón: el punto elegido del diseño empezará justo ahí.</div>` : ""}
         <button class="primary" data-m="place" ${off || !P.objects.some(o => !o.hidden) ? "disabled" : ""}>${S.lost ? "El cabezal está aquí: empezar en este punto" : "Colocar " + (selObj() ? "«" + esc(selObj().name) + "»" : "todo el diseño") + " aquí"}</button>
         <p class="muted" style="margin:0;font-size:12px">Puedes llevarlo a mano con «Soltar motores» o con las flechas. Después pulsa Marco para comprobarlo antes de grabar.</p></div>
+      <div class="card"><h4>Puntos guardados</h4>
+        <p class="muted" style="margin:0;font-size:13px">Para soportes fijos en la mesa: guarda su posición una vez y luego lleva el cabezal o coloca el diseño ahí con un toque. Usa el punto de la cuadrícula de arriba (esquina, centro...).</p>
+        ${savedPts().length ? savedPts().map(q => `<div class="ptrow"><div class="grow"><b>${esc(q.name)}</b><br><small class="muted">X ${r1(q.x)} · Y ${r1(q.y)}</small></div>
+          <button data-pt="go" data-id="${q.id}" ${off ? "disabled" : ""}>Ir</button><button data-pt="place" data-id="${q.id}">Colocar aquí</button><button data-pt="edit" data-id="${q.id}" title="Cambiar">✎</button><button data-pt="del" data-id="${q.id}" class="danger" title="Borrar">✕</button></div>`).join("") : `<div class="empty" style="padding:8px">Aún no hay puntos.</div>`}
+        <button data-pt="new">+ Guardar un punto</button></div>
       <div class="card"><h4>Mesa</h4>${cfg ? `<div class="g2">${num("mW", "Ancho (mm)", cfg.bed_w, 'min="50"')}${num("mH", "Alto (mm)", cfg.bed_h, 'min="50"')}</div>
         <label class="f"><span>Placa</span><select id="mB"><option value="LASER-M2" ${cfg.board === "LASER-M2" ? "selected" : ""}>M2 Nano (la habitual del K40)</option><option value="LASER-M3" ${cfg.board === "LASER-M3" ? "selected" : ""}>M3 Nano</option></select></label>`
         : `<p class="muted" style="margin:0;font-size:13px">Mesa de ${bedW()} × ${bedH()} mm (la decide el servidor del PC).</p>`}
@@ -1283,6 +1325,14 @@
   function updateMachineLive() { const p = $("mPos"); if (p) p.textContent = S.state === "disconnected" ? "" : S.lost ? "posición sin fijar" : `X ${S.x_mm.toFixed(1)} · Y ${S.y_mm.toFixed(1)}`; const m = $("mMsg"); if (m) m.textContent = (LABEL[S.state] || "") + (S.message && S.state !== "idle" ? " · " + S.message : "") + (S.progress && S.state === "running" ? " · " + S.progress : ""); }
   function bindMachine() {
     const b = $("pbody"); updateMachineLive();
+    b.querySelectorAll("[data-pt]").forEach(x => x.onclick = () => {
+      const a = x.dataset.pt, q = savedPts().find(z => z.id === x.dataset.id);
+      if (a === "new") pointDialog(null);
+      else if (a === "go") gotoPoint(q);
+      else if (a === "place") placeAtPoint(q);
+      else if (a === "edit") pointDialog(q);
+      else if (a === "del") { if (!x.classList.contains("armed")) { x.classList.add("armed"); x.textContent = "¿Borrar?"; setTimeout(() => x.isConnected && renderPanel(), 3000); return; } setPts(savedPts().filter(z => z.id !== q.id)); renderPanel(); }
+    });
     b.querySelectorAll("[data-an]").forEach(x => x.onclick = () => { anchor = +x.dataset.an; LS.set("anchor", anchor); renderPanel(); });
     b.querySelectorAll("[data-js]").forEach(x => x.onclick = () => { jogStep = +x.dataset.js; LS.set("jog", jogStep); renderPanel(); });
     b.querySelectorAll("[data-j]").forEach(x => x.onclick = () => { const [dx, dy] = x.dataset.j.split(",").map(Number); act(() => api("/jog", { dx_mm: dx * jogStep, dy_mm: dy * jogStep })); });

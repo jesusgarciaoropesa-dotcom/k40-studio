@@ -1,6 +1,6 @@
 /* Guarda la aplicación en la tablet para que funcione sin internet después de la primera vez.
    v2: al instalarse guarda TODOS los archivos de la app (también las fuentes); los de pyodide se guardan al usarse. */
-const CACHE = "k40studio-v2.6.1";
+const CACHE = "k40studio-v2.7.0";
 const APP = ["./", "index.html", "manifest.webmanifest", "icon.svg", "k40usb.js", "direct.js",
   "js/app.js", "js/geom.js", "js/raster.js", "js/text.js", "js/jobs.js", "js/tools.js", "lib/qrcode.js", "lib/clipper.js", "lib/opentype.min.js",
   "fonts/abril.woff", "fonts/allura.woff", "fonts/amatic.woff", "fonts/anton.woff", "fonts/baloo.woff", "fonts/bebas.woff", "fonts/bungee.woff", "fonts/caveat.woff", "fonts/cinzel.woff", "fonts/dancing.woff", "fonts/fredoka.woff", "fonts/gotica.woff", "fonts/greatvibes.woff", "fonts/kaushan.woff", "fonts/lobster.woff", "fonts/marker.woff", "fonts/merriweather.woff", "fonts/montserrat.woff", "fonts/oswald.woff", "fonts/pixel.woff", "fonts/playfair.woff", "fonts/poppins.woff", "fonts/righteous.woff", "fonts/sacramento.woff", "fonts/sairastencil.woff", "fonts/sans.woff", "fonts/satisfy.woff", "fonts/script.woff", "fonts/serif.woff", "fonts/stardos.woff", "fonts/stencil.woff",
