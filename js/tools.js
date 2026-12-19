@@ -135,7 +135,7 @@
     if (t.icon && t.icon !== "none" && ICON[t.icon]) {
       const bw = x1 - x0, bh = y1 - y0, hasText = (t.text || "").trim().length > 0;
       let ix, iy, is;
-      if (t.iconPos === "top") { is = Math.min(bh * (hasText ? 0.42 : 0.9), bw * 0.6); ix = x0 + (bw - is) / 2; iy = y0; if (hasText) y0 += is + gap * 0.6; }
+      if (t.iconPos === "top") { is = Math.min(bh * (hasText ? 0.42 : 0.9), bw * (hasText ? 0.6 : 0.9)); ix = x0 + (bw - is) / 2; iy = y0; if (hasText) y0 += is + gap * 0.6; }
       else { is = Math.min(bh * 0.8, bw * (hasText ? 0.3 : 0.9)); iy = y0 + (bh - is) / 2; if (t.iconPos === "right") { ix = x1 - is; if (hasText) x1 -= is + gap; } else { ix = x0; if (hasText) x0 += is + gap; } }
       if (!hasText) { ix = x0 + (bw - is) / 2; iy = y0 + (bh - is) / 2; }
       out.icon = ICON[t.icon](is, is).map(p => p.map(q => [q[0] + ix, q[1] + iy]));
@@ -165,11 +165,23 @@
     let outer = o.filter(p => C.Clipper.Orientation(p));               // solo el borde exterior, sin agujeros
     let res = fromC(outer), holes = [];
     if (opt.ring) {
-      const bb = KG.bbox(res), rd = opt.ringD || 5, R = rd / 2 + 3;
-      const cx = opt.ring === "top" ? bb.x + bb.w / 2 : bb.x - R * 0.45, cy = opt.ring === "top" ? bb.y - R * 0.45 : bb.y + bb.h / 2;
-      const merged = union(res.concat([circle(cx, cy, R)]), C.PolyFillType.pftNonZero).filter(p => C.Clipper.Orientation(p));
-      res = fromC(merged);
-      holes.push(circle(opt.ring === "top" ? cx : cx - 0.6, opt.ring === "top" ? cy - 0.6 : cy, rd / 2));
+      // la anilla se engancha en el punto real del borde más arriba (o más a la izquierda),
+      // el más cercano al centro, para que siempre quede unida al contorno
+      const bb = KG.bbox(res), rd = opt.ringD || 5, R = rd / 2 + 3, top = opt.ring === "top";
+      const all = []; for (const p of res) for (const q of p) all.push(q);
+      const ext = top ? Math.min(...all.map(q => q[1])) : Math.min(...all.map(q => q[0]));
+      const cand = all.filter(q => (top ? q[1] : q[0]) <= ext + Math.max(1, R * 0.4));
+      const mid = top ? bb.x + bb.w / 2 : bb.y + bb.h / 2;
+      const pt = cand.reduce((a, q) => Math.abs((top ? q[0] : q[1]) - mid) < Math.abs((top ? a[0] : a[1]) - mid) ? q : a, cand[0]);
+      let ok = false;
+      for (const f of [0.45, 0.3, 0.15, 0]) {
+        const cx = top ? pt[0] : pt[0] - R * f, cy = top ? pt[1] - R * f : pt[1];
+        const merged = union(res.concat([circle(cx, cy, R)]), C.PolyFillType.pftNonZero).filter(p => C.Clipper.Orientation(p));
+        if (merged.length <= outer.length) {   // ha quedado unida: no hay una pieza más
+          res = fromC(merged); holes.push(circle(top ? cx : cx - 0.6, top ? cy - 0.6 : cy, rd / 2)); ok = true; break;
+        }
+      }
+      if (!ok) throw new Error("No he podido unir la anilla al contorno: prueba con más distancia o con la anilla en otro lado.");
     }
     return res.map(p => KG.simplify(p, 0.03)).concat(holes);
   };
