@@ -1,0 +1,30 @@
+K40 Studio 2.0.5 (19-12-2026)
+
+INSTALAR O ACTUALIZAR EN LA TABLET (sin internet ni Netlify)
+1. Borra la carpeta k40_web antigua de Descargas y descomprime esta en su lugar (mismo nombre: k40_web).
+2. Abre Termux y escribe:
+     cd ~/storage/downloads/k40_web
+     python -m http.server 8080
+3. Abre la app K40 (el icono) o Chrome en http://localhost:8080 . Espera a que cargue, ciérrala y ábrela otra vez.
+   Abajo a la izquierda del logo debe poner v2.0.5.
+4. Ya puedes cerrar Termux.
+
+EN EL PC (modo servidor)
+Copia a la carpeta static de k40_bridge: index.html, sw.js, manifest.webmanifest y las carpetas js, lib y fonts
+(sustituyendo index.html). La parte en Python (py/) no cambia.
+
+QUÉ HAY NUEVO
+- Mesa táctil: arrastra con un dedo, acerca y aleja con dos, puntos naranjas para cambiar el tamaño y el de arriba para girar.
+  Se pega a los bordes y al centro de la mesa. En el ordenador: rueda para zoom, flechas, Supr, Ctrl+Z/Y, Ctrl+D.
+- Abre cualquier archivo: PNG, JPG, SVG, DXF y proyectos .k40 (también arrastrándolos en el ordenador). Varios a la vez.
+- Capas como en LightBurn: Corte, Línea y Relleno e imagen, cada una con su velocidad y pasadas, encendidas o apagadas,
+  en el orden que quieras. Puedes añadir más capas.
+- Texto con 4 letras (incluida una de plantilla para cortar), formas (rectángulo, redondeado, círculo, polígono, estrella, corazón)
+  y repetir en cuadrícula.
+- Imagen: 9 tramados (Jarvis, Stucki, Floyd, Atkinson, Sierra, Bayer, semitono, blanco y negro, tal cual), brillo, contraste,
+  gamma, nitidez, umbral e invertir, con vista previa al momento.
+- Corte: primero lo de dentro, recorridos más cortos, kerf (ancho del corte) y puentes.
+- Prueba de material: cuadrícula de velocidades × pasadas con los números grabados; guarda el mejor cuadro como material.
+- Mis materiales: guarda y aplica ajustes por material.
+- Proyectos: se guardan solos; lista con miniaturas, duplicar, borrar, exportar e importar .k40.
+- Deshacer y rehacer, recorrido del láser en pantalla, tiempo estimado, barra de progreso con lo que queda, número de versión.

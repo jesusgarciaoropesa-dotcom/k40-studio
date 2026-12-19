@@ -1,0 +1,1064 @@
+/* app.js — K40 Studio v2: pantalla, mesa táctil, capas, proyectos y control del láser.
+   Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
+(function () {
+  "use strict";
+  const VERSION = "2.0.5";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const LS = { get(k, d) { try { const v = localStorage.getItem("k40s_" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("k40s_" + k, JSON.stringify(v)); } catch (e) {} } };
+
+  // ======================================================== avisos y diálogos ====
+  let toastT = null;
+  function toast(t, err) { const e = $("toast"); e.textContent = t; e.className = "show" + (err ? " err" : ""); clearTimeout(toastT); toastT = setTimeout(() => e.className = "", err ? 5200 : 2600); }
+  function dialog(title, body, buttons, onOpen) {
+    return new Promise(res => {
+      const d = $("dlg"); $("dlgT").textContent = title; $("dlgB").innerHTML = body; const f = $("dlgF"); f.innerHTML = "";
+      let done = false; const finish = v => { if (done) return; done = true; d.close(); res(v); };
+      (buttons || [{ label: "Cerrar", value: null }]).forEach(b => {
+        const el = document.createElement("button"); el.textContent = b.label; if (b.cls) el.className = b.cls;
+        el.onclick = () => { if (b.check && b.check() === false) return; finish(b.value !== undefined ? (typeof b.value === "function" ? b.value() : b.value) : null); };
+        f.appendChild(el);
+      });
+      f.style.display = buttons && buttons.length === 0 ? "none" : "";
+      $("dlgX").onclick = () => finish(null); d.oncancel = e => { e.preventDefault(); finish(null); };
+      d.showModal(); if (onOpen) onOpen($("dlgB"), finish);
+    });
+  }
+  async function ask(title, label, value) {
+    return dialog(title, `<label class="f"><span>${esc(label)}</span><input id="askIn" value="${esc(value || "")}"></label>`,
+      [{ label: "Cancelar", value: null }, { label: "Aceptar", cls: "primary", value: () => $("askIn").value.trim() }],
+      b => { const i = b.querySelector("#askIn"); i.focus(); i.select(); i.onkeydown = e => { if (e.key === "Enter") $("dlgF").lastChild.click(); }; });
+  }
+  function menu(anchor, items) {
+    document.querySelectorAll(".menu").forEach(m => m.remove());
+    const m = document.createElement("div"); m.className = "menu";
+    for (const it of items) {
+      if (it === "-") { m.appendChild(document.createElement("hr")); continue; }
+      const b = document.createElement("button"); b.innerHTML = it.label; if (it.disabled) b.disabled = true;
+      b.onclick = () => { m.remove(); it.act(); }; m.appendChild(b);
+    }
+    document.body.appendChild(m);
+    const r = anchor.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+    m.style.left = clamp(r.left, 8, innerWidth - mw - 8) + "px";
+    m.style.top = (r.bottom + mh + 8 < innerHeight ? r.bottom + 6 : Math.max(8, r.top - mh - 6)) + "px";
+    setTimeout(() => document.addEventListener("pointerdown", function h(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener("pointerdown", h, true); } }, true), 0);
+  }
+
+  // ======================================================== conexión con el láser ====
+  let MODE = null, S = { state: "disconnected", bed_mm: [300, 200], x_mm: 0, y_mm: 0 };
+  async function api(path, body) {
+    if (MODE === "usb") return K40Direct.api(path, body === undefined ? {} : body);
+    const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error((j && j.detail) ? (typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail)) : ("Error " + r.status));
+    return j;
+  }
+  async function detectMode() {
+    if (new URLSearchParams(location.search).get("modo") === "usb") return "usb";
+    try { const c = new AbortController(), t = setTimeout(() => c.abort(), 1500); const r = await fetch("/status", { signal: c.signal }); clearTimeout(t); const j = await r.json(); if (r.ok && j && j.state) return "server"; } catch (e) {}
+    return "usb";
+  }
+  const LABEL = { disconnected: "Desconectado", idle: "Listo", running: "Trabajando", paused: "En pausa", error: "Error" };
+  let lastBed = "";
+  async function poll() {
+    try {
+      S = await api("/status"); showStatus();
+    } catch (e) { $("dot").className = "dot error"; $("stTxt").textContent = "Sin conexión"; }
+  }
+  function showStatus() {
+    {
+      $("dot").className = "dot " + S.state;
+      $("stTxt").textContent = LABEL[S.state] + (S.simulation ? " (simulación)" : "");
+      $("pos").textContent = S.state === "disconnected" ? "" : S.lost ? "Posición sin fijar" : `X ${S.x_mm.toFixed(1)}  Y ${S.y_mm.toFixed(1)}`;
+      const off = S.state === "disconnected" || S.state === "error";
+      $("btnConn").querySelector("span").textContent = off ? "Conectar" : "Desconectar";
+      $("btnConn").classList.toggle("primary", off);
+      const busy = S.state === "running" || S.state === "paused";
+      $("btnPause").disabled = !busy; $("btnPause").lastChild.textContent = S.state === "paused" ? "Seguir" : "Pausa";
+      if (S.state !== "idle") disarm();
+      const bed = S.bed_mm.join("x"); if (bed !== lastBed) { lastBed = bed; dirtyEst(); fitIfFirst(); }
+      if (tab === "machine") updateMachineLive();
+      $("btnGo").disabled = !!running;
+      draw();
+    }
+  }
+  const bedW = () => S.bed_mm[0], bedH = () => S.bed_mm[1];
+
+  // ======================================================== proyecto ====
+  const LAYER_COLORS = ["#ff3b30", "#3d7bff", "#e8e2d6", "#2ecc71", "#ffb020", "#c56cf0", "#18c8d8", "#ff6fa8"];
+  const MODES = { cut: "Corte", line: "Línea", raster: "Relleno e imagen" };
+  function defaultLayers() {
+    return [
+      { id: uid(), name: "Imagen y relleno", color: "#e8e2d6", mode: "raster", speed: 100, passes: 1, on: true, step: 4 },
+      { id: uid(), name: "Grabado de línea", color: "#3d7bff", mode: "line", speed: 40, passes: 1, on: true },
+      { id: uid(), name: "Corte", color: "#ff3b30", mode: "cut", speed: 10, passes: 1, on: true, kerf: 0, tabsN: 0, tabsW: 0.6, tabsOuter: true, inside: true },
+    ];
+  }
+  let P = newProject(), SRC = {}, sel = null, tab = "obj", showPath = false;
+  function newProject() { return { id: uid(), name: "Sin título", layers: defaultLayers(), objects: [], created: Date.now() }; }
+  const layerById = id => P.layers.find(l => l.id === id);
+  const layerFor = mode => P.layers.find(l => l.mode === mode) || addLayer(mode);
+  function addLayer(mode) {
+    const used = new Set(P.layers.map(l => l.color)), color = LAYER_COLORS.find(c => !used.has(c)) || LAYER_COLORS[P.layers.length % LAYER_COLORS.length];
+    const L = { id: uid(), name: MODES[mode] + " " + (P.layers.filter(l => l.mode === mode).length + 1), color, mode, speed: mode === "cut" ? 10 : mode === "line" ? 40 : 100, passes: 1, on: true, step: 4, kerf: 0, tabsN: 0, tabsW: 0.6, tabsOuter: true, inside: true };
+    if (mode === "cut") P.layers.push(L); else if (mode === "raster") P.layers.unshift(L); else { const i = P.layers.findIndex(l => l.mode === "cut"); P.layers.splice(i < 0 ? P.layers.length : i, 0, L); }
+    return L;
+  }
+  const getObj = id => P.objects.find(o => o.id === id);
+  const selObj = () => sel ? getObj(sel) : null;
+
+  // --- historial (deshacer / rehacer) ---
+  const replacer = (k, v) => k.startsWith("_") ? undefined : v;
+  const snap = () => JSON.stringify({ name: P.name, layers: P.layers, objects: P.objects }, replacer);
+  let hist = [], hi = -1, version = 0;
+  function commit() {
+    const s = snap(); if (hi >= 0 && hist[hi] === s) return;
+    hist = hist.slice(0, hi + 1); hist.push(s); if (hist.length > 80) hist.shift(); hi = hist.length - 1;
+    version++; updUndo(); dirtyEst(); saveSoon();
+  }
+  function restore(s) {
+    const d = JSON.parse(s); P.name = d.name; P.layers = d.layers; P.objects = d.objects;
+    if (sel && !getObj(sel)) sel = null; version++; $("projName").textContent = P.name; updUndo(); dirtyEst(); renderPanel(); draw(); saveSoon();
+  }
+  function undo() { if (hi > 0) { hi--; restore(hist[hi]); } }
+  function redo() { if (hi < hist.length - 1) { hi++; restore(hist[hi]); } }
+  function updUndo() { $("btnUndo").disabled = hi <= 0; $("btnRedo").disabled = hi >= hist.length - 1; }
+  function resetHistory() { hist = []; hi = -1; commit(); }
+
+  // --- guardado (IndexedDB): cada proyecto se guarda solo ---
+  const DB = {
+    db: null,
+    open() { if (this.db) return Promise.resolve(this.db); return new Promise((res, rej) => { const r = indexedDB.open("k40studio", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => { this.db = r.result; res(this.db); }; r.onerror = () => rej(r.error); }); },
+    async op(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction("kv", mode), s = t.objectStore("kv"), q = fn(s); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); },
+    get(k) { return this.op("readonly", s => s.get(k)); }, set(k, v) { return this.op("readwrite", s => s.put(v, k)); }, del(k) { return this.op("readwrite", s => s.delete(k)); },
+    keys() { return this.op("readonly", s => s.getAllKeys()); },
+  };
+  function usedSrcs() { const ids = new Set(); for (const o of P.objects) for (const p of o.parts) if (p.src) ids.add(p.src); const out = {}; for (const id of ids) if (SRC[id]) out[id] = SRC[id].data; return out; }
+  function serialize() { return { v: 2, app: VERSION, id: P.id, name: P.name, created: P.created, updated: Date.now(), layers: P.layers, objects: JSON.parse(JSON.stringify(P.objects, replacer)), srcs: usedSrcs(), thumb: thumbnail() }; }
+  let saveT = null;
+  function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveNow, 1200); }
+  async function saveNow() {
+    if (!P.objects.length && P.name === "Sin título") return;
+    try { const d = serialize(); await DB.set("proj:" + P.id, d); LS.set("current", P.id); } catch (e) { console.warn(e); }
+  }
+  function loadImage(dataURL) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("No se pudo leer la imagen.")); im.src = dataURL; }); }
+  async function addSrcFromDataURL(id, data) {
+    const im = await loadImage(data); const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    c.getContext("2d").drawImage(im, 0, 0); SRC[id] = { data, canvas: c, w: c.width, h: c.height };
+  }
+  async function loadProject(d) {
+    if (!d || !d.layers) throw new Error("No es un proyecto de K40 Studio.");
+    for (const [id, data] of Object.entries(d.srcs || {})) if (!SRC[id]) await addSrcFromDataURL(id, data);
+    P = { id: d.id || uid(), name: d.name || "Sin título", created: d.created || Date.now(), layers: d.layers, objects: d.objects || [] };
+    sel = null; $("projName").textContent = P.name; resetHistory(); renderPanel(); fit(); draw(); LS.set("current", P.id);
+  }
+  function thumbnail() {
+    const W = 240, H = 160, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+    g.fillStyle = "#1d1a16"; g.fillRect(0, 0, W, H);
+    const k = Math.min(W / bedW(), H / bedH()), ox = (W - bedW() * k) / 2, oy = (H - bedH() * k) / 2;
+    g.setTransform(k, 0, 0, k, ox, oy); g.fillStyle = "#26221c"; g.fillRect(0, 0, bedW(), bedH());
+    drawObjects(g, k, true); return c.toDataURL("image/jpeg", 0.7);
+  }
+
+  // ======================================================== añadir cosas ====
+  function placeNew(o) {
+    // centrado en lo que se ve, ajustado a la mesa
+    const maxW = bedW() * 0.8, maxH = bedH() * 0.8;
+    if (o.w > maxW || o.h > maxH) { const k = Math.min(maxW / o.w, maxH / o.h); o.w *= k; o.h *= k; }
+    // el hueco libre más cercano al centro de lo que se ve (si no hay, encima, en el centro)
+    const c = viewCenter(), boxes = P.objects.filter(q => !q.hidden).map(q => KG.objBox(q)), m = 4;
+    let best = null, bd = Infinity;
+    for (let y = 0; y <= bedH() - o.h + 1e-6; y += 5) for (let x = 0; x <= bedW() - o.w + 1e-6; x += 5) {
+      if (boxes.some(b => x < b.x + b.w + m && x + o.w + m > b.x && y < b.y + b.h + m && y + o.h + m > b.y)) continue;
+      const d = (x + o.w / 2 - c[0]) ** 2 + (y + o.h / 2 - c[1]) ** 2; if (d < bd) { bd = d; best = [x, y]; }
+    }
+    if (!best) best = [c[0] - o.w / 2, c[1] - o.h / 2];
+    o.x = clamp(best[0], 0, Math.max(0, bedW() - o.w)); o.y = clamp(best[1], 0, Math.max(0, bedH() - o.h));
+    P.objects.push(o); sel = o.id; commit(); setTab("obj"); draw();
+  }
+  function baseObj(type, name, w0, h0) { return { id: uid(), type, name, x: 0, y: 0, w: w0, h: h0, w0, h0, rot: 0, flipX: false, flipY: false, lock: true, parts: [] }; }
+  async function importFile(f) {
+    const name = f.name.replace(/\.[^.]+$/, ""), ext = (f.name.split(".").pop() || "").toLowerCase();
+    if (ext === "k40" || ext === "json") { await loadProject(JSON.parse(await f.text())); toast("Proyecto abierto"); return; }
+    if (ext === "svg" || f.type === "image/svg+xml") {
+      const r = await KG.importSVG(await f.text()); await addVectorImport(name, r, "SVG"); return;
+    }
+    if (ext === "dxf") { const r = KG.importDXF(await f.text()); await addVectorImport(name, r, "DXF"); return; }
+    if (/^image\//.test(f.type) || ["png", "jpg", "jpeg", "webp", "bmp", "gif"].includes(ext)) {
+      const data = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(f); });
+      const im = await loadImage(data);
+      // limita a 2400 px y guarda en PNG con fondo blanco
+      const k = Math.min(1, 2400 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      const id = uid(); SRC[id] = { data: c.toDataURL(ext === "jpg" || ext === "jpeg" ? "image/jpeg" : "image/png", 0.92), canvas: c, w: c.width, h: c.height };
+      const w0 = 80, h0 = 80 * c.height / c.width, o = baseObj("image", name, w0, h0);
+      o.parts.push({ layer: layerFor("raster").id, kind: "img", src: id, img: KR.defaults() });
+      placeNew(o); toast("Imagen añadida. Ajústala en el panel"); return;
+    }
+    throw new Error("Ese tipo de archivo no se puede abrir (" + ext + "). Usa PNG, JPG, SVG, DXF o un proyecto .k40.");
+  }
+  async function addVectorImport(name, r, kind) {
+    const o = baseObj(kind.toLowerCase(), name, r.w0, r.h0);
+    if (r.raster) { const id = uid(); SRC[id] = { data: r.raster.toDataURL("image/png"), canvas: r.raster, w: r.raster.width, h: r.raster.height }; o.parts.push({ layer: layerFor("raster").id, kind: "img", src: id, img: Object.assign(KR.defaults(), { mode: "threshold" }) }); }
+    if (r.line.length) o.parts.push({ layer: layerFor("line").id, kind: "paths", paths: r.line, cls: "line" });
+    if (r.cut.length) o.parts.push({ layer: layerFor("cut").id, kind: "paths", paths: r.cut, cls: "cut" });
+    if (!o.parts.length) throw new Error("El " + kind + " está vacío.");
+    placeNew(o);
+    const parts = []; if (r.nCut) parts.push(r.nCut + " de corte (rojo)"); if (r.nLine) parts.push(r.nLine + " de línea (azul)"); if (r.raster) parts.push("imagen");
+    toast(kind + ": " + parts.join(" · "));
+  }
+  async function openFiles(files) {
+    for (const f of files) { try { await importFile(f); } catch (e) { toast(e.message, true); } }
+  }
+
+  // --- texto ---
+  async function buildText(o) {
+    const r = await KT.build(o.text); const k = o.w0 ? o.h / o.h0 : 1;
+    o.parts[0].paths = r.paths; o.w0 = r.w0; o.h0 = r.h0; o.w = r.w0 * k; o.h = r.h0 * k; o._prev = null;
+  }
+  async function addText() {
+    const o = baseObj("text", "Texto", 1, 1);
+    o.text = { text: "Hola", font: "sans", size: 10, spacing: 0, align: "center", lineHeight: 1.25 };
+    o.parts.push({ layer: layerFor("raster").id, kind: "paths", paths: [] });
+    try { await buildText(o); } catch (e) { toast("No se pudo cargar la fuente: " + e.message, true); return; }
+    placeNew(o); setTimeout(() => { const t = $("txtIn"); if (t) { t.focus(); t.select(); } }, 60);
+  }
+  // --- formas ---
+  const SHAPES = [["rect", "Rectángulo", '<rect x="4" y="6" width="16" height="12"/>'], ["round", "Redondeado", '<rect x="4" y="6" width="16" height="12" rx="4"/>'], ["ellipse", "Círculo", '<circle cx="12" cy="12" r="8"/>'],
+    ["polygon", "Polígono", '<path d="M12 3l8 5v8l-8 5-8-5V8z"/>'], ["star", "Estrella", '<path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/>'], ["heart", "Corazón", '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>']];
+  function addShape(kind) {
+    const w = kind === "rect" || kind === "round" ? 60 : 40, h = kind === "rect" || kind === "round" ? 40 : 40;
+    const o = baseObj("shape", SHAPES.find(s => s[0] === kind)[1], w, h); o.lock = false;
+    o.shape = { kind, n: kind === "star" ? 5 : 6, r: 6, inner: 0.45 };
+    o.parts.push({ layer: layerFor("cut").id, kind: "paths", paths: KG.shape(kind, w, h, o.shape) });
+    placeNew(o);
+  }
+  function rebuildShape(o) { o.w0 = o.w; o.h0 = o.h; o.parts[0].paths = KG.shape(o.shape.kind, o.w, o.h, o.shape); }
+  async function chooseShape() {
+    await dialog("Añadir forma", `<div class="shapes">${SHAPES.map(s => `<button data-s="${s[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">${s[2]}</svg>${s[1]}</button>`).join("")}</div>
+      <p class="muted" style="margin:0;font-size:13px">Las formas entran en la capa de <b>corte</b>. Cámbialas a línea o relleno en el panel.</p>`, [], (b, fin) => {
+      b.querySelectorAll("[data-s]").forEach(x => x.onclick = () => { fin(null); addShape(x.dataset.s); });
+    });
+  }
+
+  // --- prueba de material ---
+  const lin = (a, b, n) => Array.from({ length: n }, (_, i) => n === 1 ? a : Math.round((a + (b - a) * i / (n - 1)) * 10) / 10);
+  async function buildTest(o) {
+    const t = o.test, sp = lin(t.s0, t.s1, t.sn), ps = Array.from({ length: t.pn }, (_, i) => Math.round(t.p0 + (t.p1 - t.p0) * (t.pn === 1 ? 0 : i / (t.pn - 1))));
+    const cell = t.cell, gap = t.gap, lw = t.labels ? 16 : 0, th = t.labels ? 9 : 0;
+    t.cells = [];
+    sp.forEach((s, r) => ps.forEach((p, c) => {
+      const x = lw + c * (cell + gap), y = th + r * (cell + gap);
+      t.cells.push({ speed: s, passes: p, r, c, w: cell, h: cell, rect: [[x, y], [x + cell, y], [x + cell, y + cell], [x, y + cell], [x, y]] });
+    }));
+    const W = lw + ps.length * (cell + gap) - gap, H = th + sp.length * (cell + gap) - gap;
+    t.labelPaths = [];
+    if (t.labels) {
+      const put = async (txt, cx, cy, h, alignRight) => {
+        const r = await KT.build({ text: txt, font: "sans", size: h, align: "left" });
+        const dx = alignRight ? cx - r.w0 : cx - r.w0 / 2, dy = cy - r.h0 / 2;
+        for (const p of r.paths) t.labelPaths.push(p.map(q => [q[0] + dx, q[1] + dy]));
+      };
+      for (let r = 0; r < sp.length; r++) await put(String(sp[r]), lw - 2, th + r * (cell + gap) + cell / 2, 2.6, true);
+      for (let c = 0; c < ps.length; c++) await put("×" + ps[c], lw + c * (cell + gap) + cell / 2, th / 2, 2.6, false);
+    }
+    o.w0 = W; o.h0 = H; o.w = W; o.h = H; o.lock = true; // la prueba va siempre a tamaño real
+  }
+  async function testDialog(existing) {
+    const t = existing ? existing.test : Object.assign({ kind: "raster", s0: 60, s1: 300, sn: 5, p0: 1, p1: 3, pn: 3, cell: 8, gap: 2, step: 4, labels: true, labelSpeed: 40 }, LS.get("testDefaults", {}));
+    const body = `
+      <p class="muted" style="margin:0;font-size:14px">Una cuadrícula en la que cada cuadro se graba con una velocidad (filas) y unas pasadas (columnas). La potencia la pones con la rueda del K40 y es la misma para todos.</p>
+      <div class="seg" id="tKind">${[["raster", "Grabado relleno"], ["line", "Grabado de línea"], ["cut", "Corte"]].map(k => `<button data-k="${k[0]}" class="${t.kind === k[0] ? "on" : ""}">${k[1]}</button>`).join("")}</div>
+      <div class="g3"><label class="f"><span>Velocidad desde</span><input id="tS0" type="number" inputmode="decimal" value="${t.s0}"></label><label class="f"><span>hasta (mm/s)</span><input id="tS1" type="number" inputmode="decimal" value="${t.s1}"></label><label class="f"><span>Filas</span><input id="tSn" type="number" min="1" max="10" value="${t.sn}"></label></div>
+      <div class="g3"><label class="f"><span>Pasadas desde</span><input id="tP0" type="number" min="1" max="10" value="${t.p0}"></label><label class="f"><span>hasta</span><input id="tP1" type="number" min="1" max="10" value="${t.p1}"></label><label class="f"><span>Columnas</span><input id="tPn" type="number" min="1" max="10" value="${t.pn}"></label></div>
+      <div class="g3"><label class="f"><span>Cuadro (mm)</span><input id="tCell" type="number" min="3" max="40" value="${t.cell}"></label><label class="f"><span>Separación (mm)</span><input id="tGap" type="number" min="0.5" max="20" step="0.5" value="${t.gap}"></label>
+        <label class="f"><span>Líneas (relleno)</span><select id="tStep">${[[2, "0,05 mm muy fino"], [3, "0,076 mm fino"], [4, "0,10 mm normal"], [6, "0,15 mm"], [10, "0,25 mm rápido"]].map(o => `<option value="${o[0]}" ${t.step == o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}</select></label></div>
+      <label class="chk"><input type="checkbox" id="tLab" ${t.labels ? "checked" : ""}> Grabar los números de velocidad y pasadas</label>
+      <label class="f"><span>Velocidad de los números (mm/s)</span><input id="tLabS" type="number" value="${t.labelSpeed}"></label>
+      <div class="warnbox" id="tInfo"></div>`;
+    const read = () => ({ kind: document.querySelector("#tKind .on").dataset.k, s0: +$("tS0").value, s1: +$("tS1").value, sn: clamp(+$("tSn").value | 0, 1, 10), p0: clamp(+$("tP0").value | 0, 1, 10), p1: clamp(+$("tP1").value | 0, 1, 10), pn: clamp(+$("tPn").value | 0, 1, 10), cell: clamp(+$("tCell").value, 3, 40), gap: clamp(+$("tGap").value, 0.5, 20), step: +$("tStep").value, labels: $("tLab").checked, labelSpeed: clamp(+$("tLabS").value || 40, 1, 200) });
+    const info = () => {
+      const v = read(), lim = v.kind === "raster" ? [5, 500] : [0.5, 200];
+      const n = v.sn * v.pn, W = (v.labels ? 16 : 0) + v.pn * (v.cell + v.gap) - v.gap, H = (v.labels ? 9 : 0) + v.sn * (v.cell + v.gap) - v.gap;
+      $("tInfo").textContent = `${n} cuadros · ocupa ${r1(W)} × ${r1(H)} mm · velocidades permitidas para este tipo: ${lim[0]}–${lim[1]} mm/s`;
+    };
+    const res = await dialog(existing ? "Editar prueba de material" : "Prueba de material", body,
+      [{ label: "Cancelar", value: null }, { label: existing ? "Aplicar" : "Poner en la mesa", cls: "primary", value: () => read() }],
+      b => { b.querySelectorAll("#tKind button").forEach(x => x.onclick = () => { b.querySelectorAll("#tKind button").forEach(y => y.classList.remove("on")); x.classList.add("on"); info(); }); b.querySelectorAll("input,select").forEach(i => i.oninput = info); info(); });
+    if (!res) return;
+    const lim = res.kind === "raster" ? [5, 500] : [0.5, 200];
+    res.s0 = clamp(res.s0, lim[0], lim[1]); res.s1 = clamp(res.s1, lim[0], lim[1]);
+    LS.set("testDefaults", res);
+    let o = existing;
+    if (!o) { o = baseObj("test", "Prueba de material", 1, 1); o.parts = []; }
+    o.test = Object.assign({}, res);
+    const keepXY = existing ? [o.x, o.y] : null;
+    await buildTest(o);
+    if (keepXY) { o.x = keepXY[0]; o.y = keepXY[1]; o._prev = null; commit(); renderPanel(); draw(); }
+    else placeNew(o);
+  }
+
+  // ======================================================== mesa (lienzo) ====
+  const cv = $("cv"), ctx = cv.getContext("2d");
+  let view = { s: 2, ox: 40, oy: 40 }, dpr = 1, fitted = false;
+  function resize() {
+    const r = cv.getBoundingClientRect(); dpr = window.devicePixelRatio || 1;
+    cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr)); draw();
+  }
+  function fit() {
+    const r = cv.getBoundingClientRect(), m = 36;
+    view.s = Math.max(0.2, Math.min((r.width - 2 * m) / bedW(), (r.height - 2 * m - 30) / bedH()));
+    view.ox = (r.width - bedW() * view.s) / 2; view.oy = (r.height - bedH() * view.s) / 2 + 6; draw();
+  }
+  function fitIfFirst() { if (!fitted) { fitted = true; fit(); } }
+  const toWorld = (x, y) => [(x - view.ox) / view.s, (y - view.oy) / view.s];
+  const toScr = (x, y) => [view.ox + x * view.s, view.oy + y * view.s];
+  function viewCenter() { const r = cv.getBoundingClientRect(); const c = toWorld(r.width / 2, r.height / 2); return [clamp(c[0], 0, bedW()), clamp(c[1], 0, bedH())]; }
+  function zoomAt(f, sx, sy) { const [wx, wy] = toWorld(sx, sy); view.s = clamp(view.s * f, 0.15, 80); view.ox = sx - wx * view.s; view.oy = sy - wy * view.s; draw(); }
+
+  let raf = 0;
+  function draw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); }
+  const PREV_PX = 6; // píxeles por mm de las vistas previas de imagen
+  function imgPreview(o, part, color) {
+    const key = part.src + JSON.stringify(part.img) + color + o.w0 + "x" + o.h0;
+    part._pv = part._pv || {};
+    if (part._pv.key !== key) {
+      const s = SRC[part.src]; if (!s) return null;
+      const px = clamp(PREV_PX * Math.max(1, o.w / o.w0), 2, 12);
+      part._pv = { key, c: KR.previewCanvas(s.canvas, part.img, o.w0, o.h0, KR.hexToRgb(color), px) };
+    }
+    return part._pv.c;
+  }
+  function drawObjects(g, s, thumb) {
+    for (const o of P.objects) {
+      if (o.hidden) continue;
+      const M = KG.matrix(o);
+      g.save(); g.transform(M.a, M.b, M.c, M.d, M.e, M.f);
+      const sc = Math.sqrt(Math.abs(M.a * M.d - M.b * M.c)) || 1, lw = (thumb ? 0.8 : 1.6) / (s * sc);
+      if (o.type === "test") {
+        const t = o.test, col = t.kind === "cut" ? "#ff3b30" : t.kind === "line" ? "#3d7bff" : "#e8e2d6";
+        const sp = t.cells.map(c => c.speed), mn = Math.min(...sp), mx = Math.max(...sp);
+        for (const c of t.cells) {
+          const k = mx === mn ? 0.6 : 0.25 + 0.65 * (1 - (c.speed - mn) / (mx - mn)) * (0.6 + 0.4 * c.passes / 10);
+          g.beginPath(); g.rect(c.rect[0][0], c.rect[0][1], c.w, c.h);
+          if (t.kind === "raster") { g.globalAlpha = k; g.fillStyle = col; g.fill(); g.globalAlpha = 1; }
+          g.strokeStyle = col; g.lineWidth = lw; g.stroke();
+        }
+        g.beginPath(); for (const p of t.labelPaths || []) { g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); }
+        g.strokeStyle = "#3d7bff"; g.lineWidth = lw; g.stroke();
+        g.restore(); continue;
+      }
+      for (const part of o.parts) {
+        const L = layerById(part.layer); if (!L) continue;
+        g.globalAlpha = L.on ? 1 : 0.28;
+        if (part.kind === "img") {
+          const c = imgPreview(o, part, L.color);
+          if (c) { g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, o.w0, o.h0); }
+        } else {
+          g.beginPath();
+          for (const p of part.paths) { g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); if (L.mode === "raster") g.closePath(); }
+          if (L.mode === "raster") { g.fillStyle = L.color; g.globalAlpha *= 0.9; g.fill("evenodd"); }
+          else { g.strokeStyle = L.color; g.lineWidth = lw; g.lineJoin = "round"; g.stroke(); }
+        }
+        g.globalAlpha = 1;
+      }
+      g.restore();
+    }
+  }
+  let guides = [], planCache = { v: -1, data: null };
+  function plan() {
+    if (planCache.v === version + ":" + lastBed) return planCache.data;
+    const data = []; let pos = [0, 0];
+    for (const L of P.layers) {
+      if (!L.on || L.mode === "raster") continue;
+      const paths = KJ.vectorPaths(P, L, null, pos); if (!paths.length) continue;
+      data.push({ L, paths, start: pos }); pos = paths[paths.length - 1][paths[paths.length - 1].length - 1];
+    }
+    planCache = { v: version + ":" + lastBed, data }; return data;
+  }
+  function paint() {
+    const W = cv.width / dpr, H = cv.height / dpr; const g = ctx;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const s = view.s, bw = bedW(), bh = bedH();
+    // mesa
+    g.save(); g.translate(view.ox, view.oy); g.scale(s, s);
+    g.fillStyle = "#221e19"; g.fillRect(0, 0, bw, bh);
+    const minor = s > 6 ? 1 : s > 2.2 ? 5 : 10;
+    g.beginPath();
+    for (let x = 0; x <= bw + 1e-6; x += minor) { g.moveTo(x, 0); g.lineTo(x, bh); }
+    for (let y = 0; y <= bh + 1e-6; y += minor) { g.moveTo(0, y); g.lineTo(bw, y); }
+    g.strokeStyle = "rgba(255,255,255,.045)"; g.lineWidth = 1 / s; g.stroke();
+    g.beginPath();
+    for (let x = 0; x <= bw + 1e-6; x += 50) { g.moveTo(x, 0); g.lineTo(x, bh); }
+    for (let y = 0; y <= bh + 1e-6; y += 50) { g.moveTo(0, y); g.lineTo(bw, y); }
+    g.strokeStyle = "rgba(255,255,255,.10)"; g.stroke();
+    g.strokeStyle = "#4a4237"; g.lineWidth = 1.5 / s; g.strokeRect(0, 0, bw, bh);
+    drawObjects(g, s, false);
+    // recorrido
+    if (showPath) {
+      const pl = plan(); let n = 0;
+      for (const { L, paths, start } of pl) {
+        let cur = start;
+        for (const p of paths) {
+          g.beginPath(); g.moveTo(cur[0], cur[1]); g.lineTo(p[0][0], p[0][1]); g.setLineDash([3 / s, 3 / s]); g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 1 / s; g.stroke(); g.setLineDash([]);
+          g.beginPath(); g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); g.strokeStyle = L.color; g.lineWidth = 2.4 / s; g.stroke();
+          n++; if (L.mode === "cut" && s > 1.2) { g.fillStyle = "#fff"; g.font = `${11 / s}px system-ui`; g.fillText(String(n), p[0][0] + 2 / s, p[0][1] - 2 / s); }
+          cur = p[p.length - 1];
+        }
+      }
+    }
+    // guías de alineación
+    if (guides.length) { g.beginPath(); for (const gd of guides) { if (gd[0] === "x") { g.moveTo(gd[1], -10); g.lineTo(gd[1], bh + 10); } else { g.moveTo(-10, gd[1]); g.lineTo(bw + 10, gd[1]); } } g.strokeStyle = "#ff7a1a"; g.setLineDash([4 / s, 3 / s]); g.lineWidth = 1 / s; g.stroke(); g.setLineDash([]); }
+    // zona del trabajo en curso
+    if (running && running.box) { const b = running.box; g.strokeStyle = "#ff7a1a"; g.lineWidth = 2 / s; g.setLineDash([6 / s, 4 / s]); g.strokeRect(b.x, b.y, b.w, b.h); g.setLineDash([]); }
+    g.restore();
+    // reglas (cada 50 mm)
+    g.fillStyle = "#6e665b"; g.font = "11px system-ui"; g.textAlign = "center";
+    for (let x = 0; x <= bw; x += 50) { const [sx] = toScr(x, 0); g.fillText(String(x), sx, view.oy - 8); }
+    g.textAlign = "right"; for (let y = 50; y <= bh; y += 50) { const [, sy] = toScr(0, y); g.fillText(String(y), view.ox - 6, sy + 4); }
+    g.textAlign = "left";
+    // origen
+    const [hx, hy] = toScr(0, 0); g.fillStyle = "#6e665b"; g.beginPath(); g.arc(hx, hy, 4, 0, 7); g.fill();
+    // selección
+    const o = selObj();
+    if (o) {
+      const cs = KG.corners(o).map(p => toScr(p[0], p[1]));
+      g.beginPath(); g.moveTo(cs[0][0], cs[0][1]); for (let i = 1; i < 4; i++) g.lineTo(cs[i][0], cs[i][1]); g.closePath();
+      g.strokeStyle = "#ff7a1a"; g.lineWidth = 1.5; g.setLineDash([6, 4]); g.stroke(); g.setLineDash([]);
+      const rh = rotHandle(o); g.beginPath(); g.moveTo((cs[0][0] + cs[1][0]) / 2, (cs[0][1] + cs[1][1]) / 2); g.lineTo(rh[0], rh[1]); g.strokeStyle = "#ff7a1a"; g.lineWidth = 1.5; g.stroke();
+      if (o.type !== "test") for (const c of cs) { g.beginPath(); g.arc(c[0], c[1], 9, 0, 7); g.fillStyle = "#14120f"; g.fill(); g.lineWidth = 2.5; g.strokeStyle = "#ff7a1a"; g.stroke(); }
+      g.beginPath(); g.arc(rh[0], rh[1], 13, 0, 7); g.fillStyle = "#ff7a1a"; g.fill();
+      g.strokeStyle = "#1d0e02"; g.lineWidth = 2; g.beginPath(); g.arc(rh[0], rh[1], 6, -2.4, 1.6); g.stroke();
+      // medidas
+      const bb = KG.objBox(o), [bx, by] = toScr(bb.x + bb.w / 2, bb.y + bb.h), label = `${r1(o.w)} × ${r1(o.h)} mm` + (o.rot ? ` · ${r1(o.rot)}°` : "");
+      g.font = "600 12px system-ui"; const tw = g.measureText(label).width + 16;
+      g.fillStyle = "rgba(20,18,15,.9)"; roundRect(g, bx - tw / 2, by + 10, tw, 24, 12); g.fill(); g.fillStyle = "#f2ece1"; g.textAlign = "center"; g.fillText(label, bx, by + 26); g.textAlign = "left";
+    }
+    // cabezal
+    if (S.state !== "disconnected" && !S.lost) {
+      const [px, py] = toScr(S.x_mm, S.y_mm); g.strokeStyle = "#ff7a1a"; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(px - 12, py); g.lineTo(px + 12, py); g.moveTo(px, py - 12); g.lineTo(px, py + 12); g.stroke();
+      g.beginPath(); g.arc(px, py, 5, 0, 7); g.stroke();
+    }
+    $("hint").style.display = P.objects.length ? "none" : "";
+  }
+  function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function rotHandle(o) {
+    const cs = KG.corners(o).map(p => toScr(p[0], p[1])), mx = (cs[0][0] + cs[1][0]) / 2, my = (cs[0][1] + cs[1][1]) / 2;
+    const cx = (cs[0][0] + cs[2][0]) / 2, cy = (cs[0][1] + cs[2][1]) / 2, d = Math.hypot(mx - cx, my - cy) || 1;
+    return [mx + (mx - cx) / d * 34, my + (my - cy) / d * 34];
+  }
+
+  // ======================================================== tocar y arrastrar ====
+  const pts = new Map(); let gest = null;
+  function hitObject(sx, sy) {
+    const w = toWorld(sx, sy), tol = 10 / view.s;
+    for (let i = P.objects.length - 1; i >= 0; i--) {
+      const o = P.objects[i]; if (o.hidden) continue;
+      const inv = KG.invert(KG.matrix(o)), l = KG.apply(inv, w), kx = o.w / o.w0, ky = o.h / o.h0;
+      if (l[0] >= -tol / kx && l[0] <= o.w0 + tol / kx && l[1] >= -tol / ky && l[1] <= o.h0 + tol / ky) return o;
+    }
+    return null;
+  }
+  function hitHandle(sx, sy) {
+    const o = selObj(); if (!o) return null;
+    const rh = rotHandle(o); if (Math.hypot(sx - rh[0], sy - rh[1]) < 24) return { kind: "rot" };
+    if (o.type === "test") return null; // la prueba va siempre a tamaño real
+    const cs = KG.corners(o).map(p => toScr(p[0], p[1]));
+    for (let i = 0; i < 4; i++) if (Math.hypot(sx - cs[i][0], sy - cs[i][1]) < 24) return { kind: "corner", i };
+    return null;
+  }
+  function local(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  cv.addEventListener("pointerdown", e => {
+    cv.setPointerCapture(e.pointerId); const p = local(e); pts.set(e.pointerId, p);
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()]; gest = { kind: "pinch", d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], v: Object.assign({}, view), changed: gest && gest.changed };
+      return;
+    }
+    if (pts.size > 2) return;
+    const h = hitHandle(p[0], p[1]), o = selObj();
+    if (h && o) {
+      if (h.kind === "rot") gest = { kind: "rot", o, start: p };
+      else {
+        const sg = [[-1, -1], [1, -1], [1, 1], [-1, 1]][h.i], opp = KG.corners(o)[(h.i + 2) % 4];
+        gest = { kind: "scale", o, sg, anchor: opp, ow: o.w, oh: o.h, start: p };
+      }
+      return;
+    }
+    const hit = hitObject(p[0], p[1]);
+    if (hit) {
+      const prevSel = sel; sel = hit.id; if (prevSel !== sel) { renderPanel(); }
+      gest = { kind: "move", o: hit, start: p, ox: hit.x, oy: hit.y, moved: false };
+    } else gest = { kind: "pan", start: p, ox: view.ox, oy: view.oy, moved: false };
+    draw();
+  });
+  cv.addEventListener("pointermove", e => {
+    const p = local(e);
+    if (!pts.has(e.pointerId)) { const w = toWorld(p[0], p[1]); $("coords").textContent = (w[0] >= 0 && w[1] >= 0 && w[0] <= bedW() && w[1] <= bedH()) ? `${r1(w[0])} , ${r1(w[1])} mm` : ""; return; }
+    pts.set(e.pointerId, p); if (!gest) return;
+    if (gest.kind === "pinch" && pts.size >= 2) {
+      const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const f = d / gest.d, s = clamp(gest.v.s * f, 0.15, 80), wx = (gest.m[0] - gest.v.ox) / gest.v.s, wy = (gest.m[1] - gest.v.oy) / gest.v.s;
+      view.s = s; view.ox = m[0] - wx * s; view.oy = m[1] - wy * s; draw(); return;
+    }
+    const dx = p[0] - gest.start[0], dy = p[1] - gest.start[1];
+    if (Math.hypot(dx, dy) > 4) gest.moved = true;
+    if (gest.kind === "pan") { view.ox = gest.ox + dx; view.oy = gest.oy + dy; draw(); }
+    else if (gest.kind === "move" && gest.moved) {
+      const o = gest.o; o.x = gest.ox + dx / view.s; o.y = gest.oy + dy / view.s;
+      snapMove(o); planCache.v = -1; draw(); updObjFields();
+    } else if (gest.kind === "rot") {
+      const o = gest.o, c = toScr(o.x + o.w / 2, o.y + o.h / 2); let a = Math.atan2(p[1] - c[1], p[0] - c[0]) * 180 / Math.PI + 90;
+      a = ((a + 540) % 360) - 180; const sn = Math.round(a / 15) * 15; if (Math.abs(a - sn) < 3) a = sn;
+      o.rot = r1(a); planCache.v = -1; draw(); updObjFields();
+    } else if (gest.kind === "scale") {
+      const o = gest.o, w = toWorld(p[0], p[1]), A = gest.anchor, r = o.rot * Math.PI / 180, u = [Math.cos(r), Math.sin(r)], v = [-Math.sin(r), Math.cos(r)];
+      const d = [w[0] - A[0], w[1] - A[1]], du = (d[0] * u[0] + d[1] * u[1]) * gest.sg[0] * (o.flipX ? 1 : 1), dv = (d[0] * v[0] + d[1] * v[1]) * gest.sg[1];
+      let nw, nh;
+      if (o.lock) { const k = Math.max(0.01, (du * gest.ow + dv * gest.oh) / (gest.ow * gest.ow + gest.oh * gest.oh)); nw = gest.ow * k; nh = gest.oh * k; }
+      else { nw = Math.max(1, du); nh = Math.max(1, dv); }
+      nw = Math.max(1, nw); nh = Math.max(1, nh);
+      const cx = A[0] + u[0] * gest.sg[0] * nw / 2 + v[0] * gest.sg[1] * nh / 2, cy = A[1] + u[1] * gest.sg[0] * nw / 2 + v[1] * gest.sg[1] * nh / 2;
+      o.w = nw; o.h = nh; o.x = cx - nw / 2; o.y = cy - nh / 2; planCache.v = -1; draw(); updObjFields();
+    }
+  });
+  function endPointer(e) {
+    pts.delete(e.pointerId);
+    if (!gest) return;
+    if (gest.kind === "pinch") { if (pts.size === 0) gest = null; else { const p = [...pts.values()][0]; gest = { kind: "pan", start: p, ox: view.ox, oy: view.oy, moved: true }; } return; }
+    if (pts.size) return;
+    const g = gest; gest = null; guides = [];
+    if (g.kind === "pan" && !g.moved) { if (sel) { sel = null; renderPanel(); } }
+    if (g.kind === "scale" && g.o.type === "shape") { rebuildShape(g.o); }
+    if (g.kind === "scale" && g.o.type === "text") { /* el alto de letra se recalcula en el panel */ }
+    if ((g.kind === "move" && g.moved) || g.kind === "rot" || g.kind === "scale") { commit(); renderPanel(); }
+    draw();
+  }
+  cv.addEventListener("pointerup", endPointer); cv.addEventListener("pointercancel", endPointer);
+  cv.addEventListener("wheel", e => { e.preventDefault(); const p = local(e); zoomAt(Math.exp(-e.deltaY * 0.0015), p[0], p[1]); }, { passive: false });
+  cv.addEventListener("pointerleave", () => { $("coords").textContent = ""; });
+  cv.addEventListener("dblclick", () => { const o = selObj(); if (o && o.type === "text") { setTab("obj"); setTimeout(() => $("txtIn") && $("txtIn").focus(), 50); } });
+  function snapMove(o) {
+    guides = []; const bb = KG.objBox(o), tol = 8 / view.s, W = bedW(), H = bedH();
+    const cand = [[bb.x, 0, "x", 0], [bb.x + bb.w / 2, W / 2, "x", W / 2], [bb.x + bb.w, W, "x", W], [bb.y, 0, "y", 0], [bb.y + bb.h / 2, H / 2, "y", H / 2], [bb.y + bb.h, H, "y", H]];
+    let sx = null, sy = null;
+    for (const [v, t, ax, gl] of cand) { if (Math.abs(v - t) < tol) { if (ax === "x" && sx === null) { sx = t - v; guides.push(["x", gl]); } if (ax === "y" && sy === null) { sy = t - v; guides.push(["y", gl]); } } }
+    if (sx !== null) o.x += sx; if (sy !== null) o.y += sy;
+  }
+
+  // ======================================================== panel ====
+  function setTab(t) { tab = t; document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t)); $("panel").classList.remove("min"); renderPanel(); }
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { if (b.dataset.tab === tab && innerWidth < 900) { $("panel").classList.toggle("min"); return; } setTab(b.dataset.tab); });
+  const num = (id, label, val, attrs) => `<label class="f"><span>${label}</span><input id="${id}" type="number" inputmode="decimal" value="${val}" ${attrs || ""}></label>`;
+  const stepper = (id, val, min, max, st) => `<div class="stepper"><button data-dec="${id}">−</button><input id="${id}" type="number" inputmode="decimal" value="${val}" min="${min}" max="${max}" step="${st || 1}"><button data-inc="${id}">+</button></div>`;
+  function bindSteppers(root) {
+    root.querySelectorAll("[data-dec],[data-inc]").forEach(b => b.onclick = () => {
+      const i = $(b.dataset.dec || b.dataset.inc), st = +i.step || 1, v = (+i.value || 0) + (b.dataset.dec ? -st : st);
+      i.value = r2(clamp(v, +i.min, +i.max)); i.dispatchEvent(new Event("input")); i.dispatchEvent(new Event("change"));
+    });
+  }
+  function renderPanel() {
+    const b = $("pbody");
+    if (tab === "obj") b.innerHTML = objPanel();
+    else if (tab === "layers") b.innerHTML = layersPanel();
+    else b.innerHTML = machinePanel();
+    bindSteppers(b);
+    if (tab === "obj") bindObj(); else if (tab === "layers") bindLayers(); else bindMachine();
+    document.querySelector('.tabs [data-tab="layers"]').innerHTML = `Capas <span class="n">${P.layers.filter(l => l.on).length}</span>`;
+  }
+  // ---- Diseño (objeto seleccionado) ----
+  function layerSelect(id, part, o) {
+    const allowed = P.layers.filter(L => part.kind === "img" ? L.mode === "raster" : true);
+    return `<select id="${id}">${allowed.map(L => `<option value="${L.id}" ${L.id === part.layer ? "selected" : ""}>${esc(L.name)} · ${MODES[L.mode]}</option>`).join("")}</select>`;
+  }
+  function objPanel() {
+    const o = selObj();
+    if (!o) {
+      const list = P.objects.slice().reverse().map(x => `<button class="ghost" data-pick="${x.id}" style="justify-content:flex-start;width:100%"><span class="sw" style="background:${(layerById((x.parts[0] || {}).layer) || {}).color || "#888"}"></span>${esc(x.name)}<span class="muted" style="margin-left:auto;font-size:12px">${r1(x.w)}×${r1(x.h)}</span></button>`).join("");
+      return `<div class="empty">Toca un diseño en la mesa para moverlo, girarlo o cambiar su tamaño.</div>
+        ${P.objects.length ? `<div class="card"><h4>En la mesa (${P.objects.length})</h4>${list}</div>` : ""}
+        <div class="card"><h4>Añadir</h4><div class="g2"><button data-act="open">Archivo</button><button data-act="text">Texto</button><button data-act="shape">Forma</button><button data-act="test">Prueba</button></div></div>`;
+    }
+    const L0 = layerById((o.parts[0] || {}).layer);
+    let h = `<div class="card">
+      <h4><span class="sw" style="background:${o.type === "test" ? "#888" : (L0 || {}).color}"></span><input id="oName" value="${esc(o.name)}" style="min-height:36px;font-weight:600;text-transform:none;letter-spacing:0;background:transparent;border-color:transparent;padding:0 4px;color:var(--text)"></h4>
+      <div class="g2">${num("oX", "X (mm)", r1(o.x), 'step="0.5"')}${num("oY", "Y (mm)", r1(o.y), 'step="0.5"')}</div>
+      <div class="g2">${num("oW", "Ancho (mm)", r1(o.w), 'step="0.5" min="1"')}${num("oH", "Alto (mm)", r1(o.h), 'step="0.5" min="1"')}</div>
+      <label class="chk"><input type="checkbox" id="oLock" ${o.lock ? "checked" : ""}> Mantener proporción</label>
+      <label class="f"><span>Giro <b id="oRotV">${r1(o.rot)}°</b></span><input id="oRot" type="range" min="-180" max="180" step="1" value="${o.rot}"></label>
+      <div class="row"><button class="grow" data-o="rotl">⟲ 90°</button><button class="grow" data-o="rotr">⟳ 90°</button><button class="grow ${o.flipX ? "on" : ""}" data-o="flipx">⇋ Espejo</button><button class="grow ${o.flipY ? "on" : ""}" data-o="flipy">⇵</button></div>
+      <div class="row"><button class="grow" data-o="cx">Centrar ↔</button><button class="grow" data-o="cy">Centrar ↕</button><button class="grow" data-o="corner">A la esquina</button></div>
+      <div class="row"><button class="grow" data-o="dup">Duplicar</button><button class="grow" data-o="array">Repetir…</button><button class="grow danger" data-o="del">Eliminar</button></div>
+    </div>`;
+    if (o.type === "text") {
+      const t = o.text, hl = r1(t.size * (o.h / o.h0));
+      h += `<div class="card"><h4>Texto</h4>
+        <textarea id="txtIn" rows="2">${esc(t.text)}</textarea>
+        <label class="f"><span>Letra</span><select id="txtFont">${KT.FONTS.map(f => `<option value="${f[0]}" ${t.font === f[0] ? "selected" : ""}>${f[1]}</option>`).join("")}</select></label>
+        <div class="g2"><label class="f"><span>Alto de las mayúsculas (mm)</span>${stepper("txtSize", hl, 1, 300, 1)}</label><label class="f"><span>Espacio entre letras</span>${stepper("txtSp", t.spacing || 0, -0.2, 1, 0.02)}</label></div>
+        <div class="seg" id="txtAl">${[["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]].map(a => `<button data-al="${a[0]}" class="${t.align === a[0] ? "on" : ""}">${a[1]}</button>`).join("")}</div></div>`;
+    }
+    if (o.type === "shape") {
+      const sh = o.shape;
+      h += `<div class="card"><h4>Forma</h4>${sh.kind === "round" ? `<label class="f"><span>Radio de esquina (mm)</span>${stepper("shR", sh.r, 0, 200, 0.5)}</label>` : ""}
+        ${sh.kind === "polygon" || sh.kind === "star" ? `<label class="f"><span>${sh.kind === "star" ? "Puntas" : "Lados"}</span>${stepper("shN", sh.n, 3, 24, 1)}</label>` : ""}
+        ${sh.kind === "star" ? `<label class="f"><span>Grosor de las puntas <b>${Math.round(sh.inner * 100)}%</b></span><input id="shI" type="range" min="15" max="85" value="${Math.round(sh.inner * 100)}"></label>` : ""}
+        ${sh.kind === "rect" || sh.kind === "ellipse" || sh.kind === "heart" ? `<p class="muted" style="margin:0;font-size:13px">Cambia el tamaño con los puntos naranjas o con Ancho y Alto.</p>` : ""}</div>`;
+    }
+    if (o.type === "test") h += testPanel(o);
+    else {
+      h += `<div class="card"><h4>Qué hace el láser</h4>`;
+      o.parts.forEach((p, i) => {
+        const what = p.kind === "img" ? "Imagen" : p.cls === "cut" ? "Trazos rojos" : p.cls === "line" ? "Trazos azules" : o.type === "text" ? "Letras" : "Trazos";
+        h += `<label class="f"><span>${what}</span>${layerSelect("pl" + i, p, o)}</label>`;
+      });
+      h += `</div>`;
+      o.parts.forEach((p, i) => { if (p.kind === "img") h += imgPanel(p, i); });
+    }
+    return h;
+  }
+  function imgPanel(p, i) {
+    const s = p.img, sl = (k, label, min, max, st, v, unit) => `<label class="f"><span>${label} <b id="iv_${k}${i}">${v}${unit || ""}</b></span><input type="range" data-img="${k}" data-i="${i}" min="${min}" max="${max}" step="${st}" value="${v}"></label>`;
+    return `<div class="card"><h4>Imagen<span class="sp"></span><button class="ghost" data-imgreset="${i}" style="min-height:32px;font-size:12px;text-transform:none;letter-spacing:0">Restablecer</button></h4>
+      <label class="f"><span>Tramado</span><select data-img="mode" data-i="${i}">${KR.MODES.map(m => `<option value="${m[0]}" ${s.mode === m[0] ? "selected" : ""}>${m[1]}</option>`).join("")}</select></label>
+      ${sl("brightness", "Brillo", -100, 100, 1, s.brightness)}${sl("contrast", "Contraste", -100, 100, 1, s.contrast)}${sl("gamma", "Gamma", 0.3, 3, 0.05, s.gamma)}${sl("sharpen", "Nitidez", 0, 100, 1, s.sharpen)}
+      ${s.mode === "threshold" ? sl("threshold", "Umbral", 1, 254, 1, s.threshold) : ""}${s.mode === "halftone" ? sl("dotSize", "Tamaño de punto", 0.6, 4, 0.1, s.dotSize) : ""}
+      <label class="chk"><input type="checkbox" data-img="invert" data-i="${i}" ${s.invert ? "checked" : ""}> Invertir (para materiales oscuros o pizarra)</label></div>`;
+  }
+  function testPanel(o) {
+    const t = o.test, ps = [...new Set(t.cells.map(c => c.passes))], sp = [...new Set(t.cells.map(c => c.speed))];
+    return `<div class="card"><h4>Prueba de material</h4>
+      <p class="muted" style="margin:0;font-size:13px">${{ raster: "Grabado relleno", line: "Grabado de línea", cut: "Corte" }[t.kind]} · ${t.cells.length} cuadros · ${sp[0]}–${sp[sp.length - 1]} mm/s · ${ps.join(", ")} pasadas</p>
+      <button data-o="testedit">Cambiar valores…</button></div>
+      <div class="card"><h4>¿Cuál quedó mejor?</h4><p class="muted" style="margin:0;font-size:13px">Después de grabarla, toca el cuadro que más te guste y guárdalo como material.</p>
+      <div style="display:grid;grid-template-columns:auto repeat(${ps.length},1fr);gap:4px;align-items:center;font-size:12px">
+        <span></span>${ps.map(p => `<span class="muted" style="text-align:center">×${p}</span>`).join("")}
+        ${sp.map(s => `<span class="muted mono" style="text-align:right;padding-right:4px">${s}</span>${ps.map(p => `<button data-cell="${s}|${p}" style="min-height:40px;padding:0">✓</button>`).join("")}`).join("")}
+      </div></div>`;
+  }
+  let fieldT = null;
+  function updObjFields() {
+    const o = selObj(); if (!o || tab !== "obj") return;
+    const set = (id, v) => { const e = $(id); if (e && document.activeElement !== e) e.value = v; };
+    set("oX", r1(o.x)); set("oY", r1(o.y)); set("oW", r1(o.w)); set("oH", r1(o.h)); set("oRot", o.rot); const rv = $("oRotV"); if (rv) rv.textContent = r1(o.rot) + "°";
+  }
+  function bindObj() {
+    const b = $("pbody");
+    b.querySelectorAll("[data-pick]").forEach(x => x.onclick = () => { sel = x.dataset.pick; renderPanel(); draw(); });
+    b.querySelectorAll("[data-act]").forEach(x => x.onclick = () => ACT[x.dataset.act]());
+    const o = selObj(); if (!o) return;
+    const live = () => { o._prev = null; planCache.v = -1; draw(); };
+    const onNum = (id, fn) => { const e = $(id); if (!e) return; e.oninput = () => { const v = parseFloat(e.value); if (isFinite(v)) { fn(v); live(); } }; e.onchange = () => { commit(); updObjFields(); }; };
+    $("oName").onchange = e => { o.name = e.target.value || o.name; commit(); };
+    onNum("oX", v => o.x = v); onNum("oY", v => o.y = v);
+    onNum("oW", v => { v = Math.max(1, v); if (o.lock) o.h = o.h * v / o.w; o.w = v; updObjFields(); if (o.type === "shape") rebuildShape(o); });
+    onNum("oH", v => { v = Math.max(1, v); if (o.lock) o.w = o.w * v / o.h; o.h = v; updObjFields(); if (o.type === "shape") rebuildShape(o); });
+    $("oLock").onchange = e => { o.lock = e.target.checked; commit(); };
+    $("oRot").oninput = e => { o.rot = +e.target.value; $("oRotV").textContent = o.rot + "°"; live(); }; $("oRot").onchange = () => commit();
+    b.querySelectorAll("[data-o]").forEach(x => x.onclick = () => objAction(o, x.dataset.o, x));
+    o.parts.forEach((p, i) => { const s = $("pl" + i); if (s) s.onchange = () => { p.layer = s.value; p._pv = null; commit(); renderPanel(); draw(); }; });
+    // imagen
+    b.querySelectorAll("[data-img]").forEach(x => {
+      const p = o.parts[+x.dataset.i], k = x.dataset.img;
+      const apply = () => { p.img[k] = x.type === "checkbox" ? x.checked : x.tagName === "SELECT" ? x.value : +x.value; const lab = $("iv_" + k + x.dataset.i); if (lab) lab.textContent = x.value; clearTimeout(fieldT); fieldT = setTimeout(draw, 60); };
+      x.oninput = apply; x.onchange = () => { apply(); commit(); if (k === "mode") renderPanel(); };
+    });
+    b.querySelectorAll("[data-imgreset]").forEach(x => x.onclick = () => { const p = o.parts[+x.dataset.imgreset]; p.img = Object.assign(KR.defaults(), { mode: p.img.mode }); commit(); renderPanel(); draw(); });
+    // texto
+    if (o.type === "text") {
+      const re = async () => { try { await buildText(o); planCache.v = -1; draw(); updObjFields(); } catch (e) { toast(e.message, true); } };
+      let tt = null;
+      $("txtIn").oninput = e => { o.text.text = e.target.value || " "; clearTimeout(tt); tt = setTimeout(re, 180); };
+      $("txtIn").onchange = () => commit();
+      $("txtFont").onchange = async e => { o.text.font = e.target.value; await re(); commit(); };
+      const sz = $("txtSize"); sz.oninput = async () => { const v = clamp(+sz.value, 1, 300); if (!v) return; const capNow = o.text.size * (o.h / o.h0); const k = v / capNow; o.w *= k; o.h *= k; draw(); updObjFields(); }; sz.onchange = () => commit();
+      const spi = $("txtSp"); spi.oninput = async () => { o.text.spacing = +spi.value || 0; clearTimeout(tt); tt = setTimeout(re, 150); }; spi.onchange = () => setTimeout(commit, 300);
+      b.querySelectorAll("[data-al]").forEach(x => x.onclick = async () => { o.text.align = x.dataset.al; await re(); commit(); renderPanel(); });
+    }
+    if (o.type === "shape") {
+      const sh = o.shape, re = () => { rebuildShape(o); planCache.v = -1; draw(); };
+      const r = $("shR"); if (r) { r.oninput = () => { sh.r = Math.max(0, +r.value); re(); }; r.onchange = () => commit(); }
+      const n = $("shN"); if (n) { n.oninput = () => { sh.n = clamp(+n.value | 0, 3, 24); re(); }; n.onchange = () => commit(); }
+      const ii = $("shI"); if (ii) { ii.oninput = () => { sh.inner = +ii.value / 100; re(); }; ii.onchange = () => { commit(); renderPanel(); }; }
+    }
+    if (o.type === "test") b.querySelectorAll("[data-cell]").forEach(x => x.onclick = async () => {
+      const [s, p] = x.dataset.cell.split("|").map(Number), t = o.test;
+      const name = await ask("Guardar como material", "Nombre (ej.: Contrachapado 3 mm)", "");
+      if (!name) return;
+      saveMaterial({ name, mode: t.kind, speed: s, passes: p, step: t.kind === "raster" ? t.step : undefined, note: "De la prueba de material" });
+      toast("Guardado en Materiales: " + name);
+    });
+  }
+  async function objAction(o, a) {
+    if (a === "rotl" || a === "rotr") { o.rot = ((o.rot + (a === "rotl" ? -90 : 90) + 540) % 360) - 180; }
+    else if (a === "flipx") o.flipX = !o.flipX;
+    else if (a === "flipy") o.flipY = !o.flipY;
+    else if (a === "cx") { const bb = KG.objBox(o); o.x += bedW() / 2 - (bb.x + bb.w / 2); }
+    else if (a === "cy") { const bb = KG.objBox(o); o.y += bedH() / 2 - (bb.y + bb.h / 2); }
+    else if (a === "corner") { const bb = KG.objBox(o); o.x -= bb.x; o.y -= bb.y; }
+    else if (a === "dup") { const c = JSON.parse(JSON.stringify(o, replacer)); c.id = uid(); c.x += 5; c.y += 5; c.name = o.name + " (copia)"; P.objects.push(c); sel = c.id; }
+    else if (a === "del") { P.objects = P.objects.filter(x => x !== o); sel = null; }
+    else if (a === "testedit") { await testDialog(o); return; }
+    else if (a === "array") { await arrayDialog(o); return; }
+    commit(); renderPanel(); draw();
+  }
+  async function arrayDialog(o) {
+    const r = await dialog("Repetir en cuadrícula", `<p class="muted" style="margin:0;font-size:14px">Hace copias de «${esc(o.name)}» en filas y columnas, por ejemplo para grabar varios llaveros a la vez.</p>
+      <div class="g2">${num("aC", "Columnas", 3, 'min="1" max="30"')}${num("aR", "Filas", 2, 'min="1" max="30"')}</div>
+      <div class="g2">${num("aGX", "Separación horizontal (mm)", 5, 'step="0.5"')}${num("aGY", "Separación vertical (mm)", 5, 'step="0.5"')}</div>`,
+      [{ label: "Cancelar", value: null }, { label: "Repetir", cls: "primary", value: () => ({ c: clamp(+$("aC").value | 0, 1, 30), r: clamp(+$("aR").value | 0, 1, 30), gx: +$("aGX").value || 0, gy: +$("aGY").value || 0 }) }]);
+    if (!r) return;
+    const bb = KG.objBox(o);
+    for (let i = 0; i < r.r; i++) for (let j = 0; j < r.c; j++) {
+      if (!i && !j) continue;
+      const c = JSON.parse(JSON.stringify(o, replacer)); c.id = uid(); c.x = o.x + j * (bb.w + r.gx); c.y = o.y + i * (bb.h + r.gy); c.name = o.name + ` ${i + 1}·${j + 1}`; P.objects.push(c);
+    }
+    commit(); renderPanel(); draw(); toast(`${r.c * r.r} en total`);
+  }
+
+  // ---- Capas ----
+  const STEPS = [[2, "0,05 mm · muy fino"], [3, "0,076 mm · fino"], [4, "0,10 mm · normal"], [6, "0,15 mm"], [10, "0,25 mm · rápido (se ven rayas)"]];
+  function layersPanel() {
+    const used = id => P.objects.some(o => o.parts.some(p => p.layer === id));
+    let h = `<p class="muted" style="margin:0;font-size:13px">Se ejecutan de arriba abajo. Primero imagen y línea, el corte al final para que la pieza no se mueva.</p>`;
+    P.layers.forEach((L, i) => {
+      const lim = L.mode === "raster" ? [5, 500] : [0.5, 200];
+      h += `<div class="card layer ${L.on ? "" : "off"}" style="--c:${L.color}">
+        <div class="head"><span class="mono muted" style="width:18px">${i + 1}</span><input type="color" data-l="color" data-id="${L.id}" value="${L.color}" style="width:34px;min-height:34px;padding:2px;border-radius:8px">
+          <input class="name" data-l="name" data-id="${L.id}" value="${esc(L.name)}">
+          <label class="switch" title="${L.on ? "Activa: se ejecuta" : "Apagada: no se ejecuta"}"><input type="checkbox" data-l="on" data-id="${L.id}" ${L.on ? "checked" : ""}><i></i></label></div>
+        <div class="seg">${Object.entries(MODES).map(([m, n]) => `<button data-lmode="${m}" data-id="${L.id}" class="${L.mode === m ? "on" : ""}">${n}</button>`).join("")}</div>
+        <div class="g2"><label class="f"><span>Velocidad (mm/s)</span>${stepper("ls_" + L.id, L.speed, lim[0], lim[1], L.mode === "cut" ? 0.5 : 5)}</label><label class="f"><span>Pasadas</span>${stepper("lp_" + L.id, L.passes, 1, L.mode === "raster" ? 10 : 20, 1)}</label></div>
+        ${L.mode === "raster" ? `<label class="f"><span>Separación entre líneas</span><select data-l="step" data-id="${L.id}">${STEPS.map(s => `<option value="${s[0]}" ${+L.step === s[0] ? "selected" : ""}>${s[1]}</option>`).join("")}</select></label>` : ""}
+        ${L.mode === "cut" ? `<details><summary class="muted" style="cursor:pointer;min-height:36px;display:flex;align-items:center">Kerf y puentes</summary>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
+          <label class="f"><span>Kerf: ancho del corte (mm)</span>${stepper("lk_" + L.id, L.kerf || 0, 0, 1, 0.02)}</label>
+          <div class="g2"><label class="f"><span>Puentes por pieza</span>${stepper("lt_" + L.id, L.tabsN || 0, 0, 12, 1)}</label><label class="f"><span>Ancho del puente (mm)</span>${stepper("lw_" + L.id, L.tabsW || 0.6, 0.2, 5, 0.1)}</label></div>
+          <label class="chk"><input type="checkbox" data-l="tabsOuter" data-id="${L.id}" ${L.tabsOuter !== false ? "checked" : ""}> Puentes solo en el contorno exterior</label>
+          <label class="chk"><input type="checkbox" data-l="inside" data-id="${L.id}" ${L.inside !== false ? "checked" : ""}> Cortar primero lo de dentro</label></div></details>` : ""}
+        ${used(L.id) ? `<div class="row lrun"><button class="grow primary" data-lgo="${L.id}">▶ Hacer solo esta capa${doneLayers.has(L.id) ? " (hecha ✓)" : ""}</button><button data-lframe="${L.id}">Marco</button></div>` : ""}
+        <div class="lact"><button data-lmat="${L.id}">Material…</button><button data-lsave="${L.id}">Guardar</button>
+          <button data-lup="${L.id}" ${i ? "" : "disabled"} aria-label="Subir" title="Antes">↑</button><button data-ldown="${L.id}" ${i < P.layers.length - 1 ? "" : "disabled"} aria-label="Bajar" title="Después">↓</button>
+          <button class="danger" data-ldel="${L.id}" ${used(L.id) || P.layers.length < 2 ? "disabled" : ""} aria-label="Borrar capa" title="${used(L.id) ? "Tiene diseños: no se puede borrar" : "Borrar capa"}">✕</button></div>
+      </div>`;
+    });
+    h += `<div class="row"><button class="grow" data-addl="raster">+ Relleno</button><button class="grow" data-addl="line">+ Línea</button><button class="grow" data-addl="cut">+ Corte</button></div>`;
+    return h;
+  }
+  function bindLayers() {
+    const b = $("pbody"), L = id => layerById(id);
+    b.querySelectorAll("[data-l]").forEach(x => {
+      const ly = L(x.dataset.id), k = x.dataset.l;
+      const ev = x.type === "color" || x.dataset.l === "name" ? "oninput" : "onchange";
+      x[ev] = () => { ly[k] = x.type === "checkbox" ? x.checked : k === "step" ? +x.value : x.value; for (const o of P.objects) for (const p of o.parts) p._pv = null; planCache.v = -1; draw(); if (k === "on" || k === "step") { commit(); renderPanel(); } };
+      if (ev === "oninput") x.onchange = () => commit();
+    });
+    const nums = [["ls_", "speed"], ["lp_", "passes"], ["lk_", "kerf"], ["lt_", "tabsN"], ["lw_", "tabsW"]];
+    for (const ly of P.layers) for (const [pre, k] of nums) {
+      const i = $(pre + ly.id); if (!i) continue;
+      i.oninput = () => { const v = parseFloat(i.value); if (isFinite(v)) { ly[k] = clamp(v, +i.min, +i.max); planCache.v = -1; dirtyEst(); draw(); } };
+      i.onchange = () => { i.value = ly[k]; commit(); };
+    }
+    b.querySelectorAll("[data-lmode]").forEach(x => x.onclick = () => {
+      const ly = L(x.dataset.id), m = x.dataset.lmode; if (ly.mode === m) return;
+      if (m !== "raster" && P.objects.some(o => o.parts.some(p => p.layer === ly.id && p.kind === "img"))) { toast("Esta capa tiene imágenes: solo puede ser de relleno e imagen.", true); return; }
+      ly.mode = m; const lim = m === "raster" ? [5, 500] : [0.5, 200]; ly.speed = clamp(ly.speed, lim[0], lim[1]); if (m === "raster") ly.passes = Math.min(ly.passes, 10);
+      if (m === "raster" && !ly.step) ly.step = 4; commit(); renderPanel(); draw();
+    });
+    b.querySelectorAll("[data-addl]").forEach(x => x.onclick = () => { addLayer(x.dataset.addl); commit(); renderPanel(); });
+    b.querySelectorAll("[data-ldel]").forEach(x => x.onclick = () => { P.layers = P.layers.filter(l => l.id !== x.dataset.ldel); commit(); renderPanel(); });
+    b.querySelectorAll("[data-lup],[data-ldown]").forEach(x => x.onclick = () => {
+      const id = x.dataset.lup || x.dataset.ldown, i = P.layers.findIndex(l => l.id === id), j = i + (x.dataset.lup ? -1 : 1);
+      [P.layers[i], P.layers[j]] = [P.layers[j], P.layers[i]]; commit(); renderPanel();
+    });
+    b.querySelectorAll("[data-lgo]").forEach(x => x.onclick = () => {
+      if (running) return;
+      if (S.state !== "idle") { toast(S.state === "disconnected" || S.state === "error" ? "Conecta el láser primero." : "El láser está ocupado.", true); return; }
+      if (!x.classList.contains("armed")) { x.classList.add("armed"); x.textContent = "¿Seguro? Toca otra vez"; setTimeout(() => { if (x.isConnected) renderPanel(); }, 5000); return; }
+      startJobs({ onlyLayer: x.dataset.lgo });
+    });
+    b.querySelectorAll("[data-lframe]").forEach(x => x.onclick = async () => {
+      if (S.state !== "idle") { toast("Conecta el láser primero.", true); return; }
+      let built; try { built = KJ.build(P, SRC, { bed: [bedW(), bedH()], serverMode: MODE !== "usb", onlyLayer: x.dataset.lframe }); } catch (e) { toast(e.message, true); return; }
+      const box = built.jobs.reduce((a, j) => KG.unionBox(a, j.box), null); if (!box) { toast("Esta capa no tiene nada.", true); return; }
+      const bx = clamp(box.x, 0, bedW()), by = clamp(box.y, 0, bedH());
+      await act(() => api("/job/frame", { x_mm: bx, y_mm: by, w_mm: Math.max(1, Math.min(box.w, bedW() - bx)), h_mm: Math.max(1, Math.min(box.h, bedH() - by)), feed_mm_s: LS.get("frameSpeed", 40) }));
+      toast("Marco de la capa «" + L(x.dataset.lframe).name + "»");
+    });
+    b.querySelectorAll("[data-lmat]").forEach(x => x.onclick = () => materialsDialog(L(x.dataset.lmat)));
+    b.querySelectorAll("[data-lsave]").forEach(x => x.onclick = async () => {
+      const ly = L(x.dataset.lsave), name = await ask("Guardar ajustes como material", "Nombre (ej.: Cartón 2 mm, Contrachapado 3 mm)", "");
+      if (!name) return; saveMaterial({ name, mode: ly.mode, speed: ly.speed, passes: ly.passes, step: ly.step, kerf: ly.kerf, tabsN: ly.tabsN, tabsW: ly.tabsW }); toast("Guardado: " + name);
+    });
+  }
+
+  // ---- Máquina ----
+  let jogStep = LS.get("jog", 10), anchor = LS.get("anchor", 0);
+  const ANCHORS = ["Arriba a la izquierda", "Arriba al centro", "Arriba a la derecha", "Centro a la izquierda", "Centro", "Centro a la derecha", "Abajo a la izquierda", "Abajo al centro", "Abajo a la derecha"];
+  function placeAtHead() {
+    const o = selObj(), objs = o ? [o] : P.objects.filter(q => !q.hidden);
+    if (!objs.length) { toast("No hay nada en la mesa.", true); return; }
+    const box = objs.map(q => KG.objBox(q)).reduce((a, b) => KG.unionBox(a, b), null);
+    const ax = box.x + box.w * (anchor % 3) / 2, ay = box.y + box.h * Math.floor(anchor / 3) / 2;
+    if (S.lost) {   // movido a mano: el diseño se queda donde está y la app aprende que el cabezal está en ese punto
+      if (ax < 0 || ay < 0 || ax > bedW() || ay > bedH()) { toast("Ese punto del diseño está fuera de la mesa en pantalla. Mueve el diseño dentro.", true); return; }
+      act(() => api("/setpos", { x_mm: ax, y_mm: ay })).then(r => { if (r) { S = r; renderPanel(); draw(); toast("Hecho: el diseño empezará donde está el cabezal. Pulsa Marco para comprobarlo."); } });
+      return;
+    }
+    const dx = S.x_mm - ax, dy = S.y_mm - ay;
+    for (const q of objs) { q.x += dx; q.y += dy; }
+    planCache.v = -1; commit(); draw(); renderPanel();
+    const nb = { x: box.x + dx, y: box.y + dy, w: box.w, h: box.h };
+    const out = nb.x < -0.01 || nb.y < -0.01 || nb.x + nb.w > bedW() + 0.01 || nb.y + nb.h > bedH() + 0.01;
+    toast(out ? "⚠ Colocado, pero se sale de la mesa: elige otro punto o mueve el cabezal" : "Colocado en el cabezal. Pulsa Marco para comprobarlo.", out);
+  }
+  function machinePanel() {
+    const off = S.state === "disconnected" || S.state === "error";
+    const cfg = MODE === "usb" ? K40Direct.getConfig() : null;
+    return `<div class="card"><h4>Estado<span class="sp"></span><span class="mono" id="mPos" style="text-transform:none;letter-spacing:0;color:var(--text)"></span></h4>
+        <div class="muted" id="mMsg" style="font-size:13px"></div>
+        <button class="${off ? "primary" : ""}" data-m="conn">${off ? "Conectar el láser" : "Desconectar"}</button>
+        <p class="muted" style="margin:0;font-size:12px">Modo: ${MODE === "usb" ? "USB directo (esta tablet o este navegador)" : "servidor del PC"}</p></div>
+      <div class="card"><h4>Mover el cabezal</h4>
+        <div class="chips">${[0.1, 1, 5, 10, 50].map(v => `<button data-js="${v}" class="${v === jogStep ? "on" : ""}">${String(v).replace(".", ",")} mm</button>`).join("")}</div>
+        <div class="pad"><span></span><button data-j="0,-1" aria-label="Arriba">▲</button><span></span><button data-j="-1,0" aria-label="Izquierda">◀</button><button data-m="home" aria-label="Origen" title="Ir al origen">⌂</button><button data-j="1,0" aria-label="Derecha">▶</button><span></span><button data-j="0,1" aria-label="Abajo">▼</button><span></span></div>
+        <div class="row"><button class="grow" data-m="toSel" ${selObj() ? "" : "disabled"}>Ir a la selección</button><button class="grow" data-m="unlock">Soltar motores</button></div>
+        <p class="muted" style="margin:0;font-size:12px">«Soltar motores» deja mover el cabezal a mano. El origen (⌂) es la esquina de arriba a la izquierda.</p></div>
+      <div class="card"><h4>Grabar donde está el cabezal</h4>
+        <p class="muted" style="margin:0;font-size:13px">Pon la pieza, lleva el cabezal con las flechas a una esquina o al centro de la pieza y elige qué punto del diseño va ahí.</p>
+        <div style="display:flex;gap:14px;align-items:center"><div class="anchor">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<button data-an="${i}" class="${i === anchor ? "on" : ""}" aria-label="${ANCHORS[i]}" title="${ANCHORS[i]}"><i></i></button>`).join("")}</div>
+          <div class="muted" style="font-size:13px">Punto del diseño:<br><b style="color:var(--text)">${ANCHORS[anchor]}</b></div></div>
+        ${S.lost ? `<div class="warnbox" style="font-size:13px">El cabezal se ha soltado o movido a mano. Ponlo donde quieras y pulsa el botón: el punto elegido del diseño empezará justo ahí.</div>` : ""}
+        <button class="primary" data-m="place" ${off || !P.objects.some(o => !o.hidden) ? "disabled" : ""}>${S.lost ? "El cabezal está aquí: empezar en este punto" : "Colocar " + (selObj() ? "«" + esc(selObj().name) + "»" : "todo el diseño") + " aquí"}</button>
+        <p class="muted" style="margin:0;font-size:12px">Puedes llevarlo a mano con «Soltar motores» o con las flechas. Después pulsa Marco para comprobarlo antes de grabar.</p></div>
+      <div class="card"><h4>Mesa</h4>${cfg ? `<div class="g2">${num("mW", "Ancho (mm)", cfg.bed_w, 'min="50"')}${num("mH", "Alto (mm)", cfg.bed_h, 'min="50"')}</div>
+        <label class="f"><span>Placa</span><select id="mB"><option value="LASER-M2" ${cfg.board === "LASER-M2" ? "selected" : ""}>M2 Nano (la habitual del K40)</option><option value="LASER-M3" ${cfg.board === "LASER-M3" ? "selected" : ""}>M3 Nano</option></select></label>`
+        : `<p class="muted" style="margin:0;font-size:13px">Mesa de ${bedW()} × ${bedH()} mm (la decide el servidor del PC).</p>`}
+        <label class="f"><span>Velocidad del marco (mm/s)</span><input id="mF" type="number" value="${LS.get("frameSpeed", 40)}" min="5" max="200"></label></div>`;
+  }
+  function updateMachineLive() { const p = $("mPos"); if (p) p.textContent = S.state === "disconnected" ? "" : S.lost ? "posición sin fijar" : `X ${S.x_mm.toFixed(1)} · Y ${S.y_mm.toFixed(1)}`; const m = $("mMsg"); if (m) m.textContent = (LABEL[S.state] || "") + (S.message && S.state !== "idle" ? " · " + S.message : "") + (S.progress && S.state === "running" ? " · " + S.progress : ""); }
+  function bindMachine() {
+    const b = $("pbody"); updateMachineLive();
+    b.querySelectorAll("[data-an]").forEach(x => x.onclick = () => { anchor = +x.dataset.an; LS.set("anchor", anchor); renderPanel(); });
+    b.querySelectorAll("[data-js]").forEach(x => x.onclick = () => { jogStep = +x.dataset.js; LS.set("jog", jogStep); renderPanel(); });
+    b.querySelectorAll("[data-j]").forEach(x => x.onclick = () => { const [dx, dy] = x.dataset.j.split(",").map(Number); act(() => api("/jog", { dx_mm: dx * jogStep, dy_mm: dy * jogStep })); });
+    b.querySelectorAll("[data-m]").forEach(x => x.onclick = () => {
+      const m = x.dataset.m;
+      if (m === "conn") connectToggle();
+      else if (m === "home") act(() => api("/home", {})).then(r => { if (r) S = r; renderPanel(); });
+      else if (m === "unlock") act(() => api("/unlock", {})).then(r => { if (!r) return; S = r; renderPanel(); toast("Motores sueltos: mueve el cabezal a mano y luego pulsa «El cabezal está aquí»."); });
+      else if (m === "place") placeAtHead();
+      else if (m === "toSel") { const o = selObj(); if (o) { const bb = KG.objBox(o); goTo(Math.max(0, bb.x), Math.max(0, bb.y)); } }
+    });
+    const w = $("mW"), h = $("mH"), bd = $("mB");
+    const saveBed = () => { K40Direct.setConfig({ bed_w: +w.value, bed_h: +h.value, board: bd.value }); poll().then(() => fit()); };
+    if (w) { w.onchange = saveBed; h.onchange = saveBed; bd.onchange = saveBed; }
+    $("mF").onchange = e => LS.set("frameSpeed", clamp(+e.target.value || 40, 5, 200));
+  }
+  async function goTo(x, y) {
+    if (MODE === "usb") return act(() => api("/goto", { x_mm: x, y_mm: y }));
+    await act(async () => { let dx = x - S.x_mm, dy = y - S.y_mm; while (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) { const sx = clamp(dx, -100, 100), sy = clamp(dy, -100, 100); await api("/jog", { dx_mm: sx, dy_mm: sy }); dx -= sx; dy -= sy; } });
+  }
+  async function act(fn) { try { const r = await fn(); poll(); return r; } catch (e) { toast(e.message, true); poll(); } }
+  async function connectToggle() {
+    const off = S.state === "disconnected" || S.state === "error";
+    await act(() => off ? api("/connect", {}) : api("/disconnect", {}));
+    renderPanel();
+  }
+
+  // ======================================================== materiales ====
+  const getMats = () => LS.get("materials", []);
+  function saveMaterial(m) { const all = getMats(); all.push(Object.assign({ id: uid(), created: Date.now() }, m)); LS.set("materials", all); }
+  async function materialsDialog(targetLayer) {
+    const render = () => {
+      const all = getMats().filter(m => !targetLayer || m.mode === targetLayer.mode);
+      if (!all.length) return `<div class="empty">${targetLayer ? "Aún no hay materiales de tipo «" + MODES[targetLayer.mode] + "»." : "Aún no tienes materiales guardados."}<br><br>Haz una <b>prueba de material</b> y guarda el cuadro que mejor quede, o pulsa «Guardar ajustes» en una capa.</div>`;
+      return all.map(m => `<div class="card" style="flex-direction:row;align-items:center;gap:10px">
+        <div class="grow"><b>${esc(m.name)}</b><div class="muted" style="font-size:12px">${MODES[m.mode]} · ${m.speed} mm/s · ${m.passes} pasada${m.passes > 1 ? "s" : ""}${m.mode === "raster" && m.step ? " · líneas " + (m.step * 0.0254).toFixed(3).replace(".", ",") + " mm" : ""}${m.kerf ? " · kerf " + m.kerf : ""}${m.note ? " · " + esc(m.note) : ""}</div></div>
+        ${targetLayer ? `<button class="primary" data-use="${m.id}">Usar</button>` : ""}<button class="danger" data-delm="${m.id}" aria-label="Borrar">✕</button></div>`).join("");
+    };
+    await dialog(targetLayer ? "Materiales para «" + targetLayer.name + "»" : "Mis materiales", `<div id="matList" style="display:flex;flex-direction:column;gap:8px">${render()}</div>
+      <p class="muted" style="margin:0;font-size:12px">La potencia del K40 se pone con la rueda de la máquina: apúntala en el nombre si cambia (ej.: «Cartón 2 mm · 10 mA»).</p>`, [{ label: "Cerrar", value: null }], (b, fin) => {
+      const bind = () => {
+        b.querySelectorAll("[data-use]").forEach(x => x.onclick = () => { const m = getMats().find(y => y.id === x.dataset.use); Object.assign(targetLayer, { speed: m.speed, passes: m.passes }); if (m.step) targetLayer.step = m.step; if (m.mode === "cut") Object.assign(targetLayer, { kerf: m.kerf || 0, tabsN: m.tabsN || 0, tabsW: m.tabsW || 0.6 }); commit(); renderPanel(); fin(null); toast("Aplicado: " + m.name); });
+        b.querySelectorAll("[data-delm]").forEach(x => x.onclick = () => { LS.set("materials", getMats().filter(y => y.id !== x.dataset.delm)); $("matList").innerHTML = render(); bind(); });
+      }; bind();
+    });
+  }
+
+  // ======================================================== proyectos ====
+  async function projectsDialog() {
+    await saveNow();
+    const keys = (await DB.keys()).filter(k => String(k).startsWith("proj:"));
+    const list = []; for (const k of keys) { const d = await DB.get(k); if (d) list.push(d); }
+    list.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    const body = `<div class="row"><button class="primary grow" data-p="new">Proyecto nuevo</button><button class="grow" data-p="import">Abrir archivo .k40</button><button class="grow" data-p="export">Exportar este</button></div>
+      ${list.length ? `<div class="thumbs">${list.map(d => `<div class="it" data-open="${d.id}"><img src="${d.thumb || ""}" alt=""><b>${esc(d.name)}</b><small>${new Date(d.updated).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}${d.id === P.id ? " · abierto" : ""}</small>
+        <div class="row"><button class="grow" data-dupp="${d.id}" style="min-height:36px;font-size:12px">Duplicar</button><button class="danger" data-delp="${d.id}" style="min-height:36px" aria-label="Borrar">✕</button></div></div>`).join("")}</div>` : `<div class="empty">Todavía no hay proyectos guardados. Se guardan solos mientras trabajas.</div>`}`;
+    await dialog("Proyectos", body, [{ label: "Cerrar", value: null }], (b, fin) => {
+      b.querySelectorAll("[data-open]").forEach(x => x.onclick = async e => { if (e.target.closest("button")) return; fin(null); try { await loadProject(await DB.get("proj:" + x.dataset.open)); } catch (er) { toast(er.message, true); } });
+      b.querySelectorAll("[data-delp]").forEach(x => x.onclick = async () => { if (x.dataset.delp === P.id) { toast("Es el proyecto abierto: abre otro primero.", true); return; } if (!x.classList.contains("armed")) { x.classList.add("armed"); x.textContent = "¿Borrar?"; return; } await DB.del("proj:" + x.dataset.delp); fin(null); projectsDialog(); });
+      b.querySelectorAll("[data-dupp]").forEach(x => x.onclick = async () => { const d = await DB.get("proj:" + x.dataset.dupp); d.id = uid(); d.name += " (copia)"; d.updated = Date.now(); await DB.set("proj:" + d.id, d); fin(null); projectsDialog(); });
+      b.querySelectorAll("[data-p]").forEach(x => x.onclick = async () => {
+        const a = x.dataset.p; fin(null);
+        if (a === "new") { await saveNow(); P = newProject(); sel = null; $("projName").textContent = P.name; resetHistory(); renderPanel(); draw(); toast("Proyecto nuevo"); }
+        else if (a === "import") $("projIn").click();
+        else if (a === "export") exportProject();
+      });
+    });
+  }
+  function exportProject() {
+    const blob = new Blob([JSON.stringify(serialize())], { type: "application/json" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = (P.name || "proyecto").replace(/[\\/:*?"<>|]/g, "_") + ".k40"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("Guardado en Descargas como " + a.download);
+  }
+
+  // ======================================================== ajustes ====
+  async function settingsDialog() {
+    await dialog("Ajustes", `
+      <div class="card"><h4>K40 Studio</h4><p style="margin:0">Versión <b>${VERSION}</b> · ${MODE === "usb" ? "USB directo" : "servidor del PC"}</p>
+      <p class="muted" style="margin:0;font-size:13px">Tablet: dos dedos para acercar y mover la mesa; un dedo sobre un diseño para moverlo. Ordenador: rueda para zoom, flechas para mover la selección (Mayús = 10 mm), Supr para borrar, Ctrl+Z / Ctrl+Y, Ctrl+D duplica.</p></div>
+      <div class="card"><h4>Seguridad</h4><p class="muted" style="margin:0;font-size:13px">No dejes el láser trabajando solo, con la tapa abierta ni sin el agua y el aire de la máquina en marcha. PARAR detiene el trabajo al momento.</p></div>
+      <div class="card"><h4>La mesa y la placa</h4><p class="muted" style="margin:0;font-size:13px">Están en la pestaña <b>Máquina</b>.</p></div>`, [{ label: "Cerrar", value: null }]);
+  }
+
+  // ======================================================== estimación y ejecución ====
+  let estT = null;
+  function dirtyEst() { clearTimeout(estT); estT = setTimeout(updEstimate, 250); }
+  function quickPlan() {
+    // sin tramar imágenes: solo cajas y longitudes (rápido)
+    let total = 0, box = null, n = 0; const parts = [];
+    let pos = [0, 0];
+    for (const L of P.layers) {
+      if (!L.on) continue;
+      if (L.mode === "raster") {
+        let b = null; for (const o of P.objects) if (!o.hidden && o.type !== "test") for (const p of o.parts) if (p.layer === L.id) b = KG.unionBox(b, p.kind === "img" ? KG.objBox(o) : KG.bbox(KG.applyPaths(KG.matrix(o), p.paths)));
+        if (!b) continue; const rows = b.h / ((L.step || 4) * 0.0254); total += L.passes * rows * (b.w / L.speed + 0.04) + 3; box = KG.unionBox(box, b); n++; parts.push(L.name);
+      } else {
+        const paths = KJ.vectorPaths(P, L, null, pos); if (!paths.length) continue;
+        let len = 0; for (const p of paths) len += KG.length(p); total += len * L.passes / L.speed + 0.3 * paths.length * L.passes + 3; box = KG.unionBox(box, KG.bbox(paths)); n++; parts.push(L.name);
+        pos = paths[paths.length - 1][paths[paths.length - 1].length - 1];
+      }
+    }
+    for (const o of P.objects) if (o.type === "test" && !o.hidden) {
+      const t = o.test; box = KG.unionBox(box, KG.objBox(o)); n += t.cells.length; parts.push("prueba");
+      for (const c of t.cells) total += (t.kind === "raster" ? c.passes * (c.h / ((t.step || 4) * 0.0254)) * (c.w / c.speed + 0.04) : (c.w * 4 * c.passes) / c.speed) + 3;
+    }
+    return { total, box, n, parts };
+  }
+  function updEstimate() {
+    if (running) return;
+    const q = quickPlan();
+    if (!q.n) { $("estT").textContent = "—"; $("estS").textContent = "Añade algo a la mesa"; return; }
+    const out = q.box && (q.box.x < -0.01 || q.box.y < -0.01 || q.box.x + q.box.w > bedW() + 0.01 || q.box.y + q.box.h > bedH() + 0.01);
+    $("estT").textContent = "≈ " + KJ.fmt(q.total);
+    $("estS").textContent = out ? "⚠ Algo se sale de la mesa" : `${q.parts.join(" → ")} · ${r1(q.box.w)} × ${r1(q.box.h)} mm`;
+    $("estS").style.color = out ? "var(--warn)" : "";
+  }
+  let running = null, cancelled = false, armT = null;
+  function disarm() { clearTimeout(armT); const b = $("btnGo"); b.classList.remove("armed"); b.querySelector("span").textContent = "Iniciar"; }
+  $("btnGo").onclick = async () => {
+    if (running) return;
+    const q = quickPlan(); if (!q.n) { toast("No hay nada que grabar o cortar.", true); return; }
+    if (S.state !== "idle") { toast(S.state === "disconnected" || S.state === "error" ? "Conecta el láser primero." : "El láser está ocupado.", true); return; }
+    const b = $("btnGo");
+    if (!b.classList.contains("armed")) { b.classList.add("armed"); b.querySelector("span").textContent = "¿Seguro? Toca otra vez"; armT = setTimeout(disarm, 5000); return; }
+    disarm(); startJobs();
+  };
+  const doneLayers = new Set();   // capas ya hechas en esta sesión (solo para avisar)
+  async function startJobs(opt) {
+    opt = opt || {}; let built;
+    if (S.lost) { toast("Aún no sé dónde está el cabezal. En Máquina pulsa ⌂ (casa) o «El cabezal está aquí».", true); setTab("machine"); return; }
+    $("estT").textContent = "Preparando…"; $("estS").textContent = "Calculando el trabajo"; await sleep(30);
+    try { built = KJ.build(P, SRC, { bed: [bedW(), bedH()], serverMode: MODE !== "usb", onlyLayer: opt.onlyLayer }); } catch (e) { toast(e.message, true); updEstimate(); return; }
+    if (built.warnings.length) { await dialog("No se puede empezar", `<div class="warnbox">${built.warnings.map(esc).join("<br>")}</div>`, [{ label: "Entendido", cls: "primary", value: null }]); updEstimate(); return; }
+    if (!built.jobs.length) { toast("No hay nada que grabar o cortar (¿capas apagadas?).", true); updEstimate(); return; }
+    running = { jobs: built.jobs, box: null }; cancelled = false; document.body.classList.add("busy");
+    const t0 = Date.now();
+    try {
+      const apiS = (path, body) => api(path, body).then(r => { if (path === "/status") { S = r; showStatus(); } return r; });
+      const r = await KJ.run(built.jobs, apiS, pr => {
+        running.box = pr.job.box;
+        $("prog").style.width = (100 * (pr.i + pr.frac) / pr.n).toFixed(1) + "%";
+        $("estT").textContent = `${pr.i + 1}/${pr.n} · ${Math.round(100 * (pr.i + pr.frac) / pr.n)} %`;
+        $("estS").textContent = `${pr.phase}: ${pr.job.label} · quedan ≈ ${KJ.fmt(pr.remaining)}`;
+        draw();
+      }, () => cancelled);
+      if (!r.stopped) for (const j of built.jobs) if (j.layer) doneLayers.add(j.layer);
+      const nm = opt.onlyLayer ? "Capa «" + layerById(opt.onlyLayer).name + "» terminada" : "Terminado";
+      toast(r.stopped ? "Trabajo parado" : `${nm} en ${KJ.fmt((Date.now() - t0) / 1000)}`, r.stopped);
+    } catch (e) { toast("Se detuvo: " + e.message, true); }
+    running = null; $("prog").style.width = "0"; document.body.classList.remove("busy"); updEstimate(); poll(); draw();
+    if (tab === "layers") renderPanel();
+  }
+  $("btnStop").onclick = () => { cancelled = true; api("/stop", {}).then(poll).catch(e => toast(e.message, true)); };
+  $("btnPause").onclick = () => act(() => api("/pause", {}));
+  $("btnFrame").onclick = async () => {
+    const o = selObj(), q = quickPlan(), box = o ? KG.objBox(o) : q.box;
+    if (!box) { toast("No hay nada en la mesa.", true); return; }
+    if (S.state !== "idle") { toast("Conecta el láser primero.", true); return; }
+    const x = clamp(box.x, 0, bedW()), y = clamp(box.y, 0, bedH()), w = Math.min(box.w, bedW() - x), h = Math.min(box.h, bedH() - y);
+    await act(() => api("/job/frame", { x_mm: x, y_mm: y, w_mm: Math.max(1, w), h_mm: Math.max(1, h), feed_mm_s: LS.get("frameSpeed", 40) }));
+    toast(o ? "Marco de «" + o.name + "»" : "Marco de todo el trabajo");
+  };
+
+  // ======================================================== acciones y atajos ====
+  const ACT = { open: () => $("fileIn").click(), text: addText, shape: chooseShape, test: () => testDialog(null) };
+  document.querySelectorAll("[data-act]").forEach(x => x.onclick = () => ACT[x.dataset.act]());
+  $("rOpen").onclick = ACT.open; $("rText").onclick = ACT.text; $("rShape").onclick = ACT.shape; $("rTest").onclick = ACT.test;
+  $("rLib").onclick = () => materialsDialog(null); $("rProj").onclick = projectsDialog; $("rCfg").onclick = settingsDialog;
+  $("fileIn").onchange = e => { openFiles([...e.target.files]); e.target.value = ""; };
+  $("projIn").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { await loadProject(JSON.parse(await f.text())); toast("Proyecto abierto"); } catch (er) { toast(er.message, true); } };
+  $("btnUndo").onclick = undo; $("btnRedo").onclick = redo;
+  $("btnConn").onclick = connectToggle;
+  $("projName").onclick = async () => { const n = await ask("Nombre del proyecto", "Nombre", P.name); if (n) { P.name = n; $("projName").textContent = n; commit(); } };
+  $("zIn").onclick = () => { const r = cv.getBoundingClientRect(); zoomAt(1.25, r.width / 2, r.height / 2); };
+  $("zOut").onclick = () => { const r = cv.getBoundingClientRect(); zoomAt(0.8, r.width / 2, r.height / 2); };
+  $("zFit").onclick = fit;
+  $("btnPath").onclick = () => { showPath = !showPath; $("btnPath").classList.toggle("on", showPath); draw(); };
+  document.addEventListener("keydown", e => {
+    if (e.target.closest("input,textarea,select,dialog")) return;
+    const o = selObj(), k = e.key, mod = e.ctrlKey || e.metaKey;
+    if (mod && k.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    else if (mod && k.toLowerCase() === "y") { e.preventDefault(); redo(); }
+    else if (mod && k.toLowerCase() === "d" && o) { e.preventDefault(); objAction(o, "dup"); }
+    else if ((k === "Delete" || k === "Backspace") && o) { e.preventDefault(); objAction(o, "del"); }
+    else if (k === "Escape") { sel = null; renderPanel(); draw(); }
+    else if (o && k.startsWith("Arrow")) {
+      e.preventDefault(); const st = e.shiftKey ? 10 : 1;
+      if (k === "ArrowLeft") o.x -= st; if (k === "ArrowRight") o.x += st; if (k === "ArrowUp") o.y -= st; if (k === "ArrowDown") o.y += st;
+      planCache.v = -1; draw(); updObjFields(); clearTimeout(fieldT); fieldT = setTimeout(commit, 400);
+    }
+  });
+  // arrastrar archivos encima (ordenador)
+  ["dragover", "drop"].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === "drop" && e.dataTransfer.files.length) openFiles([...e.dataTransfer.files]); }));
+  window.addEventListener("resize", resize);
+  new ResizeObserver(resize).observe($("stage"));
+  window.addEventListener("beforeunload", () => { saveNow(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
+
+  // ======================================================== arranque ====
+  (async () => {
+    $("ver").textContent = "v" + VERSION;
+    MODE = await detectMode();
+    if (MODE === "usb") {
+      if (!K40USB.supported()) toast("Este navegador no permite USB. Usa Chrome en Android, o el modo servidor en el PC.", true);
+      K40Direct.ensurePy().catch(() => {});
+      if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+    await poll();
+    // retoma el último proyecto
+    try { const id = LS.get("current", null); if (id) { const d = await DB.get("proj:" + id); if (d) await loadProject(d); } } catch (e) {}
+    if (hi < 0) resetHistory();
+    renderPanel(); resize(); fit();
+    setInterval(() => { if (!running) poll(); }, 800);
+    // KT carga las fuentes en segundo plano para que el primer texto sea inmediato
+    KT.FONTS.forEach(f => KT.load(f[0]).catch(() => {}));
+  })();
+  window.K40Studio = { get P() { return P; }, SRC, KJ, api, version: VERSION, _fit: fit, _draw: draw };
+})();
