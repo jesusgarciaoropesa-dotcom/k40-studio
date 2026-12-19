@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.6.0";
+  const VERSION = "2.6.1";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -271,15 +271,16 @@
   }
 
   // --- selector de letras con muestra del texto ---
+  const fontName = id => (KT.FONTS.find(f => f[0] === id) || [0, id])[1];
   async function fontPicker(cur, text) {
     const sample = (String(text || "").split("\n")[0] || "").trim().slice(0, 24) || "Lucía 123";
     let groups = {}; for (const f of KT.FONTS) (groups[f[2]] = groups[f[2]] || []).push(f);
     const body = `<p class="muted" style="margin:0;font-size:13px">Toca la letra que quieras. Todas son de uso libre, también para vender lo que hagas.</p>` +
-      Object.entries(groups).map(([g, l]) => `<h4 style="margin:6px 0 0">${g}</h4><div class="fontgrid">${l.map(f => `<button data-font="${f[0]}" class="${f[0] === cur ? "on" : ""}"><svg data-fs="${f[0]}" height="40"></svg><small>${esc(f[1])}</small></button>`).join("")}</div>`).join("");
+      Object.entries(groups).map(([g, l]) => `<h4 style="margin:6px 0 0">${g}</h4><div class="fontgrid">${l.map(f => `<button type="button" data-font="${f[0]}" class="${f[0] === cur ? "on" : ""}"><svg data-fs="${f[0]}" height="56"></svg><small>${esc(f[1])}${f[0] === cur ? " · la que tienes" : ""}</small></button>`).join("")}</div>`).join("");
     return dialog("Tipos de letra", body, [{ label: "Cerrar", value: null }], (b, fin) => {
-      b.querySelectorAll("[data-font]").forEach(x => x.onclick = () => fin(x.dataset.font));
+      b.querySelectorAll("[data-font]").forEach(x => x.addEventListener("click", ev => { ev.preventDefault(); ev.stopPropagation(); fin(x.dataset.font); }));
       b.querySelectorAll("[data-fs]").forEach(async sv => {
-        try { const r = await KT.sample(sv.dataset.fs, sample, 34); sv.setAttribute("viewBox", `-2 -3 ${r.w + 4} ${r.h + 6}`); sv.setAttribute("width", Math.min(260, r.w + 4)); sv.innerHTML = `<path d="${r.d}" fill="currentColor" fill-rule="evenodd"/>`; }
+        try { const r = await KT.sample(sv.dataset.fs, sample, 48); sv.setAttribute("viewBox", `-2 -4 ${r.w + 4} ${r.h + 8}`); sv.setAttribute("preserveAspectRatio", "xMinYMid meet"); sv.innerHTML = `<path d="${r.d}" fill="currentColor" fill-rule="evenodd"/>`; }
         catch (e) { sv.outerHTML = "<span class='muted'>no disponible sin internet</span>"; }
       });
     });
@@ -1094,7 +1095,7 @@
       $("txtIn").oninput = e => { o.text.text = e.target.value || " "; clearTimeout(tt); tt = setTimeout(re, 180); };
       $("txtIn").onchange = () => commit();
       $("txtFont").onchange = async e => { o.text.font = e.target.value; await re(); commit(); };
-      $("txtFontAll").onclick = async () => { const f = await fontPicker(o.text.font, o.text.text); if (f) { o.text.font = f; await re(); commit(); renderPanel(); } };
+      $("txtFontAll").onclick = async () => { const f = await fontPicker(o.text.font, o.text.text); if (f) { o.text.font = f; await re(); commit(); renderPanel(); toast("Letra: " + fontName(f)); } };
       const sz = $("txtSize"); sz.oninput = async () => { const v = clamp(+sz.value, 1, 300); if (!v) return; const capNow = o.text.size * (o.h / o.h0); const k = v / capNow; o.w *= k; o.h *= k; draw(); updObjFields(); }; sz.onchange = () => commit();
       const spi = $("txtSp"); spi.oninput = async () => { o.text.spacing = +spi.value || 0; clearTimeout(tt); tt = setTimeout(re, 150); }; spi.onchange = () => setTimeout(commit, 300);
       b.querySelectorAll("[data-al]").forEach(x => x.onclick = async () => { o.text.align = x.dataset.al; await re(); commit(); renderPanel(); });
@@ -1108,7 +1109,7 @@
       const bindSel = (id, key, full) => { const e = $(id); if (e) e.onchange = () => { t[key] = e.value; later(full); }; };
       const bindNum = (id, key, min, max) => { const e = $(id); if (e) e.oninput = () => { const v = parseFloat(e.value); if (isFinite(v)) { t[key] = clamp(v, min, max); later(); } }; };
       bindSel("tplFont", "font"); bindSel("tplAlign", "align");
-      $("tplFontAll").onclick = async () => { const f = await fontPicker(t.font, t.text); if (f) { t.font = f; await re(true); commit(); } }; bindSel("tplHoles", "holes"); bindSel("tplIcon", "icon"); bindSel("tplIconPos", "iconPos");
+      $("tplFontAll").onclick = async () => { const f = await fontPicker(t.font, t.text); if (f) { t.font = f; await re(true); commit(); toast("Letra: " + fontName(f)); } }; bindSel("tplHoles", "holes"); bindSel("tplIcon", "icon"); bindSel("tplIconPos", "iconPos");
       const sh = $("tplShape"); sh.onchange = () => { const was = t.shape; t.shape = sh.value; if (sh.value === "text") { t.size = t.size || 10; o.lock = true; if (!["none", "left", "right", "top"].includes(t.holes)) t.holes = "left"; } else if (was === "text") { o.w = t.w = Math.max(30, o.w); o.h = t.h = Math.max(15, o.h); o.lock = false; } later(true); };
       bindNum("tplSize", "size", 0, 200); bindNum("tplR", "r", 0, 100); bindNum("tplHD", "holeD", 1.5, 20); bindNum("tplM", "margin", 0, 30); bindNum("tplFI", "frameInset", 1, 30); bindNum("tplCD", "contourD", 0.5, 20);
       const fr = $("tplFrame"); if (fr) fr.onchange = () => { t.frame = fr.checked; later(true); };
@@ -1643,7 +1644,16 @@
     if (MODE === "usb") {
       if (!K40USB.supported()) toast("Este navegador no permite USB. Usa Chrome en Android, o el modo servidor en el PC.", true);
       K40Direct.ensurePy().catch(() => {});
-      if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+      if ("serviceWorker" in navigator) {
+        const hadCtrl = !!navigator.serviceWorker.controller; let reloaded = false;
+        navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => {});
+        // cuando llega una versión nueva, se recarga sola (nunca en mitad de un trabajo)
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (!hadCtrl || reloaded) return;
+          const go = () => { if (running) { setTimeout(go, 3000); return; } reloaded = true; saveNow().finally(() => location.reload()); };
+          toast("Hay una versión nueva de la app: se pone sola en un momento"); setTimeout(go, 1500);
+        });
+      }
     }
     await poll();
     // retoma el último proyecto
