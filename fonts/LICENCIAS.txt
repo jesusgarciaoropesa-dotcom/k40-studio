@@ -1,0 +1,33 @@
+Todas las fuentes de esta carpeta tienen licencia SIL Open Font License 1.1 (uso libre, también comercial).
+Proceden de Google Fonts a través de los paquetes @fontsource (npm).
+abril.woff
+allura.woff
+amatic.woff
+anton.woff
+baloo.woff
+bebas.woff
+bungee.woff
+caveat.woff
+cinzel.woff
+dancing.woff
+fredoka.woff
+gotica.woff
+greatvibes.woff
+kaushan.woff
+lobster.woff
+marker.woff
+merriweather.woff
+montserrat.woff
+oswald.woff
+pixel.woff
+playfair.woff
+poppins.woff
+righteous.woff
+sacramento.woff
+sairastencil.woff
+sans.woff
+satisfy.woff
+script.woff
+serif.woff
+stardos.woff
+stencil.woff

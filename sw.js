@@ -1,9 +1,9 @@
 /* Guarda la aplicación en la tablet para que funcione sin internet después de la primera vez.
    v2: al instalarse guarda TODOS los archivos de la app (también las fuentes); los de pyodide se guardan al usarse. */
-const CACHE = "k40studio-v2.5.1";
+const CACHE = "k40studio-v2.6.0";
 const APP = ["./", "index.html", "manifest.webmanifest", "icon.svg", "k40usb.js", "direct.js",
   "js/app.js", "js/geom.js", "js/raster.js", "js/text.js", "js/jobs.js", "js/tools.js", "lib/qrcode.js", "lib/clipper.js", "lib/opentype.min.js",
-  "fonts/sans.woff", "fonts/serif.woff", "fonts/script.woff", "fonts/stencil.woff",
+  "fonts/abril.woff", "fonts/allura.woff", "fonts/amatic.woff", "fonts/anton.woff", "fonts/baloo.woff", "fonts/bebas.woff", "fonts/bungee.woff", "fonts/caveat.woff", "fonts/cinzel.woff", "fonts/dancing.woff", "fonts/fredoka.woff", "fonts/gotica.woff", "fonts/greatvibes.woff", "fonts/kaushan.woff", "fonts/lobster.woff", "fonts/marker.woff", "fonts/merriweather.woff", "fonts/montserrat.woff", "fonts/oswald.woff", "fonts/pixel.woff", "fonts/playfair.woff", "fonts/poppins.woff", "fonts/righteous.woff", "fonts/sacramento.woff", "fonts/sairastencil.woff", "fonts/sans.woff", "fonts/satisfy.woff", "fonts/script.woff", "fonts/serif.woff", "fonts/stardos.woff", "fonts/stencil.woff",
   "py/egv.py", "py/interpolate.py", "py/LaserSpeed.py", "py/k40core.py", "py/k40web.py"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(APP.map(u => c.add(new Request(u, { cache: "reload" })).catch(() => {})))).then(() => self.skipWaiting()));

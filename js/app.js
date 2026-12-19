@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.5.1";
+  const VERSION = "2.6.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -267,6 +267,21 @@
     await dialog("Añadir forma", `<div class="shapes">${SHAPES.map(s => `<button data-s="${s[0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">${s[2]}</svg>${s[1]}</button>`).join("")}</div>
       <p class="muted" style="margin:0;font-size:13px">Las formas entran en la capa de <b>corte</b>. Cámbialas a línea o relleno en el panel.</p>`, [], (b, fin) => {
       b.querySelectorAll("[data-s]").forEach(x => x.onclick = () => { fin(null); addShape(x.dataset.s); });
+    });
+  }
+
+  // --- selector de letras con muestra del texto ---
+  async function fontPicker(cur, text) {
+    const sample = (String(text || "").split("\n")[0] || "").trim().slice(0, 24) || "Lucía 123";
+    let groups = {}; for (const f of KT.FONTS) (groups[f[2]] = groups[f[2]] || []).push(f);
+    const body = `<p class="muted" style="margin:0;font-size:13px">Toca la letra que quieras. Todas son de uso libre, también para vender lo que hagas.</p>` +
+      Object.entries(groups).map(([g, l]) => `<h4 style="margin:6px 0 0">${g}</h4><div class="fontgrid">${l.map(f => `<button data-font="${f[0]}" class="${f[0] === cur ? "on" : ""}"><svg data-fs="${f[0]}" height="40"></svg><small>${esc(f[1])}</small></button>`).join("")}</div>`).join("");
+    return dialog("Tipos de letra", body, [{ label: "Cerrar", value: null }], (b, fin) => {
+      b.querySelectorAll("[data-font]").forEach(x => x.onclick = () => fin(x.dataset.font));
+      b.querySelectorAll("[data-fs]").forEach(async sv => {
+        try { const r = await KT.sample(sv.dataset.fs, sample, 34); sv.setAttribute("viewBox", `-2 -3 ${r.w + 4} ${r.h + 6}`); sv.setAttribute("width", Math.min(260, r.w + 4)); sv.innerHTML = `<path d="${r.d}" fill="currentColor" fill-rule="evenodd"/>`; }
+        catch (e) { sv.outerHTML = "<span class='muted'>no disponible sin internet</span>"; }
+      });
     });
   }
 
@@ -960,7 +975,7 @@
       const t = o.text, hl = r1(t.size * (o.h / o.h0));
       h += `<div class="card"><h4>Texto</h4>
         <textarea id="txtIn" rows="2">${esc(t.text)}</textarea>
-        <label class="f"><span>Letra</span><select id="txtFont">${KT.FONTS.map(f => `<option value="${f[0]}" ${t.font === f[0] ? "selected" : ""}>${f[1]}</option>`).join("")}</select></label>
+        <label class="f"><span>Letra</span><div class="row"><select id="txtFont" class="grow">${KT.options(t.font)}</select><button id="txtFontAll" title="Ver todas las letras con tu texto">Ver todas</button></div></label>
         <div class="g2"><label class="f"><span>Alto de las mayúsculas (mm)</span>${stepper("txtSize", hl, 1, 300, 1)}</label><label class="f"><span>Espacio entre letras</span>${stepper("txtSp", t.spacing || 0, -0.2, 1, 0.02)}</label></div>
         <div class="seg" id="txtAl">${[["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]].map(a => `<button data-al="${a[0]}" class="${t.align === a[0] ? "on" : ""}">${a[1]}</button>`).join("")}</div></div>`;
     }
@@ -976,7 +991,7 @@
       const isText = t.shape === "text";
       h += `<div class="card"><h4>Texto</h4>
         <textarea id="tplTxt" rows="2" placeholder="Puedes escribir dos líneas">${esc(t.text)}</textarea>
-        <label class="f"><span>Letra</span>${sel_("tplFont", KT.FONTS, t.font)}</label>
+        <label class="f"><span>Letra</span><div class="row"><select id="tplFont" class="grow">${KT.options(t.font)}</select><button id="tplFontAll" title="Ver todas las letras con tu texto">Ver todas</button></div></label>
         <div class="g2"><label class="f"><span>${isText ? "Alto de las mayúsculas (mm)" : "Alto máx. de mayúsculas (0 = lo que quepa)"}</span>${stepper("tplSize", r1(t.size || 0), 0, 200, 1)}</label>
         <label class="f"><span>Alineación</span>${sel_("tplAlign", [["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]], t.align || "center")}</label></div></div>
       <div class="card"><h4>Forma</h4>
@@ -1079,6 +1094,7 @@
       $("txtIn").oninput = e => { o.text.text = e.target.value || " "; clearTimeout(tt); tt = setTimeout(re, 180); };
       $("txtIn").onchange = () => commit();
       $("txtFont").onchange = async e => { o.text.font = e.target.value; await re(); commit(); };
+      $("txtFontAll").onclick = async () => { const f = await fontPicker(o.text.font, o.text.text); if (f) { o.text.font = f; await re(); commit(); renderPanel(); } };
       const sz = $("txtSize"); sz.oninput = async () => { const v = clamp(+sz.value, 1, 300); if (!v) return; const capNow = o.text.size * (o.h / o.h0); const k = v / capNow; o.w *= k; o.h *= k; draw(); updObjFields(); }; sz.onchange = () => commit();
       const spi = $("txtSp"); spi.oninput = async () => { o.text.spacing = +spi.value || 0; clearTimeout(tt); tt = setTimeout(re, 150); }; spi.onchange = () => setTimeout(commit, 300);
       b.querySelectorAll("[data-al]").forEach(x => x.onclick = async () => { o.text.align = x.dataset.al; await re(); commit(); renderPanel(); });
@@ -1091,7 +1107,8 @@
       $("tplTxt").oninput = e => { t.text = e.target.value; later(); };
       const bindSel = (id, key, full) => { const e = $(id); if (e) e.onchange = () => { t[key] = e.value; later(full); }; };
       const bindNum = (id, key, min, max) => { const e = $(id); if (e) e.oninput = () => { const v = parseFloat(e.value); if (isFinite(v)) { t[key] = clamp(v, min, max); later(); } }; };
-      bindSel("tplFont", "font"); bindSel("tplAlign", "align"); bindSel("tplHoles", "holes"); bindSel("tplIcon", "icon"); bindSel("tplIconPos", "iconPos");
+      bindSel("tplFont", "font"); bindSel("tplAlign", "align");
+      $("tplFontAll").onclick = async () => { const f = await fontPicker(t.font, t.text); if (f) { t.font = f; await re(true); commit(); } }; bindSel("tplHoles", "holes"); bindSel("tplIcon", "icon"); bindSel("tplIconPos", "iconPos");
       const sh = $("tplShape"); sh.onchange = () => { const was = t.shape; t.shape = sh.value; if (sh.value === "text") { t.size = t.size || 10; o.lock = true; if (!["none", "left", "right", "top"].includes(t.holes)) t.holes = "left"; } else if (was === "text") { o.w = t.w = Math.max(30, o.w); o.h = t.h = Math.max(15, o.h); o.lock = false; } later(true); };
       bindNum("tplSize", "size", 0, 200); bindNum("tplR", "r", 0, 100); bindNum("tplHD", "holeD", 1.5, 20); bindNum("tplM", "margin", 0, 30); bindNum("tplFI", "frameInset", 1, 30); bindNum("tplCD", "contourD", 0.5, 20);
       const fr = $("tplFrame"); if (fr) fr.onchange = () => { t.frame = fr.checked; later(true); };
@@ -1635,7 +1652,7 @@
     renderPanel(); resize(); fit();
     setInterval(() => { if (!running) poll(); }, 800);
     // KT carga las fuentes en segundo plano para que el primer texto sea inmediato
-    KT.FONTS.forEach(f => KT.load(f[0]).catch(() => {}));
+    ["sans", "serif", "script", "stencil"].forEach(f => KT.load(f).catch(() => {}));
   })();
   window.K40Studio = { get P() { return P; }, SRC, KJ, api, version: VERSION, _fit: fit, _draw: draw };
 })();
