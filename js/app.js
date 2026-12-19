@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.0.6";
+  const VERSION = "2.1.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -792,14 +792,7 @@
       if (!x.classList.contains("armed")) { x.classList.add("armed"); x.textContent = "¿Seguro? Toca otra vez"; setTimeout(() => { if (x.isConnected) renderPanel(); }, 5000); return; }
       startJobs({ onlyLayer: x.dataset.lgo });
     });
-    b.querySelectorAll("[data-lframe]").forEach(x => x.onclick = async () => {
-      if (S.state !== "idle") { toast("Conecta el láser primero.", true); return; }
-      let built; try { built = KJ.build(P, SRC, { bed: [bedW(), bedH()], serverMode: MODE !== "usb", onlyLayer: x.dataset.lframe }); } catch (e) { toast(e.message, true); return; }
-      const box = built.jobs.reduce((a, j) => KG.unionBox(a, j.box), null); if (!box) { toast("Esta capa no tiene nada.", true); return; }
-      const bx = clamp(box.x, 0, bedW()), by = clamp(box.y, 0, bedH());
-      await act(() => api("/job/frame", { x_mm: bx, y_mm: by, w_mm: Math.max(1, Math.min(box.w, bedW() - bx)), h_mm: Math.max(1, Math.min(box.h, bedH() - by)), feed_mm_s: LS.get("frameSpeed", 40) }));
-      toast("Marco de la capa «" + L(x.dataset.lframe).name + "»");
-    });
+    b.querySelectorAll("[data-lframe]").forEach(x => x.onclick = () => frameShape(P.objects.filter(q => !q.hidden && q.type !== "test"), x.dataset.lframe, "Marco de la capa «" + L(x.dataset.lframe).name + "»"));
     b.querySelectorAll("[data-lmat]").forEach(x => x.onclick = () => materialsDialog(L(x.dataset.lmat)));
     b.querySelectorAll("[data-lsave]").forEach(x => x.onclick = async () => {
       const ly = L(x.dataset.lsave), name = await ask("Guardar ajustes como material", "Nombre (ej.: Cartón 2 mm, Contrachapado 3 mm)", "");
@@ -933,8 +926,18 @@
     await dialog("Ajustes", `
       <div class="card"><h4>K40 Studio</h4><p style="margin:0">Versión <b>${VERSION}</b> · ${MODE === "usb" ? "USB directo" : "servidor del PC"}</p>
       <p class="muted" style="margin:0;font-size:13px">Tablet: dos dedos para acercar y mover la mesa; un dedo sobre un diseño para moverlo. Ordenador: rueda para zoom, flechas para mover la selección (Mayús = 10 mm), Supr para borrar, Ctrl+Z / Ctrl+Y, Ctrl+D duplica.</p></div>
+      <div class="card"><h4>Al trabajar</h4>
+        <label class="row" style="justify-content:space-between"><span>Volver al punto de inicio al terminar</span><input type="checkbox" id="setRet" ${LS.get("returnStart", true) ? "checked" : ""}></label>
+        <label class="row" style="justify-content:space-between"><span>Aviso con sonido y vibración al terminar</span><input type="checkbox" id="setEnd" ${LS.get("endNotice", true) ? "checked" : ""}></label>
+        <label class="row" style="justify-content:space-between"><span>Marco con la forma del diseño (si no, rectángulo)</span><input type="checkbox" id="setShape" ${LS.get("frameShape", true) ? "checked" : ""}></label>
+        <button id="setTest">Probar el aviso</button></div>
       <div class="card"><h4>Seguridad</h4><p class="muted" style="margin:0;font-size:13px">No dejes el láser trabajando solo, con la tapa abierta ni sin el agua y el aire de la máquina en marcha. PARAR detiene el trabajo al momento.</p></div>
-      <div class="card"><h4>La mesa y la placa</h4><p class="muted" style="margin:0;font-size:13px">Están en la pestaña <b>Máquina</b>.</p></div>`, [{ label: "Cerrar", value: null }]);
+      <div class="card"><h4>La mesa y la placa</h4><p class="muted" style="margin:0;font-size:13px">Están en la pestaña <b>Máquina</b>.</p></div>`, [{ label: "Cerrar", value: null }], d => {
+        d.querySelector("#setRet").onchange = e => LS.set("returnStart", e.target.checked);
+        d.querySelector("#setEnd").onchange = e => LS.set("endNotice", e.target.checked);
+        d.querySelector("#setShape").onchange = e => LS.set("frameShape", e.target.checked);
+        d.querySelector("#setTest").onclick = () => { const v = LS.get("endNotice", true); LS.set("endNotice", true); notifyDone(); LS.set("endNotice", v); };
+      });
   }
 
   // ======================================================== estimación y ejecución ====
@@ -988,8 +991,8 @@
     try { built = KJ.build(P, SRC, { bed: [bedW(), bedH()], serverMode: MODE !== "usb", onlyLayer: opt.onlyLayer }); } catch (e) { toast(e.message, true); updEstimate(); return; }
     if (built.warnings.length) { await dialog("No se puede empezar", `<div class="warnbox">${built.warnings.map(esc).join("<br>")}</div>`, [{ label: "Entendido", cls: "primary", value: null }]); updEstimate(); return; }
     if (!built.jobs.length) { toast("No hay nada que grabar o cortar (¿capas apagadas?).", true); updEstimate(); return; }
-    running = { jobs: built.jobs, box: null }; cancelled = false; document.body.classList.add("busy");
-    const t0 = Date.now();
+    running = { jobs: built.jobs, box: null }; cancelled = false; document.body.classList.add("busy"); updRepeat();
+    const t0 = Date.now(), start = [S.x_mm, S.y_mm]; let ok = false;
     try {
       const apiS = (path, body) => api(path, body).then(r => { if (path === "/status") { S = r; showStatus(); } return r; });
       const r = await KJ.run(built.jobs, apiS, pr => {
@@ -999,23 +1002,77 @@
         $("estS").textContent = `${pr.phase}: ${pr.job.label} · quedan ≈ ${KJ.fmt(pr.remaining)}`;
         draw();
       }, () => cancelled);
-      if (!r.stopped) for (const j of built.jobs) if (j.layer) doneLayers.add(j.layer);
+      ok = !r.stopped;
+      if (ok) for (const j of built.jobs) if (j.layer) doneLayers.add(j.layer);
       const nm = opt.onlyLayer ? "Capa «" + layerById(opt.onlyLayer).name + "» terminada" : "Terminado";
       toast(r.stopped ? "Trabajo parado" : `${nm} en ${KJ.fmt((Date.now() - t0) / 1000)}`, r.stopped);
     } catch (e) { toast("Se detuvo: " + e.message, true); }
-    running = null; $("prog").style.width = "0"; document.body.classList.remove("busy"); updEstimate(); poll(); draw();
+    running = null; $("prog").style.width = "0"; document.body.classList.remove("busy"); updEstimate();
+    if (ok) {
+      lastRun = { onlyLayer: opt.onlyLayer || null };
+      // vuelve al punto donde estaba el cabezal antes de empezar (como K40 Whisperer)
+      if (LS.get("returnStart", true)) { try { await waitIdle(); const st = await api("/status"); if (Math.hypot(st.x_mm - start[0], st.y_mm - start[1]) > 0.05) await api("/goto", { x_mm: start[0], y_mm: start[1] }); } catch (e) {} }
+      notifyDone();
+    }
+    poll(); draw(); updRepeat();
     if (tab === "layers") renderPanel();
+  }
+  let lastRun = null;
+  async function waitIdle() { for (let i = 0; i < 100; i++) { const st = await api("/status"); if (st.state === "idle") return st; await sleep(150); } }
+  function updRepeat() { const b = $("btnRepeat"); b.hidden = !lastRun; b.disabled = !!running; b.classList.remove("armed"); b.querySelector("span").textContent = lastRun && lastRun.onlyLayer ? "Repetir capa" : "Repetir"; }
+  $("btnRepeat").onclick = () => {
+    const b = $("btnRepeat"); if (!lastRun || running) return;
+    if (S.state !== "idle") { toast("El láser no está listo.", true); return; }
+    if (!b.classList.contains("armed")) { b.classList.add("armed"); b.querySelector("span").textContent = "¿Otra vez? Toca"; setTimeout(updRepeat, 4000); return; }
+    if (lastRun.onlyLayer && !layerById(lastRun.onlyLayer)) { lastRun = null; updRepeat(); return; }
+    startJobs(lastRun.onlyLayer ? { onlyLayer: lastRun.onlyLayer } : {});
+  };
+  // Aviso al terminar: unos pitidos y vibración (se puede quitar en Ajustes)
+  function notifyDone() {
+    if (!LS.get("endNotice", true)) return;
+    try { navigator.vibrate && navigator.vibrate([250, 120, 250, 120, 400]); } catch (e) {}
+    try {
+      const A = new (window.AudioContext || window.webkitAudioContext)(), t = A.currentTime;
+      [[880, 0], [1175, 0.22], [1568, 0.44]].forEach(([f, d]) => { const o = A.createOscillator(), g = A.createGain(); o.frequency.value = f; o.type = "sine"; g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.35, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.2); o.connect(g).connect(A.destination); o.start(t + d); o.stop(t + d + 0.22); });
+      setTimeout(() => A.close(), 1200);
+    } catch (e) {}
   }
   $("btnStop").onclick = () => { cancelled = true; api("/stop", {}).then(poll).catch(e => toast(e.message, true)); };
   $("btnPause").onclick = () => act(() => api("/pause", {}));
-  $("btnFrame").onclick = async () => {
-    const o = selObj(), q = quickPlan(), box = o ? KG.objBox(o) : q.box;
-    if (!box) { toast("No hay nada en la mesa.", true); return; }
+  // Puntos del diseño (ya colocados en la mesa) para el marco con la forma real
+  function shapePoints(objs, layerId) {
+    const pts = [];
+    for (const o of objs) {
+      if (o.type === "test") { pts.push(...KG.corners(o)); continue; }
+      const M = KG.matrix(o);
+      for (const p of o.parts) {
+        if (layerId && p.layer !== layerId) continue;
+        if (!layerId) { const L = layerById(p.layer); if (L && !L.on) continue; }
+        if (p.kind === "img") pts.push(...KG.corners(o));
+        else for (const path of p.paths) for (const q of path) pts.push(KG.apply(M, q));
+      }
+    }
+    return pts;
+  }
+  async function frameShape(objs, layerId, label) {
     if (S.state !== "idle") { toast("Conecta el láser primero.", true); return; }
+    const pts = shapePoints(objs, layerId);
+    if (pts.length < 2) { toast("No hay nada en la mesa.", true); return; }
+    const box = KG.bbox([pts]);
     const x = clamp(box.x, 0, bedW()), y = clamp(box.y, 0, bedH()), w = Math.min(box.w, bedW() - x), h = Math.min(box.h, bedH() - y);
-    await act(() => api("/job/frame", { x_mm: x, y_mm: y, w_mm: Math.max(1, w), h_mm: Math.max(1, h), feed_mm_s: LS.get("frameSpeed", 40) }));
-    toast(o ? "Marco de «" + o.name + "»" : "Marco de todo el trabajo");
-  };
+    const body = { x_mm: x, y_mm: y, w_mm: Math.max(1, w), h_mm: Math.max(1, h), feed_mm_s: LS.get("frameSpeed", 40) };
+    if (LS.get("frameShape", true)) {
+      const hull = KG.hull(pts).map(q => [clamp(q[0], 0, bedW()), clamp(q[1], 0, bedH())]);
+      if (hull.length >= 3) {   // empieza por el punto más cercano a la esquina de arriba a la izquierda
+        let k = 0; hull.forEach((q, i) => { if (q[0] + q[1] < hull[k][0] + hull[k][1]) k = i; });
+        const ring = hull.slice(k).concat(hull.slice(0, k)); ring.push(ring[0]);
+        body.x_mm = ring[0][0]; body.y_mm = ring[0][1]; body.path_mm = ring;
+      }
+    }
+    await act(() => api("/job/frame", body));
+    toast(label);
+  }
+  $("btnFrame").onclick = () => { const o = selObj(); frameShape(o ? [o] : P.objects.filter(q => !q.hidden), null, o ? "Marco de «" + o.name + "»" : "Marco de todo el trabajo"); };
 
   // ======================================================== acciones y atajos ====
   const ACT = { open: () => $("fileIn").click(), text: addText, shape: chooseShape, test: () => testDialog(null) };

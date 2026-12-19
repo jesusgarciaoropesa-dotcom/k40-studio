@@ -60,6 +60,16 @@
     return [[0, 0], [o.w0, 0], [o.w0, o.h0], [0, o.h0]].map(p => G.apply(M, p));
   };
   G.objBox = o => G.bbox([G.corners(o)]);
+  // Envolvente convexa (cadena monótona). Devuelve los vértices en orden.
+  G.hull = function (pts) {
+    const P = pts.map(p => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    if (P.length < 3) return P;
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = [];
+    for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    up.pop(); lo.pop(); return lo.concat(up);
+  };
 
   // ---------------------------------------------------------- curvas ----
   function cubic(out, p0, p1, p2, p3, tol) {

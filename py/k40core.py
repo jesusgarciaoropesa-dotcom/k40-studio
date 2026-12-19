@@ -215,6 +215,10 @@ def build_frame(f, bed, board, stop=None):
     _check(w > 0 and h > 0, "Tamaño del marco no válido.")
     feed = _rng(float(f.get("feed_mm_s", 40)), 5, 200, "Velocidad")
     rect = [[0, 0], [w, 0], [w, h], [0, h], [0, 0]]
+    if f.get("path_mm"):   # marco con la forma del diseño (puntos absolutos; el primero es x,y)
+        pts = [[float(p[0]) - x, float(p[1]) - y] for p in f["path_mm"]]
+        if len(pts) >= 3:
+            rect = pts
     job = {"paths": [rect], "feed_mm_s": feed, "passes": 1, "cut": False,
            "offset_x_mm": x, "offset_y_mm": y}
     return build_vector_egv(job, bed, board, (x, y), stop)
