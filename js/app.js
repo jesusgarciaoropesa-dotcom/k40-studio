@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.1.0";
+  const VERSION = "2.2.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -218,8 +218,11 @@
 
   // --- texto ---
   async function buildText(o) {
-    const r = await KT.build(o.text); const k = o.w0 ? o.h / o.h0 : 1;
+    if (o.contour && o.h0) o.text.size *= o.h / o.h0;   // con contorno se trabaja en mm reales
+    const r = await KT.build(o.text); const k = o.contour ? 1 : (o.w0 ? o.h / o.h0 : 1);
+    if (o.contour) o.parts = o.parts.filter(p => !p.contour);
     o.parts[0].paths = r.paths; o.w0 = r.w0; o.h0 = r.h0; o.w = r.w0 * k; o.h = r.h0 * k; o._prev = null;
+    if (o.contour) { try { applyContour(o, o.contour); } catch (e) { o.contour = null; } }
   }
   async function addText() {
     const o = baseObj("text", "Texto", 1, 1);
@@ -244,6 +247,177 @@
       <p class="muted" style="margin:0;font-size:13px">Las formas entran en la capa de <b>corte</b>. Cámbialas a línea o relleno en el panel.</p>`, [], (b, fin) => {
       b.querySelectorAll("[data-s]").forEach(x => x.onclick = () => { fin(null); addShape(x.dataset.s); });
     });
+  }
+
+  // --- plantillas, QR y cajas ---
+  const keepLayer = (o, i, mode) => (o.parts[i] && layerById(o.parts[i].layer) ? o.parts[i].layer : layerFor(mode).id);
+  async function rebuildTpl(o) {
+    const t = o.tpl; t.w = Math.max(10, o.w); t.h = Math.max(8, o.h);
+    const r = await KX.buildTemplate(t);
+    const lc = keepLayer(o, 0, "cut"), lt = keepLayer(o, 1, "raster");
+    o.parts = [{ layer: lc, kind: "paths", paths: r.cut, cls: "cut" }, { layer: lt, kind: "paths", paths: r.text }];
+    if (o.contour) o.contour = null;
+    o.w0 = o.w = t.w; o.h0 = o.h = t.h; o._prev = null;
+  }
+  async function addTemplate(kind) {
+    const T = KX.TEMPLATES[kind], o = baseObj("tpl", T.name, T.w, T.h); o.lock = false;
+    o.tpl = { kind, w: T.w, h: T.h, text: T.text, font: "sans", size: 0 };
+    try { await rebuildTpl(o); } catch (e) { toast(e.message, true); return; }
+    placeNew(o); setTimeout(() => { const t = $("tplTxt"); if (t) { t.focus(); t.select(); } }, 60);
+  }
+  function rebuildQR(o) {
+    const r = KX.qr(o.qr.text, o.qr.size, o.qr.ecl);
+    o.parts = [{ layer: keepLayer(o, 0, "raster"), kind: "paths", paths: r.paths }];
+    o.w0 = o.w = o.qr.size; o.h0 = o.h = o.qr.size; o._prev = null; o.qr.moduleMm = r.moduleMm;
+  }
+  async function addQR() {
+    const r = await dialog("Código QR", `${`<label class="f"><span>Texto o enlace</span><input id="qrT" placeholder="https://..." value=""></label>`}
+      <div class="g2">${num("qrS", "Tamaño (mm)", 30, 'min="10" max="200"')}<label class="f"><span>Corrección de errores</span><select id="qrE"><option value="L">Baja</option><option value="M" selected>Media</option><option value="Q">Alta</option><option value="H">Muy alta</option></select></label></div>
+      <p class="muted" style="margin:0;font-size:13px">Se graba como relleno. Para que se lea bien con el móvil, cada cuadradito debería medir al menos 0,8 mm: si es un enlace largo, hazlo más grande.</p>`,
+      [{ label: "Cancelar", value: null }, { label: "Crear", cls: "primary", value: () => ({ text: $("qrT").value.trim(), size: clamp(+$("qrS").value || 30, 10, 200), ecl: $("qrE").value }) }],
+      b => b.querySelector("#qrT").focus());
+    if (!r) return; if (!r.text) { toast("Escribe el texto o el enlace.", true); return; }
+    const o = baseObj("qr", "QR", r.size, r.size); o.qr = r;
+    try { rebuildQR(o); } catch (e) { toast("No se pudo crear: " + e.message, true); return; }
+    placeNew(o); if (o.qr.moduleMm < 0.8) toast(`Cada cuadradito mide ${r1(o.qr.moduleMm)} mm: hazlo más grande para que se lea bien.`, true);
+  }
+  function rebuildBox(o) {
+    const b = o.box, parts = KX.box(b.W, b.D, b.H, b.T, { lid: b.lid, bedW: bedW(), finger: b.finger || 0 });
+    const all = parts.map(q => q.path), bb = KG.bbox(all);
+    o.parts = [{ layer: keepLayer(o, 0, "cut"), kind: "paths", paths: all.map(p => p.map(q => [q[0] - bb.x, q[1] - bb.y])), cls: "cut" }];
+    o.w0 = o.w = bb.w; o.h0 = o.h = bb.h; o._prev = null; o.name = `Caja ${b.W}×${b.D}×${b.H}`;
+  }
+  async function boxDialog(o) {
+    const b = o ? o.box : { W: 100, D: 70, H: 50, T: 3, lid: false };
+    const r = await dialog("Caja con uniones de dientes", `<p class="muted" style="margin:0;font-size:13px">Medidas <b>exteriores</b> de la caja. Saca las piezas listas para cortar y encajar.</p>
+      <div class="g3">${num("bW", "Ancho (mm)", b.W, 'min="20"')}${num("bD", "Fondo (mm)", b.D, 'min="20"')}${num("bH", "Alto (mm)", b.H, 'min="10"')}</div>
+      <div class="g2">${num("bT", "Grosor del material (mm)", b.T, 'step="0.1" min="1" max="10"')}${num("bF", "Ancho de diente (mm, 0 = auto)", b.finger || 0, 'step="0.5" min="0"')}</div>
+      <label class="chk"><input type="checkbox" id="bL" ${b.lid ? "checked" : ""}> Con tapa</label>
+      <p class="muted" style="margin:0;font-size:13px">Mide el grosor real de tu tabla con un calibre. Si las uniones quedan flojas, pon el kerf en la capa de corte (Capas → Kerf y puentes).</p>`,
+      [{ label: "Cancelar", value: null }, { label: o ? "Cambiar" : "Crear", cls: "primary", value: () => ({ W: clamp(+$("bW").value || 100, 20, 1000), D: clamp(+$("bD").value || 70, 20, 1000), H: clamp(+$("bH").value || 50, 10, 1000), T: clamp(+$("bT").value || 3, 1, 10), finger: Math.max(0, +$("bF").value || 0), lid: $("bL").checked }) }]);
+    if (!r) return;
+    if (Math.min(r.W, r.D, r.H) < r.T * 5) { toast("La caja es demasiado pequeña para ese grosor.", true); return; }
+    if (o) { o.box = r; rebuildBox(o); commit(); renderPanel(); draw(); return; }
+    const n = baseObj("box", "Caja", 1, 1); n.box = r; rebuildBox(n); placeNew(n);
+    if (n.w > bedW() || n.h > bedH()) toast("Las piezas no caben juntas en la mesa: córtalas en varias tandas o haz la caja más pequeña.", true);
+  }
+  const TPL_ICONS = {
+    llavero: '<rect x="2" y="9" width="52" height="18" rx="4"/><circle cx="8" cy="18" r="2.5"/><path d="M15 18h33"/>',
+    etiqueta: '<path d="M12 6h40v24H12L3 18z"/><circle cx="10" cy="18" r="2.5"/><path d="M18 18h28"/>',
+    posavasos: '<circle cx="28" cy="18" r="15"/><path d="M18 18h20"/>',
+    posavasosCuadrado: '<rect x="13" y="3" width="30" height="30" rx="4"/><path d="M19 18h18"/>',
+    placa: '<rect x="2" y="7" width="52" height="22" rx="3"/><circle cx="6" cy="11" r="1.5"/><circle cx="50" cy="11" r="1.5"/><circle cx="6" cy="25" r="1.5"/><circle cx="50" cy="25" r="1.5"/><path d="M14 18h28"/>',
+    cartel: '<rect x="2" y="5" width="52" height="26" rx="5"/><circle cx="10" cy="9" r="1.5"/><circle cx="46" cy="9" r="1.5"/><path d="M12 20h32"/>',
+  };
+  async function templatesDialog() {
+    const btn = (id, label, svg) => `<button data-t="${id}"><svg viewBox="0 0 56 36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${svg}</svg>${label}</button>`;
+    await dialog("Plantillas", `<div class="tplgrid">${Object.entries(KX.TEMPLATES).map(([k, T]) => btn(k, T.name, TPL_ICONS[k])).join("")}
+      ${btn("box", "Caja con dientes", '<path d="M8 12l20-8 20 8v14l-20 8-20-8z"/><path d="M8 12l20 8 20-8M28 20v14"/>')}
+      ${btn("qr", "Código QR", '<rect x="16" y="4" width="10" height="10"/><rect x="30" y="4" width="10" height="10"/><rect x="16" y="20" width="10" height="10"/><path d="M31 21h3v3h-3zM37 27h3v3h-3zM31 27h3"/>')}</div>
+      <p class="muted" style="margin:0;font-size:13px">El contorno se corta y el texto se graba. Cambia el texto, la letra y las medidas en el panel.</p>`, [], (b, fin) => {
+      b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.t; if (t === "box") boxDialog(null); else if (t === "qr") addQR(); else addTemplate(t); });
+    });
+  }
+
+  // --- nombres en serie: una copia por nombre, colocadas en filas dentro de la mesa ---
+  const textOf = o => o.type === "text" ? o.text.text : o.type === "tpl" ? o.tpl.text : o.type === "qr" ? o.qr.text : "";
+  async function setTextOf(o, v) {
+    if (o.type === "text") { o.text.text = v; await buildText(o); }
+    else if (o.type === "tpl") { o.tpl.text = v; await rebuildTpl(o); }
+    else if (o.type === "qr") { o.qr.text = v; rebuildQR(o); }
+  }
+  async function namesDialog(o) {
+    const r = await dialog("Nombres en serie", `<p class="muted" style="margin:0;font-size:14px">Escribe un nombre por línea. Se hace una copia de «${esc(o.name)}» por cada uno, colocadas en filas.</p>
+      <textarea id="nmT" rows="8" placeholder="Lucía&#10;Mario&#10;Carmen">${esc(textOf(o))}</textarea>
+      ${num("nmG", "Separación entre piezas (mm)", 3, 'step="0.5" min="0"')}`,
+      [{ label: "Cancelar", value: null }, { label: "Crear", cls: "primary", value: () => ({ names: $("nmT").value.split("\n").map(x => x.trim()).filter(Boolean), gap: Math.max(0, +$("nmG").value || 0) }) }],
+      b => b.querySelector("#nmT").focus());
+    if (!r || !r.names.length) return;
+    const made = []; let placed = 0;
+    const startBox = KG.objBox(o); let x = startBox.x, y = startBox.y, rowH = 0;
+    const left = [];
+    for (let i = 0; i < r.names.length; i++) {
+      const c = i === 0 ? o : JSON.parse(JSON.stringify(o, replacer));
+      if (i > 0) { c.id = uid(); }
+      try { await setTextOf(c, r.names[i]); } catch (e) { toast(e.message, true); return; }
+      c.name = (o.type === "text" ? "Texto" : (KX.TEMPLATES[(o.tpl || {}).kind] || { name: o.name }).name) + " · " + r.names[i];
+      const bb = KG.objBox(c), offx = c.x - bb.x, offy = c.y - bb.y;
+      if (x + bb.w > bedW() + 0.01 && x > 0) { x = 0; y += rowH + r.gap; rowH = 0; }
+      if (y + bb.h > bedH() + 0.01 || bb.w > bedW()) { left.push(r.names[i]); continue; }
+      c.x = x + offx; c.y = y + offy; x += bb.w + r.gap; rowH = Math.max(rowH, bb.h);
+      if (i > 0) { P.objects.push(c); made.push(c); } placed++;
+    }
+    commit(); renderPanel(); draw();
+    if (left.length) {
+      await dialog("No caben todos", `<p style="margin:0">Han cabido <b>${placed}</b>. Estos quedan para otra tanda (cópialos y úsalos después):</p><textarea rows="6" readonly>${esc(left.join("\n"))}</textarea>`, [{ label: "Entendido", cls: "primary", value: null }]);
+    } else toast(`${placed} piezas creadas`);
+  }
+
+  // --- contorno de corte alrededor de un diseño ---
+  async function contourDialog(o) {
+    const prev = o.contour || { d: 3, join: true, ring: "", ringD: 5 };
+    const r = await dialog("Contorno de corte", `<p class="muted" style="margin:0;font-size:14px">Añade una línea de corte alrededor de «${esc(o.name)}», por ejemplo para hacer un llavero o una pegatina con su forma.</p>
+      <div class="g2">${num("ctD", "Distancia al diseño (mm)", prev.d, 'step="0.5" min="0.5" max="30"')}<label class="f"><span>Anilla para llavero</span><select id="ctR"><option value="">Sin anilla</option><option value="left" ${prev.ring === "left" ? "selected" : ""}>A la izquierda</option><option value="top" ${prev.ring === "top" ? "selected" : ""}>Arriba</option></select></label></div>
+      ${num("ctRD", "Agujero de la anilla (mm)", prev.ringD, 'step="0.5" min="2" max="15"')}
+      <label class="chk"><input type="checkbox" id="ctJ" ${prev.join ? "checked" : ""}> Unir en una sola pieza (rellena los huecos entre letras)</label>`,
+      [{ label: "Cancelar", value: null }, ...(o.contour ? [{ label: "Quitar contorno", value: "remove" }] : []), { label: o.contour ? "Cambiar" : "Añadir", cls: "primary", value: () => ({ d: clamp(+$("ctD").value || 3, 0.5, 30), ring: $("ctR").value, ringD: clamp(+$("ctRD").value || 5, 2, 15), join: $("ctJ").checked }) }]);
+    if (!r) return;
+    o.parts = o.parts.filter(p => !p.contour);
+    if (r === "remove") { o.contour = null; commit(); renderPanel(); draw(); return; }
+    try { applyContour(o, r); } catch (e) { toast(e.message, true); return; }
+    commit(); renderPanel(); draw(); toast("Contorno añadido en la capa de corte");
+  }
+  function applyContour(o, r) {
+    o.parts = o.parts.filter(p => !p.contour);
+    // trazados en milímetros (el objeto puede estar estirado)
+    const sx = o.w / o.w0, sy = o.h / o.h0, src = [];
+    for (const p of o.parts) if (p.kind === "paths") for (const q of p.paths) src.push(q.map(v => [v[0] * sx, v[1] * sy]));
+    const cps = KX.contour(src, r.d, { join: r.join, ring: r.ring || null, ringD: r.ringD });
+    // el contorno puede salirse de la caja del objeto: amplía la caja y desplaza todo sin que se mueva en la mesa
+    const bb = KG.bbox(cps.concat(src)), dx = -Math.min(0, bb.x), dy = -Math.min(0, bb.y);
+    const nw = Math.max(o.w, bb.x + bb.w) + dx, nh = Math.max(o.h, bb.y + bb.h) + dy;
+    const w0 = KG.apply(KG.matrix(o), [0, 0]);
+    for (const p of o.parts) if (p.kind === "paths") p.paths = p.paths.map(q => q.map(v => [v[0] * sx + dx, v[1] * sy + dy]));
+    o.parts.push({ layer: layerFor("cut").id, kind: "paths", paths: cps.map(q => q.map(v => [v[0] + dx, v[1] + dy])), cls: "cut", contour: true });
+    o.w0 = o.w = nw; o.h0 = o.h = nh; o.lock = true;
+    if (o.type === "text") o.text.size = o.text.size * sy;
+    const w1 = KG.apply(KG.matrix(o), [dx, dy]); o.x += w0[0] - w1[0]; o.y += w0[1] - w1[1];
+    o.contour = r; o._prev = null; planCache.v = -1;
+  }
+
+  // --- imagen a líneas de corte ---
+  async function traceDialog(o, pi) {
+    const p = o.parts[pi], src = SRC[p.src]; if (!src || !src.canvas) { toast("No encuentro la imagen.", true); return; }
+    let res = null;
+    const r = await dialog("Pasar imagen a líneas", `<p class="muted" style="margin:0;font-size:14px">Saca el contorno de las zonas oscuras para cortarlo o grabarlo como línea. Va mejor con logos y dibujos de colores planos.</p>
+      <canvas id="trC" style="width:100%;max-height:260px;background:#fff;border-radius:10px;object-fit:contain"></canvas>
+      <label class="f"><span>Umbral <b id="trV">128</b></span><input id="trT" type="range" min="10" max="245" value="128"></label>
+      <label class="chk"><input type="checkbox" id="trI"> Invertir (la figura es clara sobre fondo oscuro)</label>
+      <label class="chk"><input type="checkbox" id="trO" checked> Solo el contorno exterior (sin agujeros interiores)</label>
+      <label class="f"><span>Las líneas van a</span><select id="trL"><option value="cut">Corte</option><option value="line">Grabado de línea</option></select></label>
+      <label class="chk"><input type="checkbox" id="trK"> Quitar la imagen (dejar solo las líneas)</label>
+      <p class="muted" id="trN" style="margin:0;font-size:13px"></p>`,
+      [{ label: "Cancelar", value: null }, { label: "Crear líneas", cls: "primary", value: () => ({ layer: $("trL").value, keep: !$("trK").checked }) }], b => {
+        const cv2 = b.querySelector("#trC"), W = 520, H = Math.round(520 * o.h0 / o.w0); cv2.width = W; cv2.height = H;
+        const g = cv2.getContext("2d");
+        const run = () => {
+          const th = +b.querySelector("#trT").value; b.querySelector("#trV").textContent = th;
+          try { res = KX.trace(src.canvas, o.w0, o.h0, { threshold: th, invert: b.querySelector("#trI").checked, outerOnly: b.querySelector("#trO").checked }); } catch (e) { res = null; b.querySelector("#trN").textContent = e.message; return; }
+          g.globalAlpha = 0.35; g.drawImage(src.canvas, 0, 0, W, H); g.globalAlpha = 1;
+          g.fillStyle = "rgba(255,255,255,.55)"; g.fillRect(0, 0, W, H);
+          g.beginPath(); const k = W / o.w0; for (const q of res) { g.moveTo(q[0][0] * k, q[0][1] * k); for (const v of q) g.lineTo(v[0] * k, v[1] * k); }
+          g.strokeStyle = "#ff3b30"; g.lineWidth = 1.5; g.stroke();
+          b.querySelector("#trN").textContent = res.length ? `${res.length} líneas` : "No sale ninguna línea: mueve el umbral.";
+        };
+        let t; ["trT", "trI", "trO"].forEach(id => b.querySelector("#" + id).oninput = () => { clearTimeout(t); t = setTimeout(run, 120); });
+        run();
+      });
+    if (!r || !res || !res.length) return;
+    const L = r.layer === "cut" ? layerFor("cut") : layerFor("line");
+    o.parts = o.parts.filter(q => !q.traced);
+    o.parts.push({ layer: L.id, kind: "paths", paths: res, cls: r.layer, traced: true });
+    if (!r.keep) o.parts = o.parts.filter(q => q !== p);
+    o._prev = null; planCache.v = -1; commit(); renderPanel(); draw(); toast(`${res.length} líneas creadas`);
   }
 
   // --- prueba de material ---
@@ -478,7 +652,7 @@
   function hitHandle(sx, sy) {
     const o = selObj(); if (!o) return null;
     const rh = rotHandle(o); if (Math.hypot(sx - rh[0], sy - rh[1]) < 24) return { kind: "rot" };
-    if (o.type === "test") return null; // la prueba va siempre a tamaño real
+    if (o.type === "test" || o.type === "box") return null; // prueba y caja van siempre a tamaño real
     const cs = KG.corners(o).map(p => toScr(p[0], p[1]));
     for (let i = 0; i < 4; i++) if (Math.hypot(sx - cs[i][0], sy - cs[i][1]) < 24) return { kind: "corner", i };
     return null;
@@ -545,6 +719,8 @@
     const g = gest; gest = null; guides = [];
     if (g.kind === "pan" && !g.moved) { if (sel) { sel = null; renderPanel(); } }
     if (g.kind === "scale" && g.o.type === "shape") { rebuildShape(g.o); }
+    if (g.kind === "scale" && g.o.type === "tpl") { rebuildTpl(g.o).then(() => { planCache.v = -1; commit(); renderPanel(); draw(); }); }
+    if (g.kind === "scale" && g.o.type === "qr") { g.o.qr.size = Math.max(g.o.w, g.o.h); rebuildQR(g.o); }
     if (g.kind === "scale" && g.o.type === "text") { /* el alto de letra se recalcula en el panel */ }
     if ((g.kind === "move" && g.moved) || g.kind === "rot" || g.kind === "scale") { commit(); renderPanel(); }
     draw();
@@ -620,6 +796,30 @@
         ${sh.kind === "star" ? `<label class="f"><span>Grosor de las puntas <b>${Math.round(sh.inner * 100)}%</b></span><input id="shI" type="range" min="15" max="85" value="${Math.round(sh.inner * 100)}"></label>` : ""}
         ${sh.kind === "rect" || sh.kind === "ellipse" || sh.kind === "heart" ? `<p class="muted" style="margin:0;font-size:13px">Cambia el tamaño con los puntos naranjas o con Ancho y Alto.</p>` : ""}</div>`;
     }
+    if (o.type === "tpl") {
+      const t = o.tpl;
+      h += `<div class="card"><h4>${esc(KX.TEMPLATES[t.kind].name)}</h4>
+        <textarea id="tplTxt" rows="2">${esc(t.text)}</textarea>
+        <label class="f"><span>Letra</span><select id="tplFont">${KT.FONTS.map(f => `<option value="${f[0]}" ${t.font === f[0] ? "selected" : ""}>${f[1]}</option>`).join("")}</select></label>
+        <label class="f"><span>Alto de las mayúsculas (mm, 0 = lo más grande que quepa)</span>${stepper("tplSize", t.size || 0, 0, 200, 1)}</label>
+        <p class="muted" style="margin:0;font-size:13px">Cambia el tamaño con Ancho y Alto: los agujeros no se deforman y el texto se reajusta.</p></div>`;
+    }
+    if (o.type === "qr") {
+      h += `<div class="card"><h4>Código QR</h4><label class="f"><span>Texto o enlace</span><input id="qrTxt" value="${esc(o.qr.text)}"></label>
+        <p class="muted" style="margin:0;font-size:13px">Cada cuadradito mide ${r1(o.qr.moduleMm || 0)} mm${o.qr.moduleMm < 0.8 ? ": <b>hazlo más grande</b> para que se lea bien" : ""}.</p></div>`;
+    }
+    if (o.type === "box") {
+      const bx = o.box;
+      h += `<div class="card"><h4>Caja</h4><p style="margin:0">${bx.W} × ${bx.D} × ${bx.H} mm · material ${bx.T} mm${bx.lid ? " · con tapa" : ""}</p>
+        <button data-o="boxedit">Cambiar medidas…</button></div>`;
+    }
+    if (o.type !== "test") {
+      const hasPaths = o.parts.some(p => p.kind === "paths" && !p.contour);
+      const tools = [];
+      if (["text", "tpl", "qr"].includes(o.type)) tools.push(`<button class="grow" data-o="names">Nombres en serie…</button>`);
+      if (hasPaths && !["tpl", "box", "qr"].includes(o.type)) tools.push(`<button class="grow" data-o="contour">${o.contour ? "Cambiar contorno…" : "Contorno de corte…"}</button>`);
+      if (tools.length) h += `<div class="card"><h4>Herramientas</h4><div class="row" style="flex-wrap:wrap">${tools.join("")}</div></div>`;
+    }
     if (o.type === "test") h += testPanel(o);
     else {
       h += `<div class="card"><h4>Qué hace el láser</h4>`;
@@ -638,7 +838,8 @@
       <label class="f"><span>Tramado</span><select data-img="mode" data-i="${i}">${KR.MODES.map(m => `<option value="${m[0]}" ${s.mode === m[0] ? "selected" : ""}>${m[1]}</option>`).join("")}</select></label>
       ${sl("brightness", "Brillo", -100, 100, 1, s.brightness)}${sl("contrast", "Contraste", -100, 100, 1, s.contrast)}${sl("gamma", "Gamma", 0.3, 3, 0.05, s.gamma)}${sl("sharpen", "Nitidez", 0, 100, 1, s.sharpen)}
       ${s.mode === "threshold" ? sl("threshold", "Umbral", 1, 254, 1, s.threshold) : ""}${s.mode === "halftone" ? sl("dotSize", "Tamaño de punto", 0.6, 4, 0.1, s.dotSize) : ""}
-      <label class="chk"><input type="checkbox" data-img="invert" data-i="${i}" ${s.invert ? "checked" : ""}> Invertir (para materiales oscuros o pizarra)</label></div>`;
+      <label class="chk"><input type="checkbox" data-img="invert" data-i="${i}" ${s.invert ? "checked" : ""}> Invertir (para materiales oscuros o pizarra)</label>
+      <button data-trace="${i}">Pasar a líneas de corte…</button></div>`;
   }
   function testPanel(o) {
     const t = o.test, ps = [...new Set(t.cells.map(c => c.passes))], sp = [...new Set(t.cells.map(c => c.speed))];
@@ -666,8 +867,10 @@
     const onNum = (id, fn) => { const e = $(id); if (!e) return; e.oninput = () => { const v = parseFloat(e.value); if (isFinite(v)) { fn(v); live(); } }; e.onchange = () => { commit(); updObjFields(); }; };
     $("oName").onchange = e => { o.name = e.target.value || o.name; commit(); };
     onNum("oX", v => o.x = v); onNum("oY", v => o.y = v);
-    onNum("oW", v => { v = Math.max(1, v); if (o.lock) o.h = o.h * v / o.w; o.w = v; updObjFields(); if (o.type === "shape") rebuildShape(o); });
-    onNum("oH", v => { v = Math.max(1, v); if (o.lock) o.w = o.w * v / o.h; o.h = v; updObjFields(); if (o.type === "shape") rebuildShape(o); });
+    let tplT = null; const afterSize = () => { if (o.type === "shape") rebuildShape(o); if (o.type === "tpl") { clearTimeout(tplT); tplT = setTimeout(async () => { await rebuildTpl(o); planCache.v = -1; draw(); }, 200); } if (o.type === "qr") { o.qr.size = Math.max(o.w, o.h); o.w = o.h = o.qr.size; rebuildQR(o); } };
+    onNum("oW", v => { v = Math.max(1, v); if (o.lock || o.type === "qr") o.h = o.h * v / o.w; o.w = v; afterSize(); updObjFields(); });
+    onNum("oH", v => { v = Math.max(1, v); if (o.lock || o.type === "qr") o.w = o.w * v / o.h; o.h = v; afterSize(); updObjFields(); });
+    if (o.type === "box") { $("oW").disabled = $("oH").disabled = true; }
     $("oLock").onchange = e => { o.lock = e.target.checked; commit(); };
     $("oRot").oninput = e => { o.rot = +e.target.value; $("oRotV").textContent = o.rot + "°"; live(); }; $("oRot").onchange = () => commit();
     b.querySelectorAll("[data-o]").forEach(x => x.onclick = () => objAction(o, x.dataset.o, x));
@@ -689,6 +892,18 @@
       const sz = $("txtSize"); sz.oninput = async () => { const v = clamp(+sz.value, 1, 300); if (!v) return; const capNow = o.text.size * (o.h / o.h0); const k = v / capNow; o.w *= k; o.h *= k; draw(); updObjFields(); }; sz.onchange = () => commit();
       const spi = $("txtSp"); spi.oninput = async () => { o.text.spacing = +spi.value || 0; clearTimeout(tt); tt = setTimeout(re, 150); }; spi.onchange = () => setTimeout(commit, 300);
       b.querySelectorAll("[data-al]").forEach(x => x.onclick = async () => { o.text.align = x.dataset.al; await re(); commit(); renderPanel(); });
+    }
+    b.querySelectorAll("[data-trace]").forEach(x => x.onclick = () => traceDialog(o, +x.dataset.trace));
+    if (o.type === "tpl") {
+      let tt = null; const re = async () => { try { await rebuildTpl(o); planCache.v = -1; draw(); updObjFields(); } catch (e) { toast(e.message, true); } };
+      $("tplTxt").oninput = e => { o.tpl.text = e.target.value; clearTimeout(tt); tt = setTimeout(re, 180); };
+      $("tplTxt").onchange = () => setTimeout(commit, 250);
+      $("tplFont").onchange = async e => { o.tpl.font = e.target.value; await re(); commit(); };
+      const sz = $("tplSize"); sz.oninput = () => { o.tpl.size = clamp(+sz.value || 0, 0, 200); clearTimeout(tt); tt = setTimeout(re, 150); }; sz.onchange = () => setTimeout(commit, 250);
+    }
+    if (o.type === "qr") {
+      let tt = null; $("qrTxt").oninput = e => { const v = e.target.value.trim(); if (!v) return; o.qr.text = v; clearTimeout(tt); tt = setTimeout(() => { try { rebuildQR(o); planCache.v = -1; draw(); } catch (er) { toast(er.message, true); } }, 200); };
+      $("qrTxt").onchange = () => setTimeout(() => { commit(); renderPanel(); }, 260);
     }
     if (o.type === "shape") {
       const sh = o.shape, re = () => { rebuildShape(o); planCache.v = -1; draw(); };
@@ -715,6 +930,9 @@
     else if (a === "del") { P.objects = P.objects.filter(x => x !== o); sel = null; }
     else if (a === "testedit") { await testDialog(o); return; }
     else if (a === "array") { await arrayDialog(o); return; }
+    else if (a === "names") { await namesDialog(o); return; }
+    else if (a === "contour") { await contourDialog(o); return; }
+    else if (a === "boxedit") { await boxDialog(o); return; }
     commit(); renderPanel(); draw();
   }
   async function arrayDialog(o) {
@@ -1077,7 +1295,7 @@
   // ======================================================== acciones y atajos ====
   const ACT = { open: () => $("fileIn").click(), text: addText, shape: chooseShape, test: () => testDialog(null) };
   document.querySelectorAll("[data-act]").forEach(x => x.onclick = () => ACT[x.dataset.act]());
-  $("rOpen").onclick = ACT.open; $("rText").onclick = ACT.text; $("rShape").onclick = ACT.shape; $("rTest").onclick = ACT.test;
+  $("rOpen").onclick = ACT.open; $("rText").onclick = ACT.text; $("rShape").onclick = ACT.shape; $("rTest").onclick = ACT.test; $("rTpl").onclick = templatesDialog;
   $("rLib").onclick = () => materialsDialog(null); $("rProj").onclick = projectsDialog; $("rCfg").onclick = settingsDialog;
   $("fileIn").onchange = e => { openFiles([...e.target.files]); e.target.value = ""; };
   $("projIn").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { await loadProject(JSON.parse(await f.text())); toast("Proyecto abierto"); } catch (er) { toast(er.message, true); } };
