@@ -20,15 +20,26 @@
   }
 
   // ------------------------------------------------------------------ plantillas ----
-  // Cada plantilla: medidas por defecto, la caja donde va el texto y los trazados de corte (contorno + agujeros).
+  // Plantillas editables: cada una son solo valores de partida. Todo se puede cambiar en el panel.
+  // t = {kind, w, h, shape, r, holes, holeD, margin, text, font, size, align, frame, frameInset, icon, iconPos, contourD, join, custom}
+  X.SHAPES = [["round", "Rectángulo redondeado"], ["rect", "Rectángulo"], ["ellipse", "Círculo u óvalo"], ["tag", "Etiqueta"], ["heart", "Corazón"], ["hex", "Hexágono"], ["shield", "Escudo"], ["text", "Con la forma del texto"], ["custom", "Forma libre (editada a mano)"]];
+  X.HOLES = [["none", "Sin agujeros"], ["left", "Uno a la izquierda"], ["right", "Uno a la derecha"], ["top", "Uno arriba"], ["top2", "Dos arriba"], ["corners", "Cuatro en las esquinas"]];
+  X.ICONS = [["none", "Sin icono"], ["heart", "Corazón"], ["star", "Estrella"], ["paw", "Huella"], ["house", "Casa"], ["leaf", "Hoja"]];
+  const base = { r: 4, holes: "none", holeD: 5, margin: 2.5, font: "sans", size: 0, align: "center", frame: false, frameInset: 3, icon: "none", iconPos: "left", contourD: 3, join: true };
   X.TEMPLATES = {
-    llavero: { name: "Llavero", w: 50, h: 20, text: "Nombre", build(w, h) { const r = Math.min(4, h / 3), hd = 5, hx = 3 + hd / 2 + 1; return { cut: [roundRect(0, 0, w, h, r), circle(hx, h / 2, hd / 2)], box: [hx + hd / 2 + 2.5, 2.5, w - 3, h - 2.5] }; } },
-    etiqueta: { name: "Etiqueta colgante", w: 60, h: 30, text: "Regalo", build(w, h) { const c = Math.min(h / 2.5, 12), hd = 5; return { cut: [[[c, 0], [w - 3, 0], [w, 3], [w, h - 3], [w - 3, h], [c, h], [0, h / 2 + c * 0.25], [0, h / 2 - c * 0.25], [c, 0]], circle(c * 0.75, h / 2, hd / 2)], box: [c * 0.75 + hd / 2 + 3, 3, w - 3.5, h - 3] }; } },
-    posavasos: { name: "Posavasos redondo", w: 90, h: 90, text: "Casa", build(w, h) { return { cut: [ellipse(w / 2, h / 2, w / 2, h / 2)], box: [w * 0.15, h * 0.3, w * 0.85, h * 0.7] }; } },
-    posavasosCuadrado: { name: "Posavasos cuadrado", w: 90, h: 90, text: "Casa", build(w, h) { return { cut: [roundRect(0, 0, w, h, Math.min(8, w / 8))], box: [w * 0.1, h * 0.3, w * 0.9, h * 0.7] }; } },
-    placa: { name: "Placa con 4 agujeros", w: 150, h: 50, text: "Taller", build(w, h) { const d = 4, m = 6; return { cut: [roundRect(0, 0, w, h, 5), circle(m, m, d / 2), circle(w - m, m, d / 2), circle(w - m, h - m, d / 2), circle(m, h - m, d / 2)], box: [m + d + 3, 5, w - m - d - 3, h - 5] }; } },
-    cartel: { name: "Cartel de puerta", w: 200, h: 80, text: "Bienvenidos", build(w, h) { const d = 4; return { cut: [roundRect(0, 0, w, h, Math.min(10, h / 6)), circle(w * 0.15, 7, d / 2), circle(w * 0.85, 7, d / 2)], box: [w * 0.07, 14, w * 0.93, h - 8] }; } },
+    llavero: { name: "Llavero", w: 50, h: 20, text: "Nombre", shape: "round", r: 4, holes: "left" },
+    llaveroNombre: { name: "Llavero con la forma del nombre", w: 60, h: 20, text: "Lucía", shape: "text", holes: "left", size: 12, font: "script", contourD: 2.5 },
+    etiqueta: { name: "Etiqueta colgante", w: 60, h: 30, text: "Regalo", shape: "tag", holes: "left" },
+    corazon: { name: "Llavero corazón", w: 45, h: 42, text: "Ana", shape: "heart", holes: "top", holeD: 4 },
+    posavasos: { name: "Posavasos redondo", w: 90, h: 90, text: "Casa", shape: "ellipse", frame: true, frameInset: 4 },
+    posavasosCuadrado: { name: "Posavasos cuadrado", w: 90, h: 90, text: "Casa", shape: "round", r: 8, frame: true, frameInset: 4 },
+    placa: { name: "Placa con 4 agujeros", w: 150, h: 50, text: "Taller", shape: "round", r: 5, holes: "corners", holeD: 4, margin: 3 },
+    cartel: { name: "Cartel de puerta", w: 200, h: 80, text: "Bienvenidos", shape: "round", r: 10, holes: "top2", holeD: 4, frame: true, frameInset: 5 },
+    medalla: { name: "Escudo / medalla", w: 50, h: 60, text: "Nº 1", shape: "shield", holes: "top", holeD: 4, frame: true, frameInset: 3 },
+    hexagono: { name: "Hexágono", w: 60, h: 52, text: "Hola", shape: "hex", frame: true, frameInset: 3 },
+    mascota: { name: "Chapa de mascota", w: 32, h: 32, text: "Toby", shape: "ellipse", holes: "top", holeD: 3, icon: "paw", iconPos: "top" },
   };
+  X.newTemplate = kind => Object.assign({ kind }, base, JSON.parse(JSON.stringify(X.TEMPLATES[kind])));
   function roundRect(x, y, w, h, r) {
     r = Math.max(0, Math.min(r, w / 2, h / 2)); if (!r) return [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]];
     const p = [], arc = (cx, cy, a0) => { const n = Math.max(6, Math.round(r * 3)); for (let i = 0; i <= n; i++) { const a = a0 + i * Math.PI / 2 / n; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } };
@@ -36,20 +47,108 @@
   }
   function ellipse(cx, cy, rx, ry) { const n = Math.max(48, Math.round((rx + ry) * 3)), p = []; for (let i = 0; i <= n; i++) { const a = i * 2 * Math.PI / n; p.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]); } return p; }
   X.roundRect = roundRect;
-
-  // Monta una plantilla: devuelve {cut, text} con el texto encajado en su caja (sin pasarse del alto pedido).
-  X.buildTemplate = async function (t) {
-    const T = X.TEMPLATES[t.kind], g = T.build(t.w, t.h), [x0, y0, x1, y1] = g.box, bw = x1 - x0, bh = y1 - y0;
-    let text = [];
-    if ((t.text || "").trim()) {
-      const r = await KT.build({ text: t.text, font: t.font || "sans", size: 10, align: "center", lineHeight: 1.2 });
-      const capMax = t.size || bh * 0.75;               // alto de mayúsculas deseado (mm)
-      let k = capMax / 10;                              // KT.build con size 10 → 10 mm de mayúscula
-      k = Math.min(k, bw / r.w0, bh / r.h0);            // que quepa en la caja
-      const tw = r.w0 * k, th = r.h0 * k, dx = x0 + (bw - tw) / 2, dy = y0 + (bh - th) / 2;
-      text = r.paths.map(p => p.map(q => [q[0] * k + dx, q[1] * k + dy]));
+  function outline(t) {
+    const w = t.w, h = t.h;
+    switch (t.shape) {
+      case "rect": return [[0, 0], [w, 0], [w, h], [0, h], [0, 0]];
+      case "ellipse": return ellipse(w / 2, h / 2, w / 2, h / 2);
+      case "tag": { const c = Math.min(h / 2.5, w / 4, 12); return [[c, 0], [w - 3, 0], [w, 3], [w, h - 3], [w - 3, h], [c, h], [0, h / 2 + c * 0.25], [0, h / 2 - c * 0.25], [c, 0]]; }
+      case "heart": return KG.shape("heart", w, h)[0];
+      case "hex": return [[w * 0.25, 0], [w * 0.75, 0], [w, h / 2], [w * 0.75, h], [w * 0.25, h], [0, h / 2], [w * 0.25, 0]];
+      case "shield": { const p = [[0, 0], [w, 0], [w, h * 0.45]]; const n = 24; for (let i = 1; i <= n; i++) { const a = i / n; p.push([w - (w / 2) * a, h * 0.45 + (h * 0.55) * Math.sin(a * Math.PI / 2)]); } for (let i = 1; i <= n; i++) { const a = i / n; p.push([w / 2 - (w / 2) * a, h - (h * 0.55) * (1 - Math.cos(a * Math.PI / 2))]); } p.push([0, 0]); return p; }
+      case "custom": if (t.custom && t.custom.length > 2) return t.custom.map(q => [q[0] * w, q[1] * h]); return roundRect(0, 0, w, h, t.r);
+      default: return roundRect(0, 0, w, h, t.r);
     }
-    return { cut: g.cut, text };
+  }
+  // zona libre para texto e icono según la forma
+  function innerBox(t) {
+    const w = t.w, h = t.h, m = t.margin;
+    switch (t.shape) {
+      case "ellipse": return [w * 0.16 + m, h * 0.16 + m, w * 0.84 - m, h * 0.84 - m];
+      case "heart": return [w * 0.2, h * 0.2, w * 0.8, h * 0.6];
+      case "hex": return [w * 0.22 + m, h * 0.15 + m, w * 0.78 - m, h * 0.85 - m];
+      case "shield": return [w * 0.12 + m, h * 0.1 + m, w * 0.88 - m, h * 0.62];
+      case "tag": { const c = Math.min(h / 2.5, w / 4, 12); return [c * 0.6 + m, m, w - m - 1, h - m]; }
+      default: return [m, m, w - m, h - m];
+    }
+  }
+  function holeCenters(t) {
+    const w = t.w, h = t.h, r = t.holeD / 2, e = t.margin + r + 0.5, B = innerBox(t);
+    const midY = t.shape === "heart" ? h * 0.42 : h / 2;
+    switch (t.holes) {
+      case "left": return [[t.shape === "tag" ? Math.min(h / 2.5, w / 4, 12) * 0.75 : t.shape === "ellipse" || t.shape === "hex" ? Math.max(e, w * 0.08 + r + 1.5) : e, midY]];
+      case "right": return [[w - (t.shape === "ellipse" || t.shape === "hex" ? Math.max(e, w * 0.08 + r + 1.5) : e), midY]];
+      case "top": return [[w / 2, t.shape === "heart" ? h * 0.3 : t.shape === "ellipse" ? Math.max(e, h * 0.06 + r + 1.5) : e]];
+      case "top2": return [[w * 0.15, e], [w * 0.85, e]];
+      case "corners": return [[e, e], [w - e, e], [w - e, h - e], [e, h - e]];
+      default: return [];
+    }
+  }
+  const ICON = {
+    heart: (w, h) => KG.shape("heart", w, h),
+    star: (w, h) => KG.shape("star", w, h, { n: 5, inner: 0.45 }),
+    paw: (w, h) => [ellipse(w * 0.5, h * 0.68, w * 0.26, h * 0.22), ellipse(w * 0.18, h * 0.38, w * 0.1, h * 0.13), ellipse(w * 0.38, h * 0.2, w * 0.1, h * 0.14), ellipse(w * 0.62, h * 0.2, w * 0.1, h * 0.14), ellipse(w * 0.82, h * 0.38, w * 0.1, h * 0.13)],
+    house: (w, h) => [[[w * 0.5, 0], [w, h * 0.45], [w * 0.85, h * 0.45], [w * 0.85, h], [w * 0.15, h], [w * 0.15, h * 0.45], [0, h * 0.45], [w * 0.5, 0]]],
+    leaf: (w, h) => { const p = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI; p.push([w / 2 + Math.sin(a) * w * 0.42, a / Math.PI * h]); } for (let i = 40; i >= 0; i--) { const a = i / 40 * Math.PI; p.push([w / 2 - Math.sin(a) * w * 0.42, a / Math.PI * h]); } return [p]; },
+  };
+  // Dibujo pequeño de una plantilla para el selector (sin texto)
+  X.previewSVG = function (kind) {
+    const t = X.newTemplate(kind), k = Math.min(52 / t.w, 32 / t.h), ox = (56 - t.w * k) / 2, oy = (36 - t.h * k) / 2;
+    const d = p => "M" + p.map(q => (q[0] * k + ox).toFixed(1) + " " + (q[1] * k + oy).toFixed(1)).join("L") + "Z";
+    let paths = [];
+    if (t.shape === "text") { const w = t.w, h = t.h; paths = [roundRect(0, h * 0.15, w, h * 0.7, h * 0.35), circle(h * 0.32, h / 2, h * 0.12)]; return `<path d="${paths.map(d).join("")}"/>` + `<path d="M${(ox + t.w * k * 0.32).toFixed(1)} 18c4-6 8 6 12 0s8 6 12 0 6 4 8 1"/>`; }
+    paths.push(outline(t)); for (const [x, y] of holeCenters(t)) paths.push(circle(x, y, t.holeD / 2, 16));
+    let extra = "";
+    if (t.frame) { try { paths = paths.concat(X.offsetPaths([outline(t)], -Math.abs(t.frameInset)).map(p => p.slice(0, -1))); } catch (e) {} }
+    const B = innerBox(t), cy = ((B[1] + B[3]) / 2) * k + oy;
+    extra = `<path d="M${((B[0] + (t.holes === "left" ? t.holeD + 3 : 2)) * k + ox).toFixed(1)} ${cy.toFixed(1)}H${((B[2] - 2) * k + ox).toFixed(1)}"/>`;
+    return `<path d="${paths.map(d).join("")}"/>` + extra;
+  };
+  X.offsetPaths = function (paths, d) { return fromC(offsetC(union(paths, ClipperLib.PolyFillType.pftNonZero), d)); };
+
+  // Monta la plantilla: {cut: [contorno, agujeros...], text: [...], icon: [...], frame: [...], w, h}
+  X.buildTemplate = async function (t) {
+    const out = { cut: [], text: [], icon: [], frame: [], w: t.w, h: t.h };
+    if (t.shape === "text") {   // contorno que sigue la forma del texto
+      const r = await KT.build({ text: (t.text || " ").trim() || " ", font: t.font || "sans", size: t.size || 10, align: t.align || "center", lineHeight: 1.15 });
+      const ring = t.holes === "left" || t.holes === "right" || t.holes === "top" ? (t.holes === "top" ? "top" : "left") : null;
+      let txt = r.paths;
+      if (t.holes === "right") { const W = r.w0; txt = txt.map(p => p.map(q => [W - q[0], q[1]])); }  // anilla a la derecha: se calcula reflejado
+      let cps = X.contour(txt, t.contourD || 3, { join: t.join !== false, ring, ringD: t.holeD });
+      if (t.holes === "right") { const W = r.w0; cps = cps.map(p => p.map(q => [W - q[0], q[1]])); txt = r.paths; }
+      const bb = KG.bbox(cps), sh = p => p.map(q => [q[0] - bb.x, q[1] - bb.y]);
+      out.cut = cps.map(sh); out.text = txt.map(sh); out.w = bb.w; out.h = bb.h;
+      return out;
+    }
+    const ol = outline(t); out.cut.push(ol);
+    const hc = holeCenters(t); for (const [x, y] of hc) out.cut.push(circle(x, y, t.holeD / 2));
+    if (t.frame) { try { out.frame = X.offsetPaths([ol], -Math.abs(t.frameInset || 3)).filter(p => p.length > 3); } catch (e) {} }
+    // caja libre: quita la franja de los agujeros
+    let [x0, y0, x1, y1] = innerBox(t); const r = t.holeD / 2, gap = 2;
+    if (t.frame) { const fi = Math.abs(t.frameInset || 3) + 1.5; x0 = Math.max(x0, fi); y0 = Math.max(y0, fi); x1 = Math.min(x1, t.w - fi); y1 = Math.min(y1, t.h - fi); }
+    if (t.holes === "left") x0 = Math.max(x0, hc[0][0] + r + gap);
+    if (t.holes === "right") x1 = Math.min(x1, hc[0][0] - r - gap);
+    if (t.holes === "top" || t.holes === "top2") y0 = Math.max(y0, hc[0][1] + r + gap * 0.7);
+    if (t.holes === "corners") { x0 = Math.max(x0, hc[0][0] + r + gap); x1 = Math.min(x1, hc[1][0] - r - gap); }
+    if (x1 - x0 < 2 || y1 - y0 < 2) return out;
+    // icono
+    if (t.icon && t.icon !== "none" && ICON[t.icon]) {
+      const bw = x1 - x0, bh = y1 - y0, hasText = (t.text || "").trim().length > 0;
+      let ix, iy, is;
+      if (t.iconPos === "top") { is = Math.min(bh * (hasText ? 0.42 : 0.9), bw * 0.6); ix = x0 + (bw - is) / 2; iy = y0; if (hasText) y0 += is + gap * 0.6; }
+      else { is = Math.min(bh * 0.8, bw * (hasText ? 0.3 : 0.9)); iy = y0 + (bh - is) / 2; if (t.iconPos === "right") { ix = x1 - is; if (hasText) x1 -= is + gap; } else { ix = x0; if (hasText) x0 += is + gap; } }
+      if (!hasText) { ix = x0 + (bw - is) / 2; iy = y0 + (bh - is) / 2; }
+      out.icon = ICON[t.icon](is, is).map(p => p.map(q => [q[0] + ix, q[1] + iy]));
+    }
+    if ((t.text || "").trim() && x1 - x0 > 2 && y1 - y0 > 2) {
+      const bw = x1 - x0, bh = y1 - y0;
+      const rt = await KT.build({ text: t.text, font: t.font || "sans", size: 10, align: t.align || "center", lineHeight: 1.2 });
+      const capMax = t.size || bh;
+      let k = Math.min(capMax / 10, bw / rt.w0, bh / rt.h0);
+      const tw = rt.w0 * k, th = rt.h0 * k, dx = t.align === "left" ? x0 : t.align === "right" ? x1 - tw : x0 + (bw - tw) / 2, dy = y0 + (bh - th) / 2;
+      out.text = rt.paths.map(p => p.map(q => [q[0] * k + dx, q[1] * k + dy]));
+    }
+    return out;
   };
 
   // ------------------------------------------------------------------ contorno ----
