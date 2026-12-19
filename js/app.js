@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.3.0";
+  const VERSION = "2.4.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -143,8 +143,29 @@
   function saveSoon() { clearTimeout(saveT); saveT = setTimeout(saveNow, 1200); }
   async function saveNow() {
     if (!P.objects.length && P.name === "Sin título") return;
-    try { const d = serialize(); await DB.set("proj:" + P.id, d); LS.set("current", P.id); } catch (e) { console.warn(e); }
+    try { const d = serialize(); await DB.set("proj:" + P.id, d); LS.set("current", P.id); cloudSoon(d); } catch (e) { console.warn(e); }
   }
+  // ---- proyectos compartidos entre dispositivos (con un código privado) ----
+  const CLOUD = { url: "https://gimoqpusrdltlkrwsykr.supabase.co/rest/v1/rpc/", key: "sb_publishable_Dm2D99VpArQO67x2zaZj_Q_iXQJ1C9W" };
+  async function cloud(fn, args) {
+    const r = await fetch(CLOUD.url + fn, { method: "POST", headers: { "Content-Type": "application/json", apikey: CLOUD.key, Authorization: "Bearer " + CLOUD.key }, body: JSON.stringify(args) });
+    const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
+    if (!r.ok) throw new Error((j && (j.message || j.hint)) || "Sin conexión con la nube (" + r.status + ")");
+    return j;
+  }
+  const syncCode = () => LS.get("syncCode", "");
+  let cloudT = null, cloudLast = 0;
+  function cloudSoon(d) {
+    if (!syncCode() || !LS.get("syncAuto", true) || !navigator.onLine) return;
+    clearTimeout(cloudT); cloudT = setTimeout(() => cloudPut(d).catch(() => {}), Math.max(4000, 15000 - (Date.now() - cloudLast)));
+  }
+  async function cloudPut(d) {
+    d = d || serialize(); cloudLast = Date.now();
+    const { thumb, ...data } = d;
+    await cloud("k40_put", { p_code: syncCode(), p_id: d.id, p_name: d.name, p_data: data, p_thumb: thumb || null });
+  }
+  function newCode() { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", b = crypto.getRandomValues(new Uint8Array(24)); return [...b].map(v => A[v % A.length]).join(""); }
+  const fmtCode = c => c.replace(/(.{4})/g, "$1 ").trim();
   function loadImage(dataURL) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("No se pudo leer la imagen.")); im.src = dataURL; }); }
   async function addSrcFromDataURL(id, data) {
     const im = await loadImage(data); const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
@@ -1127,6 +1148,7 @@
     const list = []; for (const k of keys) { const d = await DB.get(k); if (d) list.push(d); }
     list.sort((a, b) => (b.updated || 0) - (a.updated || 0));
     const body = `<div class="row"><button class="primary grow" data-p="new">Proyecto nuevo</button><button class="grow" data-p="import">Abrir archivo .k40</button><button class="grow" data-p="export">Exportar este</button></div>
+      <button data-p="cloud">${syncCode() ? "☁ Proyectos compartidos (tablet y ordenador)" : "☁ Compartir proyectos entre la tablet y el ordenador…"}</button>
       ${list.length ? `<div class="thumbs">${list.map(d => `<div class="it" data-open="${d.id}"><img src="${d.thumb || ""}" alt=""><b>${esc(d.name)}</b><small>${new Date(d.updated).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}${d.id === P.id ? " · abierto" : ""}</small>
         <div class="row"><button class="grow" data-dupp="${d.id}" style="min-height:36px;font-size:12px">Duplicar</button><button class="danger" data-delp="${d.id}" style="min-height:36px" aria-label="Borrar">✕</button></div></div>`).join("")}</div>` : `<div class="empty">Todavía no hay proyectos guardados. Se guardan solos mientras trabajas.</div>`}`;
     await dialog("Proyectos", body, [{ label: "Cerrar", value: null }], (b, fin) => {
@@ -1138,8 +1160,46 @@
         if (a === "new") { await saveNow(); P = newProject(); sel = null; $("projName").textContent = P.name; resetHistory(); renderPanel(); draw(); toast("Proyecto nuevo"); }
         else if (a === "import") $("projIn").click();
         else if (a === "export") exportProject();
+        else if (a === "cloud") cloudDialog();
       });
     });
+  }
+  async function cloudDialog() {
+    if (!syncCode()) {
+      const r = await dialog("Compartir proyectos", `<p style="margin:0">Con un <b>código privado</b> tus proyectos se guardan también en internet, y los abres desde la tablet o desde el ordenador.</p>
+        <p class="muted" style="margin:0;font-size:13px">Crea el código en un dispositivo y escríbelo en el otro. Quien tenga el código puede ver esos proyectos: no lo compartas.</p>
+        <label class="f"><span>¿Ya tienes un código? Escríbelo aquí</span><input id="cdIn" placeholder="XXXX XXXX XXXX XXXX XXXX XXXX" autocapitalize="characters"></label>`,
+        [{ label: "Cancelar", value: null }, { label: "Usar este código", value: () => ({ use: $("cdIn").value }) }, { label: "Crear código nuevo", cls: "primary", value: "new" }]);
+      if (!r) return;
+      let code = r === "new" ? newCode() : String(r.use || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (code.length < 20) { toast("El código no es válido: tiene 24 letras y números.", true); return; }
+      try { await cloud("k40_list", { p_code: code }); } catch (e) { toast(e.message, true); return; }
+      LS.set("syncCode", code); toast(r === "new" ? "Código creado. Apúntalo para el otro dispositivo." : "Conectado a tus proyectos compartidos");
+      if (P.objects.length) cloudPut().catch(e => toast(e.message, true));
+    }
+    let list = [];
+    try { list = await cloud("k40_list", { p_code: syncCode() }) || []; } catch (e) { toast(e.message, true); }
+    const r = await dialog("Proyectos compartidos", `<div class="card"><h4>Tu código</h4><p class="mono" style="margin:0;font-size:20px;letter-spacing:1px;user-select:all">${fmtCode(syncCode())}</p>
+        <p class="muted" style="margin:0;font-size:13px">Escríbelo en el otro dispositivo: Proyectos → Compartir → «Usar este código».</p>
+        <label class="row" style="justify-content:space-between"><span>Subir solo los cambios mientras trabajo</span><input type="checkbox" id="cdAuto" ${LS.get("syncAuto", true) ? "checked" : ""}></label></div>
+      <div class="row"><button class="primary grow" data-c="up">Subir el proyecto abierto ahora</button></div>
+      ${list.length ? `<div class="thumbs">${list.map(d => `<div class="it" data-copen="${esc(d.id)}"><img src="${d.thumb || ""}" alt=""><b>${esc(d.name)}</b><small>${new Date(d.updated_at).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}${d.id === P.id ? " · abierto" : ""}</small>
+        <div class="row"><button class="danger grow" data-cdel="${esc(d.id)}" style="min-height:36px;font-size:12px">Quitar de la nube</button></div></div>`).join("")}</div>` : `<div class="empty">Todavía no hay proyectos compartidos.</div>`}
+      <button class="ghost" data-c="forget">Dejar de compartir en este dispositivo</button>`, [{ label: "Cerrar", value: null }], (b, fin) => {
+        b.querySelector("#cdAuto").onchange = e => LS.set("syncAuto", e.target.checked);
+        b.querySelectorAll("[data-copen]").forEach(x => x.onclick = async e => {
+          if (e.target.closest("button")) return; fin(null);
+          try { const d = await cloud("k40_get", { p_code: syncCode(), p_id: x.dataset.copen }); if (!d) throw new Error("No se encontró."); await saveNow(); await loadProject(d); await DB.set("proj:" + P.id, serialize()); toast("Abierto desde la nube"); } catch (er) { toast(er.message, true); }
+        });
+        b.querySelectorAll("[data-cdel]").forEach(x => x.onclick = async () => {
+          if (!x.classList.contains("armed")) { x.classList.add("armed"); x.textContent = "¿Seguro? Toca otra vez"; return; }
+          try { await cloud("k40_del", { p_code: syncCode(), p_id: x.dataset.cdel }); fin(null); cloudDialog(); } catch (er) { toast(er.message, true); }
+        });
+        b.querySelectorAll("[data-c]").forEach(x => x.onclick = async () => {
+          if (x.dataset.c === "up") { x.disabled = true; x.textContent = "Subiendo…"; try { await saveNow(); await cloudPut(); fin(null); toast("Subido"); cloudDialog(); } catch (er) { toast(er.message, true); x.disabled = false; x.textContent = "Subir el proyecto abierto ahora"; } }
+          if (x.dataset.c === "forget") { if (!x.classList.contains("armed")) { x.classList.add("armed"); x.textContent = "¿Seguro? Apunta antes el código. Toca otra vez"; return; } LS.set("syncCode", ""); fin(null); toast("Este dispositivo ya no comparte. Los proyectos siguen en la nube con el código."); }
+        });
+      });
   }
   function exportProject() {
     const blob = new Blob([JSON.stringify(serialize())], { type: "application/json" }), a = document.createElement("a");

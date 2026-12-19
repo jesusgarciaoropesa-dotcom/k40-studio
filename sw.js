@@ -1,6 +1,6 @@
 /* Guarda la aplicación en la tablet para que funcione sin internet después de la primera vez.
    v2: al instalarse guarda TODOS los archivos de la app (también las fuentes); los de pyodide se guardan al usarse. */
-const CACHE = "k40studio-v2.3.0";
+const CACHE = "k40studio-v2.4.0";
 const APP = ["./", "index.html", "manifest.webmanifest", "icon.svg", "k40usb.js", "direct.js",
   "js/app.js", "js/geom.js", "js/raster.js", "js/text.js", "js/jobs.js", "js/tools.js", "lib/qrcode.js", "lib/clipper.js", "lib/opentype.min.js",
   "fonts/sans.woff", "fonts/serif.woff", "fonts/script.woff", "fonts/stencil.woff",
