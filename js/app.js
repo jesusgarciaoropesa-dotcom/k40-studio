@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.8.1";
+  const VERSION = "2.8.2";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -1364,10 +1364,9 @@
         ${S.lost ? `<div class="warnbox" style="font-size:13px">El cabezal se ha soltado o movido a mano. Ponlo donde quieras y pulsa el botón: el punto elegido del diseño empezará justo ahí.</div>` : ""}
         <button class="primary" data-m="place" ${off || !P.objects.some(o => !o.hidden) ? "disabled" : ""}>${S.lost ? "El cabezal está aquí: empezar en este punto" : "Colocar " + (selObj() ? "«" + esc(selObj().name) + "»" : "todo el diseño") + " aquí"}</button>
         <p class="muted" style="margin:0;font-size:12px">Puedes llevarlo a mano con «Soltar motores» o con las flechas. Después pulsa Marco para comprobarlo antes de grabar.</p></div>
-      ${MODE === "usb" ? `<div class="card"><h4>¿La casa no llega a la esquina?</h4>
-        <p class="muted" style="margin:0;font-size:13px">Prueba estas tres formas, una a una, y dime cuál llega hasta los finales de carrera. Mientras va, no toques nada (unos 10 segundos).</p>
-        <div class="row" style="flex-wrap:wrap"><button class="grow" data-ht="a" ${off ? "disabled" : ""}>Prueba A</button><button class="grow" data-ht="b" ${off ? "disabled" : ""}>Prueba B</button><button class="grow" data-ht="c" ${off ? "disabled" : ""}>Prueba C</button></div>
-        <p class="muted" style="margin:0;font-size:12px">A: igual que K40 Whisperer · B: manda la orden dos veces · C: bloquea los motores antes</p></div>` : ""}
+      ${MODE === "usb" ? `<div class="card"><h4>Fijar la esquina a mano</h4>
+        <p class="muted" style="margin:0;font-size:13px">Si ⌂ no llega a la esquina: pulsa «Soltar motores», lleva el cabezal a mano hasta los topes de arriba a la izquierda y pulsa este botón. La app tomará ese punto como 0,0, igual que si hubiera ido a casa.</p>
+        <button data-m="zero" ${off ? "disabled" : ""}>Este punto es la esquina (0,0)</button></div>` : ""}
       <div class="card"><h4>Puntos guardados</h4>
         <p class="muted" style="margin:0;font-size:13px">Para soportes fijos en la mesa: guarda su posición una vez y luego lleva el cabezal o coloca el diseño ahí con un toque. Usa el punto de la cuadrícula de arriba (esquina, centro...).</p>
         ${savedPts().length ? savedPts().map(q => `<div class="ptrow"><div class="grow"><b>${esc(q.name)}</b><br><small class="muted">X ${r1(q.x)} · Y ${r1(q.y)}</small></div>
@@ -1381,11 +1380,6 @@
   function updateMachineLive() { const p = $("mPos"); if (p) p.textContent = S.state === "disconnected" ? "" : S.lost ? "posición sin fijar" : `X ${S.x_mm.toFixed(1)} · Y ${S.y_mm.toFixed(1)}`; const m = $("mMsg"); if (m) m.textContent = (LABEL[S.state] || "") + (S.message && S.state !== "idle" ? " · " + S.message : "") + (S.progress && S.state === "running" ? " · " + S.progress : ""); }
   function bindMachine() {
     const b = $("pbody"); updateMachineLive();
-    b.querySelectorAll("[data-ht]").forEach(x => x.onclick = async () => {
-      if (S.state !== "idle") { toast("Conecta el láser primero.", true); return; }
-      toast("Prueba " + x.dataset.ht.toUpperCase() + ": mira si llega a la esquina…");
-      const r = await act(() => api("/home/test", { mode: x.dataset.ht })); if (r) { S = r; renderPanel(); draw(); toast("Prueba " + x.dataset.ht.toUpperCase() + " terminada. ¿Ha llegado a la esquina?"); }
-    });
     b.querySelectorAll("[data-pt]").forEach(x => x.onclick = () => {
       const a = x.dataset.pt, q = savedPts().find(z => z.id === x.dataset.id);
       if (a === "new") pointDialog(null);
@@ -1403,6 +1397,7 @@
       else if (m === "home") act(() => api("/home", {})).then(r => { if (r) S = r; renderPanel(); });
       else if (m === "unlock") act(() => api("/unlock", {})).then(r => { if (!r) return; S = r; renderPanel(); toast("Motores sueltos: mueve el cabezal a mano y luego pulsa «El cabezal está aquí»."); });
       else if (m === "place") placeAtHead();
+      else if (m === "zero") act(() => api("/setpos", { x_mm: 0, y_mm: 0 })).then(r => { if (r) { S = r; renderPanel(); draw(); toast("Listo: ese punto es ahora la esquina 0,0"); } });
       else if (m === "toSel") { const o = selObj(); if (o) { const bb = KG.objBox(o); goTo(Math.max(0, bb.x), Math.max(0, bb.y)); } }
     });
     const w = $("mW"), h = $("mH"), bd = $("mB");
