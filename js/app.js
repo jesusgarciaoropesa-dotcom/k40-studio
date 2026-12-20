@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.9.2";
+  const VERSION = "2.10.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -513,12 +513,14 @@
 
   // --- contorno de corte alrededor de un diseño ---
   async function contourDialog(o) {
-    const prev = o.contour || { d: 3, join: true, ring: "", ringD: 5 };
+    const prev = Object.assign({ d: 3, join: true, ring: "", ringD: 5, style: "round", double: false, doubleGap: 1.5 }, o.contour || {});
     const r = await dialog("Contorno de corte", `<p class="muted" style="margin:0;font-size:14px">Añade una línea de corte alrededor de «${esc(o.name)}», por ejemplo para hacer un llavero o una pegatina con su forma.</p>
+      <label class="f"><span>Tipo de contorno</span><select id="ctS">${KX.CONTOURS.map(c => `<option value="${c[0]}" ${prev.style === c[0] ? "selected" : ""}>${c[1]}</option>`).join("")}</select></label>
       <div class="g2">${num("ctD", "Distancia al diseño (mm)", prev.d, 'step="0.5" min="0.5" max="30"')}<label class="f"><span>Anilla para llavero</span><select id="ctR"><option value="">Sin anilla</option><option value="left" ${prev.ring === "left" ? "selected" : ""}>A la izquierda</option><option value="top" ${prev.ring === "top" ? "selected" : ""}>Arriba</option></select></label></div>
       ${num("ctRD", "Agujero de la anilla (mm)", prev.ringD, 'step="0.5" min="2" max="15"')}
-      <label class="chk"><input type="checkbox" id="ctJ" ${prev.join ? "checked" : ""}> Unir en una sola pieza (rellena los huecos entre letras)</label>`,
-      [{ label: "Cancelar", value: null }, ...(o.contour ? [{ label: "Quitar contorno", value: "remove" }] : []), { label: o.contour ? "Cambiar" : "Añadir", cls: "primary", value: () => ({ d: clamp(+$("ctD").value || 3, 0.5, 30), ring: $("ctR").value, ringD: clamp(+$("ctRD").value || 5, 2, 15), join: $("ctJ").checked }) }]);
+      <label class="chk"><input type="checkbox" id="ctJ" ${prev.join ? "checked" : ""}> Unir en una sola pieza (rellena los huecos entre letras)</label>
+      <div class="g2"><label class="chk"><input type="checkbox" id="ctDb" ${prev.double ? "checked" : ""}> Doble línea: grabar otra por dentro</label>${num("ctDG", "Separación de la doble línea (mm)", prev.doubleGap, 'step="0.5" min="0.6" max="10"')}</div>`,
+      [{ label: "Cancelar", value: null }, ...(o.contour ? [{ label: "Quitar contorno", value: "remove" }] : []), { label: o.contour ? "Cambiar" : "Añadir", cls: "primary", value: () => ({ d: clamp(+$("ctD").value || 3, 0.5, 30), ring: $("ctR").value, ringD: clamp(+$("ctRD").value || 5, 2, 15), join: $("ctJ").checked, style: $("ctS").value, double: $("ctDb").checked, doubleGap: clamp(+$("ctDG").value || 1.5, 0.6, 10) }) }]);
     if (!r) return;
     o.parts = o.parts.filter(p => !p.contour);
     if (r === "remove") { o.contour = null; commit(); renderPanel(); draw(); return; }
@@ -535,10 +537,12 @@
       if (sc && sc.canvas) for (const q of KX.trace(sc.canvas, o.w0, o.h0, { threshold: (ip.img && ip.img.threshold) || 128, invert: ip.img && ip.img.invert, outerOnly: true })) src.push(q.map(v => [v[0] * sx, v[1] * sy]));
       if (!src.length) throw new Error("No encuentro la silueta de la imagen: prueba a subir el contraste.");
     }
-    const cps = KX.contour(src, r.d, { join: r.join, ring: r.ring || null, ringD: r.ringD });
+    const cps = KX.contour(src, r.d, { join: r.join, ring: r.ring || null, ringD: r.ringD, style: r.style, double: r.double, doubleGap: r.doubleGap });
+    const lines = cps.lines || [];
     // el contorno puede salirse de la caja del objeto: amplía la caja y desplaza todo sin que se mueva en la mesa
     if (o.parts.some(p => p.kind === "img")) {   // con imagen no se puede mover el contenido: el contorno queda alrededor
       o.parts.push({ layer: layerFor("cut").id, kind: "paths", paths: cps.map(q => q.map(v => [v[0] / sx, v[1] / sy])), cls: "cut", contour: true });
+      if (lines.length) o.parts.push({ layer: layerFor("line").id, kind: "paths", paths: lines.map(q => q.map(v => [v[0] / sx, v[1] / sy])), cls: "line", contour: true });
       o.contour = r; o._prev = null; planCache.v = -1; return;
     }
     const bb = KG.bbox(cps.concat(src)), dx = -Math.min(0, bb.x), dy = -Math.min(0, bb.y);
@@ -546,6 +550,7 @@
     const w0 = KG.apply(KG.matrix(o), [0, 0]);
     for (const p of o.parts) if (p.kind === "paths") p.paths = p.paths.map(q => q.map(v => [v[0] * sx + dx, v[1] * sy + dy]));
     o.parts.push({ layer: layerFor("cut").id, kind: "paths", paths: cps.map(q => q.map(v => [v[0] + dx, v[1] + dy])), cls: "cut", contour: true });
+    if (lines.length) o.parts.push({ layer: layerFor("line").id, kind: "paths", paths: lines.map(q => q.map(v => [v[0] + dx, v[1] + dy])), cls: "line", contour: true });
     o.w0 = o.w = nw; o.h0 = o.h = nh; o.lock = true;
     if (o.type === "text") o.text.size = o.text.size * sy;
     const w1 = KG.apply(KG.matrix(o), [dx, dy]); o.x += w0[0] - w1[0]; o.y += w0[1] - w1[1];
@@ -1047,7 +1052,7 @@
       <details class="card mdet" data-det="detTplShape" ${LS.get("detTplShape", true) ? "open" : ""}><summary><h4>Forma, agujeros y marco</h4></summary>
         <label class="f"><span>Contorno</span>${sel_("tplShape", KX.SHAPES.filter(x => x[0] !== "custom" || t.custom), t.shape)}</label>
         ${t.shape === "round" ? `<label class="f"><span>Radio de las esquinas (mm)</span>${stepper("tplR", t.r, 0, 100, 0.5)}</label>` : ""}
-        ${isText ? `<label class="f"><span>Distancia del borde al texto (mm)</span>${stepper("tplCD", t.contourD, 0.5, 20, 0.5)}</label><label class="chk"><input type="checkbox" id="tplJoin" ${t.join !== false ? "checked" : ""}> Una sola pieza (rellena los huecos entre letras)</label>` : ""}
+        ${isText ? `<label class="f"><span>Tipo de borde</span>${sel_("tplCS", KX.CONTOURS, t.cstyle || "round")}</label><label class="f"><span>Distancia del borde al texto (mm)</span>${stepper("tplCD", t.contourD, 0.5, 20, 0.5)}</label><label class="chk"><input type="checkbox" id="tplJoin" ${t.join !== false ? "checked" : ""}> Una sola pieza (rellena los huecos entre letras)</label>` : ""}
         <div class="g2"><label class="f"><span>${isText ? "Anilla" : "Agujeros"}</span>${sel_("tplHoles", isText ? [["none", "Sin anilla"], ["left", "A la izquierda"], ["right", "A la derecha"], ["top", "Arriba"]] : KX.HOLES, t.holes)}</label>
         <label class="f"><span>Diámetro del agujero (mm)</span>${stepper("tplHD", t.holeD, 1.5, 20, 0.5)}</label></div>
         ${isText ? "" : `<label class="f"><span>Margen interior (mm)</span>${stepper("tplM", t.margin, 0, 30, 0.5)}</label>
@@ -1171,7 +1176,7 @@
       $("tplTxt").oninput = e => { t.text = e.target.value; later(); };
       const bindSel = (id, key, full) => { const e = $(id); if (e) e.onchange = () => { t[key] = e.value; later(full); }; };
       const bindNum = (id, key, min, max) => { const e = $(id); if (e) e.oninput = () => { const v = parseFloat(e.value); if (isFinite(v)) { t[key] = clamp(v, min, max); later(); } }; };
-      bindSel("tplFont", "font"); bindSel("tplAlign", "align");
+      bindSel("tplFont", "font"); bindSel("tplAlign", "align"); bindSel("tplCS", "cstyle");
       $("tplFontAll").onclick = async () => { const f = await fontPicker(t.font, t.text); if (f) { t.font = f; await re(true); commit(); toast("Letra: " + fontName(f)); } }; bindSel("tplHoles", "holes"); bindSel("tplIcon", "icon"); bindSel("tplIconPos", "iconPos");
       const sh = $("tplShape"); sh.onchange = () => { const was = t.shape; t.shape = sh.value; if (sh.value === "text") { t.size = t.size || 10; o.lock = true; if (!["none", "left", "right", "top"].includes(t.holes)) t.holes = "left"; } else if (was === "text") { o.w = t.w = Math.max(30, o.w); o.h = t.h = Math.max(15, o.h); o.lock = false; } later(true); };
       bindNum("tplSize", "size", 0, 200); bindNum("tplR", "r", 0, 100); bindNum("tplHD", "holeD", 1.5, 20); bindNum("tplM", "margin", 0, 30); bindNum("tplFI", "frameInset", 1, 30); bindNum("tplCD", "contourD", 0.5, 20);

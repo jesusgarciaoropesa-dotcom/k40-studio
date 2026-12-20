@@ -4,15 +4,24 @@
   const T = {};
   // [id, nombre, tipo]  — todas con licencia libre (SIL Open Font License), incluidas en la app
   T.FONTS = [
-    ["sans", "Inter", "Modernas"], ["montserrat", "Montserrat", "Modernas"], ["poppins", "Poppins", "Modernas"], ["oswald", "Oswald (estrecha)", "Modernas"],
-    ["bebas", "Bebas Neue (mayúsculas)", "Modernas"], ["anton", "Anton (gruesa)", "Modernas"], ["fredoka", "Fredoka (redondeada)", "Modernas"], ["baloo", "Baloo (infantil)", "Modernas"],
-    ["serif", "Roboto Slab", "Clásicas"], ["playfair", "Playfair Display", "Clásicas"], ["merriweather", "Merriweather", "Clásicas"], ["abril", "Abril Fatface", "Clásicas"], ["cinzel", "Cinzel (romana)", "Clásicas"],
-    ["script", "Pacifico", "Manuscritas"], ["dancing", "Dancing Script", "Manuscritas"], ["greatvibes", "Great Vibes (elegante)", "Manuscritas"], ["satisfy", "Satisfy", "Manuscritas"],
-    ["lobster", "Lobster", "Manuscritas"], ["sacramento", "Sacramento (fina)", "Manuscritas"], ["allura", "Allura (boda)", "Manuscritas"], ["kaushan", "Kaushan Script (pincel)", "Manuscritas"],
-    ["caveat", "Caveat (a mano)", "A mano"], ["marker", "Permanent Marker (rotulador)", "A mano"], ["amatic", "Amatic SC (tiza)", "A mano"],
-    ["stencil", "Allerta Stencil", "Para cortar (stencil)"], ["stardos", "Stardos Stencil", "Para cortar (stencil)"], ["sairastencil", "Saira Stencil", "Para cortar (stencil)"],
-    ["bungee", "Bungee (rótulo)", "Decorativas"], ["righteous", "Righteous (retro)", "Decorativas"], ["pixel", "Press Start (píxel)", "Decorativas"], ["gotica", "UnifrakturMaguntia (gótica)", "Decorativas"],
+    ["sans", "Inter", "Modernas"], ["montserrat", "Montserrat", "Modernas"], ["poppins", "Poppins", "Modernas"], ["raleway", "Raleway", "Modernas"], ["nunito", "Nunito (suave)", "Modernas"],
+    ["lato", "Lato", "Modernas"], ["quicksand", "Quicksand (fina y redonda)", "Modernas"], ["rubik", "Rubik", "Modernas"], ["archivoblack", "Archivo Black (muy gruesa)", "Modernas"],
+    ["oswald", "Oswald (estrecha)", "Modernas"], ["barlowcond", "Barlow Condensed (estrecha)", "Modernas"], ["teko", "Teko (alta)", "Modernas"], ["bebas", "Bebas Neue (mayúsculas)", "Modernas"],
+    ["anton", "Anton (gruesa)", "Modernas"], ["russo", "Russo One (deportiva)", "Modernas"], ["fredoka", "Fredoka (redondeada)", "Modernas"], ["baloo", "Baloo (infantil)", "Modernas"],
+    ["serif", "Roboto Slab", "Clásicas"], ["bree", "Bree Serif", "Clásicas"], ["playfair", "Playfair Display", "Clásicas"], ["dmserif", "DM Serif Display", "Clásicas"], ["lora", "Lora", "Clásicas"],
+    ["merriweather", "Merriweather", "Clásicas"], ["baskerville", "Libre Baskerville", "Clásicas"], ["cormorant", "Cormorant Garamond (elegante)", "Clásicas"], ["abril", "Abril Fatface", "Clásicas"], ["cinzel", "Cinzel (romana)", "Clásicas"],
+    ["script", "Pacifico", "Manuscritas"], ["dancing", "Dancing Script", "Manuscritas"], ["courgette", "Courgette", "Manuscritas"], ["cookie", "Cookie", "Manuscritas"], ["yellowtail", "Yellowtail (retro)", "Manuscritas"],
+    ["lobster", "Lobster", "Manuscritas"], ["satisfy", "Satisfy", "Manuscritas"], ["kaushan", "Kaushan Script (pincel)", "Manuscritas"], ["greatvibes", "Great Vibes (elegante)", "Manuscritas"],
+    ["parisienne", "Parisienne", "Manuscritas"], ["alexbrush", "Alex Brush", "Manuscritas"], ["allura", "Allura (boda)", "Manuscritas"], ["pinyon", "Pinyon Script (caligrafía)", "Manuscritas"], ["sacramento", "Sacramento (fina)", "Manuscritas"],
+    ["caveat", "Caveat (a mano)", "A mano"], ["patrick", "Patrick Hand", "A mano"], ["indie", "Indie Flower", "A mano"], ["shadows", "Shadows Into Light", "A mano"], ["gloria", "Gloria Hallelujah (cómic)", "A mano"],
+    ["marker", "Permanent Marker (rotulador)", "A mano"], ["amatic", "Amatic SC (tiza)", "A mano"],
+    ["stencil", "Allerta Stencil", "Para cortar (stencil)"], ["stardos", "Stardos Stencil", "Para cortar (stencil)"], ["sairastencil", "Saira Stencil", "Para cortar (stencil)"], ["bigstencil", "Big Shoulders Stencil (gruesa)", "Para cortar (stencil)"],
+    ["bungee", "Bungee (rótulo)", "Decorativas"], ["righteous", "Righteous (retro)", "Decorativas"], ["bangers", "Bangers (cómic)", "Decorativas"], ["blackops", "Black Ops One (militar)", "Decorativas"],
+    ["audiowide", "Audiowide (futurista)", "Decorativas"], ["orbitron", "Orbitron (espacial)", "Decorativas"], ["specialelite", "Special Elite (máquina de escribir)", "Decorativas"],
+    ["rye", "Rye (oeste)", "Decorativas"], ["sancreek", "Sancreek (oeste)", "Decorativas"], ["creepster", "Creepster (terror)", "Decorativas"], ["fredericka", "Fredericka (tiza doble)", "Decorativas"],
+    ["pixel", "Press Start (píxel)", "Decorativas"], ["gotica", "UnifrakturMaguntia (gótica)", "Decorativas"],
   ];
+
   // <option> agrupadas por tipo para los desplegables
   T.options = function (cur) {
     const groups = {}; for (const f of T.FONTS) (groups[f[2]] = groups[f[2]] || []).push(f);

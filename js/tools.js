@@ -22,7 +22,9 @@
   // ------------------------------------------------------------------ plantillas ----
   // Plantillas editables: cada una son solo valores de partida. Todo se puede cambiar en el panel.
   // t = {kind, w, h, shape, r, holes, holeD, margin, text, font, size, align, frame, frameInset, icon, iconPos, contourD, join, custom}
-  X.SHAPES = [["round", "Rectángulo redondeado"], ["rect", "Rectángulo"], ["ellipse", "Círculo u óvalo"], ["tag", "Etiqueta"], ["heart", "Corazón"], ["hex", "Hexágono"], ["shield", "Escudo"], ["text", "Con la forma del texto"], ["custom", "Forma libre (editada a mano)"]];
+  X.SHAPES = [["round", "Rectángulo redondeado"], ["rect", "Rectángulo"], ["ellipse", "Círculo u óvalo"], ["tag", "Etiqueta"], ["heart", "Corazón"], ["star", "Estrella"], ["hex", "Hexágono"], ["octagon", "Octógono"], ["diamond", "Rombo"],
+    ["shield", "Escudo"], ["drop", "Gota"], ["cloud", "Nube"], ["bubble", "Bocadillo (cómic)"], ["flower", "Flor"], ["text", "Con la forma del texto"], ["custom", "Forma libre (editada a mano)"]];
+  X.CONTOURS = [["round", "Sigue la forma (redondeado)"], ["sharp", "Sigue la forma (con picos)"], ["roundrect", "Rectángulo redondeado"], ["rect", "Rectángulo"], ["capsule", "Cápsula"], ["ellipse", "Círculo u óvalo"]];
   X.HOLES = [["none", "Sin agujeros"], ["left", "Uno a la izquierda"], ["right", "Uno a la derecha"], ["top", "Uno arriba"], ["top2", "Dos arriba"], ["corners", "Cuatro en las esquinas"]];
   X.ICONS = [["none", "Sin icono"], ["heart", "Corazón"], ["star", "Estrella"], ["paw", "Huella"], ["house", "Casa"], ["leaf", "Hoja"]];
   const base = { r: 4, holes: "none", holeD: 5, margin: 2.5, font: "sans", size: 0, align: "center", frame: false, frameInset: 3, icon: "none", iconPos: "left", contourD: 3, join: true };
@@ -37,6 +39,11 @@
     cartel: { name: "Cartel de puerta", w: 200, h: 80, text: "Bienvenidos", shape: "round", r: 10, holes: "top2", holeD: 4, frame: true, frameInset: 5 },
     medalla: { name: "Escudo / medalla", w: 50, h: 60, text: "Nº 1", shape: "shield", holes: "top", holeD: 4, frame: true, frameInset: 3 },
     hexagono: { name: "Hexágono", w: 60, h: 52, text: "Hola", shape: "hex", frame: true, frameInset: 3 },
+    estrella: { name: "Estrella", w: 60, h: 57, text: "Campeón", shape: "star", holes: "top", holeD: 4 },
+    nube: { name: "Nube", w: 80, h: 50, text: "Dulces sueños", shape: "cloud" },
+    bocadillo: { name: "Bocadillo de cómic", w: 80, h: 50, text: "¡Hola!", shape: "bubble", font: "bangers" },
+    flor: { name: "Flor", w: 60, h: 60, text: "Mamá", shape: "flower", holes: "top", holeD: 4, font: "script" },
+    gota: { name: "Gota", w: 40, h: 56, text: "Eva", shape: "drop", holes: "top", holeD: 4 },
     mascota: { name: "Chapa de mascota", w: 32, h: 32, text: "Toby", shape: "ellipse", holes: "top", holeD: 3, icon: "paw", iconPos: "top" },
   };
   X.newTemplate = kind => Object.assign({ kind }, base, JSON.parse(JSON.stringify(X.TEMPLATES[kind])));
@@ -56,6 +63,13 @@
       case "heart": return KG.shape("heart", w, h)[0];
       case "hex": return [[w * 0.25, 0], [w * 0.75, 0], [w, h / 2], [w * 0.75, h], [w * 0.25, h], [0, h / 2], [w * 0.25, 0]];
       case "shield": { const p = [[0, 0], [w, 0], [w, h * 0.45]]; const n = 24; for (let i = 1; i <= n; i++) { const a = i / n; p.push([w - (w / 2) * a, h * 0.45 + (h * 0.55) * Math.sin(a * Math.PI / 2)]); } for (let i = 1; i <= n; i++) { const a = i / n; p.push([w / 2 - (w / 2) * a, h - (h * 0.55) * (1 - Math.cos(a * Math.PI / 2))]); } p.push([0, 0]); return p; }
+      case "star": return KG.shape("star", w, h, { n: 5, inner: 0.5 })[0];
+      case "octagon": { const c = Math.min(w, h) * 0.29; return [[c, 0], [w - c, 0], [w, c], [w, h - c], [w - c, h], [c, h], [0, h - c], [0, c], [c, 0]]; }
+      case "diamond": return [[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2], [w / 2, 0]];
+      case "drop": { const r = Math.min(w / 2, h * 0.38), pts = [[w / 2, 0]]; for (let i = 0; i < 72; i++) { const a = i / 72 * 2 * Math.PI; pts.push([w / 2 + r * Math.cos(a), h - r + r * Math.sin(a)]); } const hl = KG.hull(pts); hl.push(hl[0].slice()); return hl; }
+      case "bubble": { const bh = h * 0.8, u = union([roundRect(0, 0, w, bh, Math.min(bh / 3, 10)), [[w * 0.18, bh - 1], [w * 0.38, bh - 1], [w * 0.12, h], [w * 0.18, bh - 1]]], ClipperLib.PolyFillType.pftNonZero); return fromC(u.filter(p => ClipperLib.Clipper.Orientation(p)))[0]; }
+      case "cloud": { const cs = [[0.24, 0.62, 0.22, 0.3], [0.45, 0.42, 0.24, 0.38], [0.68, 0.5, 0.2, 0.32], [0.82, 0.68, 0.16, 0.24], [0.5, 0.75, 0.38, 0.22]].map(([x, y, rx, ry]) => ellipse(x * w, y * h, rx * w, ry * h)); const u = union(cs, ClipperLib.PolyFillType.pftNonZero); const r = fromC(u.filter(p => ClipperLib.Clipper.Orientation(p)))[0]; const b = KG.bbox([r]); return r.map(q => [(q[0] - b.x) / b.w * w, (q[1] - b.y) / b.h * h]); }
+      case "flower": { const n = 6, cs = [ellipse(w / 2, h / 2, w * 0.28, h * 0.28)]; for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI - Math.PI / 2; cs.push(ellipse(w / 2 + Math.cos(a) * w * 0.3, h / 2 + Math.sin(a) * h * 0.3, w * 0.2, h * 0.2)); } const u = union(cs, ClipperLib.PolyFillType.pftNonZero); const r = fromC(u.filter(p => ClipperLib.Clipper.Orientation(p)))[0]; const b = KG.bbox([r]); return r.map(q => [(q[0] - b.x) / b.w * w, (q[1] - b.y) / b.h * h]); }
       case "custom": if (t.custom && t.custom.length > 2) return t.custom.map(q => [q[0] * w, q[1] * h]); return roundRect(0, 0, w, h, t.r);
       default: return roundRect(0, 0, w, h, t.r);
     }
@@ -69,6 +83,13 @@
       case "hex": return [w * 0.22 + m, h * 0.15 + m, w * 0.78 - m, h * 0.85 - m];
       case "shield": return [w * 0.12 + m, h * 0.1 + m, w * 0.88 - m, h * 0.62];
       case "tag": { const c = Math.min(h / 2.5, w / 4, 12); return [c * 0.6 + m, m, w - m - 1, h - m]; }
+      case "star": return [w * 0.3, h * 0.4, w * 0.7, h * 0.7];
+      case "octagon": return [w * 0.1 + m, h * 0.12 + m, w * 0.9 - m, h * 0.88 - m];
+      case "diamond": return [w * 0.26, h * 0.3, w * 0.74, h * 0.7];
+      case "drop": return [w * 0.18, h * 0.48, w * 0.82, h * 0.88];
+      case "bubble": return [m + 2, m, w - m - 2, h * 0.8 - m];
+      case "cloud": return [w * 0.18, h * 0.38, w * 0.82, h * 0.86];
+      case "flower": return [w * 0.3, h * 0.33, w * 0.7, h * 0.67];
       default: return [m, m, w - m, h - m];
     }
   }
@@ -78,7 +99,7 @@
     switch (t.holes) {
       case "left": return [[t.shape === "tag" ? Math.min(h / 2.5, w / 4, 12) * 0.75 : t.shape === "ellipse" || t.shape === "hex" ? Math.max(e, w * 0.08 + r + 1.5) : e, midY]];
       case "right": return [[w - (t.shape === "ellipse" || t.shape === "hex" ? Math.max(e, w * 0.08 + r + 1.5) : e), midY]];
-      case "top": return [[w / 2, t.shape === "heart" ? h * 0.3 : t.shape === "ellipse" ? Math.max(e, h * 0.06 + r + 1.5) : e]];
+      case "top": return [[w / 2, ({ heart: h * 0.3, drop: h * 0.3, star: h * 0.22, flower: h * 0.17, diamond: h * 0.18, cloud: h * 0.22 })[t.shape] || (t.shape === "ellipse" ? Math.max(e, h * 0.06 + r + 1.5) : e)]];
       case "top2": return [[w * 0.15, e], [w * 0.85, e]];
       case "corners": return [[e, e], [w - e, e], [w - e, h - e], [e, h - e]];
       default: return [];
@@ -114,7 +135,7 @@
       const ring = t.holes === "left" || t.holes === "right" || t.holes === "top" ? (t.holes === "top" ? "top" : "left") : null;
       let txt = r.paths;
       if (t.holes === "right") { const W = r.w0; txt = txt.map(p => p.map(q => [W - q[0], q[1]])); }  // anilla a la derecha: se calcula reflejado
-      let cps = X.contour(txt, t.contourD || 3, { join: t.join !== false, ring, ringD: t.holeD });
+      let cps = X.contour(txt, t.contourD || 3, { join: t.join !== false, ring, ringD: t.holeD, style: t.cstyle || "round" });
       if (t.holes === "right") { const W = r.w0; cps = cps.map(p => p.map(q => [W - q[0], q[1]])); txt = r.paths; }
       const bb = KG.bbox(cps), sh = p => p.map(q => [q[0] - bb.x, q[1] - bb.y]);
       out.cut = cps.map(sh); out.text = txt.map(sh); out.w = bb.w; out.h = bb.h;
@@ -159,10 +180,24 @@
     const closed = paths.filter(p => p.length > 2).map(p => KG.isClosed(p) ? p : p.concat([p[0]]));
     if (!closed.length) throw new Error("Este diseño no tiene formas cerradas para hacerle contorno.");
     let u = union(closed, C.PolyFillType.pftNonZero);
-    let o;
-    if (opt.join !== false) { const R = Math.max(3, d * 1.5); o = offsetC(offsetC(u, d + R), -R); } // cierra los huecos entre letras
-    else o = offsetC(u, d);
+    let o, style = opt.style || "round";
+    if (["rect", "roundrect", "ellipse", "capsule"].includes(style)) {   // formas alrededor de todo el diseño
+      const bb = KG.bbox(closed), x0 = bb.x - d, y0 = bb.y - d, w = bb.w + 2 * d, h = bb.h + 2 * d;
+      let shp;
+      if (style === "rect") shp = roundRect(x0, y0, w, h, 0);
+      else if (style === "roundrect") shp = roundRect(x0, y0, w, h, Math.min(h / 3, w / 3, 3 + d));
+      else if (style === "capsule") shp = roundRect(x0, y0, w, h, h / 2);
+      else { const k = Math.SQRT2; shp = ellipse(bb.x + bb.w / 2, bb.y + bb.h / 2, bb.w / 2 * k + d, bb.h / 2 * k + d); }
+      o = toC([shp]);
+    } else if (style === "sharp") {   // sigue la forma con esquinas en pico
+      const Cc = ClipperLib, off = (paths, dd) => { const co = new Cc.ClipperOffset(3, 0.02 * S), out = new Cc.Paths(); co.AddPaths(paths, Cc.JoinType.jtMiter, Cc.EndType.etClosedPolygon); co.Execute(out, dd * S); return out; };
+      if (opt.join !== false) { const R = Math.max(3, d * 1.5); o = off(offsetC(u, d + R), -R); o = off(o, 0); } else o = off(u, d);
+    } else {
+      if (opt.join !== false) { const R = Math.max(3, d * 1.5); o = offsetC(offsetC(u, d + R), -R); } // cierra los huecos entre letras
+      else o = offsetC(u, d);
+    }
     let outer = o.filter(p => C.Clipper.Orientation(p));               // solo el borde exterior, sin agujeros
+    if (!outer.length) outer = o;
     let res = fromC(outer), holes = [];
     if (opt.ring) {
       // la anilla se engancha en el punto real del borde más arriba (o más a la izquierda),
@@ -183,7 +218,12 @@
       }
       if (!ok) throw new Error("No he podido unir la anilla al contorno: prueba con más distancia o con la anilla en otro lado.");
     }
-    return res.map(p => KG.simplify(p, 0.03)).concat(holes);
+    const cut = res.map(p => KG.simplify(p, 0.03)).concat(holes);
+    if (opt.double) {   // segunda línea grabada por dentro del borde
+      const gap = Math.max(0.6, opt.doubleGap || 1.5);
+      try { cut.lines = fromC(offsetC(toC(res), -gap)).filter(p => p.length > 3).map(p => KG.simplify(p, 0.03)); } catch (e) { cut.lines = []; }
+    }
+    return cut;
   };
 
   // ------------------------------------------------------------------ cajas ----
