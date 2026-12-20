@@ -24,7 +24,7 @@
   };
   const BAYER8 = (() => { const m = [[0, 32, 8, 40, 2, 34, 10, 42], [48, 16, 56, 24, 50, 18, 58, 26], [12, 44, 4, 36, 14, 46, 6, 38], [60, 28, 52, 20, 62, 30, 54, 22], [3, 35, 11, 43, 1, 33, 9, 41], [51, 19, 59, 27, 49, 17, 57, 25], [15, 47, 7, 39, 13, 45, 5, 37], [63, 31, 55, 23, 61, 29, 53, 21]]; return m.map(r => r.map(v => (v + 0.5) * 4)); })();
 
-  R.defaults = () => ({ mode: "jarvis", brightness: 0, contrast: 0, gamma: 1, sharpen: 0, threshold: 128, invert: false, dotSize: 1, auto: false, white: 0, dotMm: 0, preset: "" });
+  R.defaults = () => ({ mode: "jarvis", brightness: 0, contrast: 0, gamma: 1, sharpen: 0, threshold: 128, invert: false, dotSize: 1, auto: false, white: 0, dotMm: 0, preset: "", multi: 0 });
   // Puntos de partida para fotos según el material. El láser quema algo más ancho que cada punto ("ganancia de punto"),
   // sobre todo en DM: por eso se aclaran los medios tonos, se protegen los blancos y se trama con un punto más grande.
   // Son valores orientativos: afínalos con la escala de grises de prueba.
@@ -128,6 +128,37 @@
     return out;
   };
 
+  // Grises por pasadas: nivel 0..N de cada punto (0 = no se quema, N = se quema en todas las pasadas).
+  // Se reparte el error entre vecinos (como el tramado) para que el paso de un tono a otro sea suave.
+  R.levels = function (gray, w, h, s, mask, aspectY, pxMm) {
+    const N = Math.max(2, s.multi | 0), mode = s.mode || "jarvis";
+    if (s.dotMm && pxMm && s.dotMm > pxMm * 1.4) {
+      const bx = Math.max(1, Math.round(s.dotMm / pxMm)), by = Math.max(1, Math.round(s.dotMm / (pxMm * (aspectY || 1))));
+      const W = Math.ceil(w / bx), H = Math.ceil(h / by), g2 = new Float32Array(W * H), m2 = mask ? new Uint8Array(W * H) : null;
+      for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) {
+        let sum = 0, n = 0, mi = 0;
+        for (let y = Y * by; y < Math.min(h, Y * by + by); y++) for (let x = X * bx; x < Math.min(w, X * bx + bx); x++) { const i = y * w + x; sum += gray[i]; n++; if (mask && mask[i]) mi++; }
+        g2[Y * W + X] = n ? sum / n : 255; if (m2) m2[Y * W + X] = mi * 2 >= n ? 1 : 0;
+      }
+      const l2 = R.levels(g2, W, H, Object.assign({}, s, { dotMm: 0 }), m2, 1, 0), out = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!mask || mask[i]) out[i] = l2[Math.floor(y / by) * W + Math.floor(x / bx)]; }
+      return out;
+    }
+    const v = new Float32Array(w * h), out = new Uint8Array(w * h);
+    for (let i = 0; i < v.length; i++) v[i] = (255 - gray[i]) / 255 * N;
+    const K = mode === "threshold" ? null : (KERNELS[mode] || KERNELS.jarvis);
+    for (let y = 0; y < h; y++) {
+      const ltr = (y & 1) === 0;
+      for (let xx = 0; xx < w; xx++) {
+        const x = ltr ? xx : w - 1 - xx, i = y * w + x;
+        if (mask && !mask[i]) continue;
+        const q = Math.max(0, Math.min(N, Math.round(v[i]))), e = v[i] - q; out[i] = q;
+        if (K) for (const [dx0, dy, kk] of K) { const dx = ltr ? dx0 : -dx0, nx = x + dx, ny = y + dy; if (nx >= 0 && nx < w && ny < h) v[ny * w + nx] += e * kk; }
+      }
+    }
+    return out;
+  };
+
   // Dibuja una fuente (canvas o imagen) con la matriz M (mm->mm) en una rejilla de pw x ph píxeles que cubre la caja 'box'
   // con px horizontales de pxW mm y verticales de pxH mm. Devuelve {gray, mask}.
   R.sample = function (src, M, box, pw, ph, srcW0, srcH0) {
@@ -173,8 +204,18 @@
       const v = 0.299 * d.data[i * 4] + 0.587 * d.data[i * 4 + 1] + 0.114 * d.data[i * 4 + 2]; gray[i] = 255 - (255 - v) * a / 255;
     }
     R.adjust(gray, pw, ph, s);
-    const bits = R.dither(gray, pw, ph, s, mask, 1, 1 / ppm);
     const [r, gg, b] = color;
+    if (s.multi > 1) {   // grises por pasadas: cada nivel, un tono
+      const lv = R.levels(gray, pw, ph, s, mask, 1, 1 / ppm), N = s.multi | 0;
+      for (let i = 0; i < pw * ph; i++) {
+        const k = i * 4, t = Math.pow(lv[i] / N, 0.85);
+        if (!mask[i]) { d.data[k + 3] = 0; continue; }
+        if (bg) { d.data[k] = bg[0] + (r - bg[0]) * t; d.data[k + 1] = bg[1] + (gg - bg[1]) * t; d.data[k + 2] = bg[2] + (b - bg[2]) * t; d.data[k + 3] = 255; }
+        else { d.data[k] = r; d.data[k + 1] = gg; d.data[k + 2] = b; d.data[k + 3] = Math.round(255 * t); }
+      }
+      g.putImageData(d, 0, 0); return c;
+    }
+    const bits = R.dither(gray, pw, ph, s, mask, 1, 1 / ppm);
     for (let i = 0; i < pw * ph; i++) {
       const k = i * 4;
       if (bits[i] === 0) { d.data[k] = r; d.data[k + 1] = gg; d.data[k + 2] = b; d.data[k + 3] = 255; }

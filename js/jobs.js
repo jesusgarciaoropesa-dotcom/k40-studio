@@ -47,18 +47,29 @@
     const pw = Math.max(2, Math.round(box.w / PX_MM)), ph = Math.max(1, Math.round(box.h / step));
     box.w = pw * PX_MM; box.h = ph * step;
     const bits = new Uint8Array(pw * ph).fill(255);
+    // grises por pasadas: nivel de cada punto (cuántas pasadas lo queman)
+    const N = Math.max(0, ...items.filter(it => it.part.kind === "img" && it.part.img && it.part.img.multi > 1).map(it => it.part.img.multi | 0));
+    const lev = N ? new Uint8Array(pw * ph) : null;
     for (const { o, part } of items) {
       const M = KG.matrix(o);
       if (part.kind === "img") {
         const s = srcs[part.src]; if (!s || !s.canvas) continue;
         const { gray, mask } = KR.sample(s.canvas, M, box, pw, ph, o.w0, o.h0);
         KR.adjust(gray, pw, ph, part.img);
-        const b = KR.dither(gray, pw, ph, part.img, mask, step / PX_MM, PX_MM);
-        for (let i = 0; i < b.length; i++) if (b[i] === 0) bits[i] = 0;
-      } else KR.fillPaths(KG.applyPaths(M, part.paths), box, pw, ph, bits);
+        if (N && part.img.multi > 1) {
+          const L = KR.levels(gray, pw, ph, part.img, mask, step / PX_MM, PX_MM), Ni = part.img.multi | 0;
+          for (let i = 0; i < L.length; i++) if (L[i]) { const q = Math.max(1, Math.round(L[i] * N / Ni)); if (q > lev[i]) lev[i] = q; bits[i] = 0; }
+        } else {
+          const b = KR.dither(gray, pw, ph, part.img, mask, step / PX_MM, PX_MM);
+          for (let i = 0; i < b.length; i++) if (b[i] === 0) { bits[i] = 0; if (lev && !lev[i]) lev[i] = 1; }
+        }
+      } else {
+        if (lev) { const tmp = KR.fillPaths(KG.applyPaths(M, part.paths), box, pw, ph, new Uint8Array(pw * ph).fill(255)); for (let i = 0; i < tmp.length; i++) if (tmp[i] === 0) { bits[i] = 0; if (!lev[i]) lev[i] = 1; } }
+        else KR.fillPaths(KG.applyPaths(M, part.paths), box, pw, ph, bits);
+      }
     }
     let any = false; for (let i = 0; i < bits.length; i++) if (bits[i] === 0) { any = true; break; }
-    return any ? { bits, pw, ph, box, step } : null;
+    return any ? { bits, pw, ph, box, step, N, lev } : null;
   };
   function b64(bytes) { let s = ""; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); }
   // Para el servidor del PC: además del mapa de bits, una imagen de píxeles cuadrados (el servidor la reescala igual)
@@ -123,7 +134,15 @@
       if (layer.mode === "raster") {
         const r = J.rasterBits(P, layer, onlySel, srcs); if (!r) continue;
         const est = layer.passes * r.ph * (r.box.w / layer.speed + 0.04);
-        jobs.push({ label: layer.name, layer: layer.id, kind: "raster", body: rasterBody(r, layer.speed, layer.passes, layer.step || 4, opt.serverMode), est: est + 3, box: r.box });
+        if (r.N > 1) {   // una pasada por nivel: la 1 quema todo lo que no es blanco, la última solo lo más oscuro
+          for (let k = 1; k <= r.N; k++) {
+            const bk = new Uint8Array(r.pw * r.ph).fill(255); let n = 0;
+            for (let i = 0; i < bk.length; i++) if (r.lev[i] >= k) { bk[i] = 0; n++; }
+            if (!n) continue;
+            const rk = Object.assign({}, r, { bits: bk });
+            jobs.push({ label: `${layer.name} · pasada ${k} de ${r.N}`, layer: layer.id, kind: "raster", body: rasterBody(rk, layer.speed, layer.passes, layer.step || 4, opt.serverMode), est: est + 3, box: r.box });
+          }
+        } else jobs.push({ label: layer.name, layer: layer.id, kind: "raster", body: rasterBody(r, layer.speed, layer.passes, layer.step || 4, opt.serverMode), est: est + 3, box: r.box });
       } else {
         const paths = J.vectorPaths(P, layer, onlySel, pos); if (!paths.length) continue;
         const v = vecSecs(paths, layer.speed, layer.passes);

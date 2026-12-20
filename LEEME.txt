@@ -1,4 +1,4 @@
-K40 Studio 2.12.1 (21-12-2026)
+K40 Studio 2.13.0 (21-12-2026)
 
 INSTALAR O ACTUALIZAR EN LA TABLET (sin internet ni Netlify)
 1. Borra la carpeta k40_web antigua de Descargas y descomprime esta en su lugar (mismo nombre: k40_web).

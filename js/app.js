@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.12.1";
+  const VERSION = "2.13.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -1133,17 +1133,14 @@
     const editing = nodeEdit && nodeEdit.oid === o.id;
     let h = editing ? `<div class="card" style="border-color:#ff7a1a"><h4>Editando puntos</h4><p class="muted" style="margin:0;font-size:13px">Arrastra los cuadraditos. Toca dos veces sobre la línea para añadir un punto. Toca un punto y pulsa «Borrar punto» para quitarlo.</p>
       <div class="row"><button class="grow" data-o="nodedel" ${nodeEdit.sel ? "" : "disabled"}>Borrar punto</button><button class="grow primary" data-o="nodesoff">Terminar</button></div></div>` : "";
-    h += `<div class="card ocard">
-      <div class="ohead"><span class="sw" style="background:${o.type === "test" ? "#888" : (L0 || {}).color}"></span><input id="oName" value="${esc(o.name)}">
-        <button class="ico" data-o="dup" title="Duplicar" aria-label="Duplicar">⧉</button><button class="ico danger" data-o="del" title="Eliminar" aria-label="Eliminar">✕</button></div>
-      <div class="g4">${num("oX", "X", r1(o.x), 'step="0.5"')}${num("oY", "Y", r1(o.y), 'step="0.5"')}${num("oW", "Ancho", r1(o.w), 'step="0.5" min="1"')}${num("oH", "Alto", r1(o.h), 'step="0.5" min="1"')}</div>
+    let ed = "", secTools = "", secPos = "", secLaser = "";
+    secPos += `<div class="card ocard">${`<div class="g4">${num("oX", "X", r1(o.x), 'step="0.5"')}${num("oY", "Y", r1(o.y), 'step="0.5"')}${num("oW", "Ancho", r1(o.w), 'step="0.5" min="1"')}${num("oH", "Alto", r1(o.h), 'step="0.5" min="1"')}</div>
       <div class="orot"><label class="f grow"><span>Giro <b id="oRotV">${r1(o.rot)}°</b></span><input id="oRot" type="range" min="-180" max="180" step="1" value="${o.rot}"></label>
         <label class="chk sm" title="Mantener proporción"><input type="checkbox" id="oLock" ${o.lock ? "checked" : ""}> Proporción</label></div>
-      <div class="obtns"><button data-o="rotl" title="Girar a la izquierda">⟲ 90°</button><button data-o="rotr" title="Girar a la derecha">⟳ 90°</button><button class="${o.flipX ? "on" : ""}" data-o="flipx" title="Espejo horizontal">⇋</button><button class="${o.flipY ? "on" : ""}" data-o="flipy" title="Espejo vertical">⇵</button><button data-o="cx" title="Centrar en horizontal">↔</button><button data-o="cy" title="Centrar en vertical">↕</button><button data-o="corner" title="A la esquina">⌜</button></div>
-    </div>`;
+      <div class="obtns"><button data-o="rotl" title="Girar a la izquierda">⟲ 90°</button><button data-o="rotr" title="Girar a la derecha">⟳ 90°</button><button class="${o.flipX ? "on" : ""}" data-o="flipx" title="Espejo horizontal">⇋</button><button class="${o.flipY ? "on" : ""}" data-o="flipy" title="Espejo vertical">⇵</button><button data-o="cx" title="Centrar en horizontal">↔</button><button data-o="cy" title="Centrar en vertical">↕</button><button data-o="corner" title="A la esquina">⌜</button></div>`}</div>`;
     if (o.type === "text") {
       const t = o.text, hl = r1(t.size * (o.h / o.h0));
-      h += `<div class="card"><h4>Texto</h4>
+      ed += `<div class="card"><h4>Texto</h4>
         <textarea id="txtIn" rows="2">${esc(t.text)}</textarea>
         <label class="f"><span>Letra</span><div class="row"><select id="txtFont" class="grow">${KT.options(t.font)}</select><button id="txtFontAll" title="Ver todas las letras con tu texto">Ver todas</button></div></label>
         <div class="g2"><label class="f"><span>Alto de las mayúsculas (mm)</span>${stepper("txtSize", hl, 1, 300, 1)}</label><label class="f"><span>Espacio entre letras</span>${stepper("txtSp", t.spacing || 0, -0.2, 1, 0.02)}</label></div>
@@ -1151,7 +1148,7 @@
     }
     if (o.type === "shape") {
       const sh = o.shape;
-      h += `<div class="card"><h4>Forma</h4>${sh.kind === "round" ? `<label class="f"><span>Radio de esquina (mm)</span>${stepper("shR", sh.r, 0, 200, 0.5)}</label>` : ""}
+      ed += `<div class="card"><h4>Forma</h4>${sh.kind === "round" ? `<label class="f"><span>Radio de esquina (mm)</span>${stepper("shR", sh.r, 0, 200, 0.5)}</label>` : ""}
         ${sh.kind === "polygon" || sh.kind === "star" ? `<label class="f"><span>${sh.kind === "star" ? "Puntas" : "Lados"}</span>${stepper("shN", sh.n, 3, 24, 1)}</label>` : ""}
         ${sh.kind === "star" ? `<label class="f"><span>Grosor de las puntas <b>${Math.round(sh.inner * 100)}%</b></span><input id="shI" type="range" min="15" max="85" value="${Math.round(sh.inner * 100)}"></label>` : ""}
         ${sh.kind === "rect" || sh.kind === "ellipse" || sh.kind === "heart" ? `<p class="muted" style="margin:0;font-size:13px">Cambia el tamaño con los puntos naranjas o con Ancho y Alto.</p>` : ""}</div>`;
@@ -1159,7 +1156,7 @@
     if (o.type === "tpl") {
       const t = o.tpl, sel_ = (id, list, v) => `<select id="${id}">${list.map(x => `<option value="${x[0]}" ${v === x[0] ? "selected" : ""}>${x[1]}</option>`).join("")}</select>`;
       const isText = t.shape === "text";
-      h += `<div class="card"><h4>Texto</h4>
+      ed += `<div class="card"><h4>Texto</h4>
         <textarea id="tplTxt" rows="2" placeholder="Puedes escribir dos líneas">${esc(t.text)}</textarea>
         <label class="f"><span>Letra</span><div class="row"><select id="tplFont" class="grow">${KT.options(t.font)}</select><button id="tplFontAll" title="Ver todas las letras con tu texto">Ver todas</button></div></label>
         <div class="g2"><label class="f"><span>${isText ? "Alto de las mayúsculas (mm)" : "Alto máx. de mayúsculas (0 = lo que quepa)"}</span>${stepper("tplSize", r1(t.size || 0), 0, 200, 1)}</label>
@@ -1178,12 +1175,12 @@
         <div class="row" style="flex-wrap:wrap">${isText ? "" : `<button class="grow" data-o="nodes">✎ Editar puntos del contorno</button>`}<button class="grow" data-o="explode">Separar en piezas</button></div></details>`;
     }
     if (o.type === "qr") {
-      h += `<div class="card"><h4>Código QR</h4><label class="f"><span>Texto o enlace</span><input id="qrTxt" value="${esc(o.qr.text)}"></label>
+      ed += `<div class="card"><h4>Código QR</h4><label class="f"><span>Texto o enlace</span><input id="qrTxt" value="${esc(o.qr.text)}"></label>
         <p class="muted" style="margin:0;font-size:13px">Cada cuadradito mide ${r1(o.qr.moduleMm || 0)} mm${o.qr.moduleMm < 0.8 ? ": <b>hazlo más grande</b> para que se lea bien" : ""}.</p></div>`;
     }
     if (o.type === "box") {
       const bx = o.box;
-      h += `<div class="card"><h4>Caja</h4><p style="margin:0">${bx.W} × ${bx.D} × ${bx.H} mm · material ${bx.T} mm${bx.lid ? " · con tapa" : ""}</p>
+      ed += `<div class="card"><h4>Caja</h4><p style="margin:0">${bx.W} × ${bx.D} × ${bx.H} mm · material ${bx.T} mm${bx.lid ? " · con tapa" : ""}</p>
         <button data-o="boxedit">Cambiar medidas…</button></div>`;
     }
     if (o.type !== "test") {
@@ -1194,43 +1191,55 @@
       if ((hasPaths || hasImg) && !["tpl", "box", "qr", "marks"].includes(o.type)) tools.push(`<button class="grow" data-o="contour">${o.contour ? "Cambiar contorno…" : "Contorno de corte…"}</button>`);
       if (hasPaths && ["path", "shape", "svg", "dxf", "image"].includes(o.type) && !editing) tools.push(`<button class="grow" data-o="nodes">✎ Editar puntos</button>`);
       tools.unshift(`<button class="grow" data-o="array">Repetir en filas…</button>`);
-      h += fold("detTools", "Herramientas", `<div class="obtns2">${tools.join("")}</div>`, false);
+      const imgI = o.parts.findIndex(p => p.kind === "img");
+      if (imgI >= 0) { tools.push(`<button class="grow" data-bg="${imgI}">✂ Quitar fondo…</button>`, `<button class="grow" data-trace="${imgI}">⬡ Vectorizar…</button>`); }
+      if (o.type === "tpl") tools.push(...(o.tpl.shape !== "text" ? [`<button class="grow" data-o="nodes">✎ Editar puntos del contorno</button>`] : []), `<button class="grow" data-o="explode">Separar en piezas</button>`);
+      secTools = `<div class="card"><h4>Herramientas</h4><div class="obtns2">${tools.join("")}</div></div>`;
     }
     {
       const pl = savedPts();
-      h += fold("detSup", `Llevar a un soporte${pl.length ? ` (${pl.length})` : ""}`, pl.length ? `
+      secPos += fold("detSup", `Llevar a un soporte${pl.length ? ` (${pl.length})` : ""}`, pl.length ? `
         <div class="mplace"><div><div class="anchor sm">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<button data-oan="${i}" class="${i === anchor ? "on" : ""}" aria-label="${ANCHORS[i]}" title="${ANCHORS[i]}"><i></i></button>`).join("")}</div>
           <div class="muted" style="font-size:11px;margin-top:4px;text-align:center">${ANCHORS[anchor]}</div></div>
           <div class="mplace-r">${pl.map(q => `<button data-tosup="${q.id}">→ ${esc(q.name)}</button>`).join("")}</div></div>
         <p class="muted" style="margin:0;font-size:12px">O arrástralo: cerca de la cruz azul de un soporte se queda pegado.</p>`
         : `<p class="muted" style="margin:0;font-size:13px">Guarda tus soportes en <b>Máquina → Soportes guardados</b> y aquí los llevas con un toque.</p><button data-gomach>Ir a Máquina</button>`, true);
     }
-    if (o.type === "test") h += testPanel(o);
+    if (o.type === "test") ed += testPanel(o);
     else {
       let lz = "";
       o.parts.forEach((p, i) => {
         const what = p.kind === "img" ? "Imagen" : p.contour ? "Contorno" : p.cls === "cut" ? "Corte" : p.cls === "line" ? "Líneas" : o.type === "text" ? "Letras" : "Trazos";
-        lz += `<label class="f"><span>${what}</span>${layerSelect("pl" + i, p, o)}</label>`;
+        const L = layerById(p.layer);
+        lz += `<div class="lzrow"><label class="f grow"><span>${what}</span>${layerSelect("pl" + i, p, o)}</label>${L ? `<small class="muted">${L.speed} mm/s · ×${L.passes}</small>` : ""}</div>`;
       });
-      const sumL = [...new Set(o.parts.map(p => (layerById(p.layer) || {}).name).filter(Boolean))].join(" + ");
-      h += fold("detLaser", `Qué hace el láser <small class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· ${esc(sumL)}</small>`, lz, false);
-      o.parts.forEach((p, i) => { if (p.kind === "img") h += imgPanel(p, i); });
+      secLaser = `<div class="card"><h4>Qué hace el láser</h4>${lz}<button class="ghost" data-golayers>Ajustar velocidad y potencia en Capas</button></div>`;
+      o.parts.forEach((p, i) => { if (p.kind === "img") ed += imgPanel(p, i); });
     }
+    // pestañas internas del diseño seleccionado
+    const tabsO = [["edit", o.type === "test" ? "Prueba" : o.type === "image" ? "Imagen" : "Editar", ed], ["pos", "Posición", secPos], ["tools", "Herramientas", secTools], ["laser", "Láser", secLaser]].filter(t => t[2]);
+    let cur = LS.get("osec", "edit"); if (!tabsO.some(t => t[0] === cur)) cur = tabsO[0][0];
+    h += `<div class="card ocard ohcard"><div class="ohead"><span class="sw" style="background:${o.type === "test" ? "#888" : (L0 || {}).color}"></span><input id="oName" value="${esc(o.name)}">
+        <button class="ico" data-o="dup" title="Duplicar" aria-label="Duplicar">⧉</button><button class="ico danger" data-o="del" title="Eliminar" aria-label="Eliminar">✕</button></div><div class="seg osub">${tabsO.map(t => `<button data-osec="${t[0]}" class="${t[0] === cur ? "on" : ""}">${t[1]}</button>`).join("")}</div></div>`;
+    h += tabsO.find(t => t[0] === cur)[2];
     return h;
   }
   function imgPanel(p, i) {
     const s = p.img, sl = (k, label, min, max, st, v, unit) => `<label class="f"><span>${label} <b id="iv_${k}${i}">${v}${unit || ""}</b></span><input type="range" data-img="${k}" data-i="${i}" min="${min}" max="${max}" step="${st}" value="${v}"></label>`;
-    return `<details class="card mdet" data-det="detImg" ${LS.get("detImg", true) ? "open" : ""}><summary><h4>Ajustes de la imagen</h4></summary>
-      <label class="f"><span>Preparar foto para</span><select data-imgpreset="${i}">${KR.PRESETS.map(q => `<option value="${q[0]}" ${(s.preset || "") === q[0] ? "selected" : ""}>${q[1]}</option>`).join("")}</select></label>
-      <p class="muted" style="margin:0;font-size:12px">Ajusta solo la foto al material. Luego graba la escala de grises de prueba para afinarla a tu láser.</p>
-      <div class="row"><button class="grow" data-graytest="${i}">+ Escala de grises de prueba</button><button class="ghost" data-imgreset="${i}">Restablecer</button></div>
-      <label class="f"><span>Tamaño del punto</span><select data-img="dotMm" data-i="${i}">${KR.DOTS.map(q => `<option value="${q[0]}" ${(+s.dotMm || 0) === q[0] ? "selected" : ""}>${q[1]}</option>`).join("")}</select></label>
+    const multi = s.multi | 0;
+    return `<div class="card"><h4>Foto</h4>
+      <div class="obtns3"><button data-bg="${i}">✂ Quitar fondo</button><button data-trace="${i}">⬡ Vectorizar</button><button data-graytest="${i}">▦ Prueba de grises</button></div>
+      <label class="f"><span>Preparar para</span><select data-imgpreset="${i}">${KR.PRESETS.map(q => `<option value="${q[0]}" ${(s.preset || "") === q[0] ? "selected" : ""}>${q[1]}</option>`).join("")}</select></label>
+      <label class="f"><span>Cómo se graba</span><div class="seg">${[[0, "Puntos"], [3, "Grises · 3"], [4, "4"], [5, "5 pasadas"]].map(m => `<button data-imgmulti="${m[0]}" data-i="${i}" class="${multi === m[0] ? "on" : ""}">${m[1]}</button>`).join("")}</div></label>
+      <p class="muted" style="margin:0;font-size:12px">${multi ? `Grises por pasadas: graba ${multi} veces encima, cada vez solo lo más oscuro. Tonos más reales y algo de relieve; tarda más. Usa menos potencia que con puntos y no muevas la pieza.` : "Puntos: simula los grises con puntos, como un periódico. Una sola pasada."}</p></div>
+      ${fold("detImgFine", "Ajustes finos de la imagen", `<button class="ghost" data-imgreset="${i}" style="min-height:34px;font-size:13px;align-self:flex-end">Restablecer</button>
+      <div class="g2"><label class="f"><span>Tamaño del punto</span><select data-img="dotMm" data-i="${i}">${KR.DOTS.map(q => `<option value="${q[0]}" ${(+s.dotMm || 0) === q[0] ? "selected" : ""}>${q[1]}</option>`).join("")}</select></label>
+      <label class="f"><span>Tramado</span><select data-img="mode" data-i="${i}">${KR.MODES.filter(m => !multi || !["bayer", "halftone", "pass"].includes(m[0])).map(m => `<option value="${m[0]}" ${s.mode === m[0] ? "selected" : ""}>${m[1]}</option>`).join("")}</select></label></div>
       <div class="g2"><label class="chk"><input type="checkbox" data-img="auto" data-i="${i}" ${s.auto ? "checked" : ""}> Niveles automáticos</label>${sl("white", "Proteger los claros", 0, 40, 1, s.white || 0, "%")}</div>
-      <label class="f"><span>Tramado</span><select data-img="mode" data-i="${i}">${KR.MODES.map(m => `<option value="${m[0]}" ${s.mode === m[0] ? "selected" : ""}>${m[1]}</option>`).join("")}</select></label>
-      ${sl("brightness", "Brillo", -100, 100, 1, s.brightness)}${sl("contrast", "Contraste", -100, 100, 1, s.contrast)}${sl("gamma", "Gamma", 0.3, 3, 0.05, s.gamma)}${sl("sharpen", "Nitidez", 0, 100, 1, s.sharpen)}
-      ${s.mode === "threshold" ? sl("threshold", "Umbral", 1, 254, 1, s.threshold) : ""}${s.mode === "halftone" ? sl("dotSize", "Tamaño de punto", 0.6, 4, 0.1, s.dotSize) : ""}
-      <label class="chk"><input type="checkbox" data-img="invert" data-i="${i}" ${s.invert ? "checked" : ""}> Invertir (para materiales oscuros o pizarra)</label>
-      <div class="row"><button class="grow" data-bg="${i}">✂ Quitar fondo…</button><button class="grow" data-trace="${i}">⬡ Vectorizar…</button></div></details>`;
+      <div class="g2">${sl("brightness", "Brillo", -100, 100, 1, s.brightness)}${sl("contrast", "Contraste", -100, 100, 1, s.contrast)}</div>
+      <div class="g2">${sl("gamma", "Gamma (aclara medios tonos)", 0.3, 3, 0.05, s.gamma)}${sl("sharpen", "Nitidez", 0, 100, 1, s.sharpen)}</div>
+      ${s.mode === "threshold" && !multi ? sl("threshold", "Umbral", 1, 254, 1, s.threshold) : ""}${s.mode === "halftone" && !multi ? sl("dotSize", "Tamaño de punto", 0.6, 4, 0.1, s.dotSize) : ""}
+      <label class="chk"><input type="checkbox" data-img="invert" data-i="${i}" ${s.invert ? "checked" : ""}> Invertir (para materiales oscuros o pizarra)</label>`, false)}`;
   }
   function testPanel(o) {
     const t = o.test, ps = [...new Set(t.cells.map(c => c.passes))], sp = [...new Set(t.cells.map(c => c.speed))];
@@ -1250,6 +1259,8 @@
     set("oX", r1(o.x)); set("oY", r1(o.y)); set("oW", r1(o.w)); set("oH", r1(o.h)); set("oRot", o.rot); const rv = $("oRotV"); if (rv) rv.textContent = r1(o.rot) + "°";
   }
   function bindObj() {
+    // los campos de las pestañas internas que no se ven no existen: se usa un campo vacío de reserva
+    const $ = id => document.getElementById(id) || document.createElement("input");
     const b = $("pbody");
     b.querySelectorAll("[data-pick]").forEach(x => x.onclick = () => { sel = x.dataset.pick; renderPanel(); draw(); });
     b.querySelectorAll("[data-act]").forEach(x => x.onclick = () => ACT[x.dataset.act]());
@@ -1278,6 +1289,11 @@
       if (pr && pr[2]) toast("Foto preparada para " + pr[1].toLowerCase() + ". Mira la vista realista.");
     });
     b.querySelectorAll("[data-graytest]").forEach(x => x.onclick = () => addGrayTest(o, o.parts[+x.dataset.graytest]));
+    b.querySelectorAll("[data-imgmulti]").forEach(x => x.onclick = () => {
+      const p = o.parts[+x.dataset.i]; p.img.multi = +x.dataset.imgmulti; if (p.img.multi && ["bayer", "halftone", "pass"].includes(p.img.mode)) p.img.mode = "jarvis";
+      p._pv = null; planCache.v = -1; dirtyEst(); commit(); renderPanel(); draw();
+      if (p.img.multi) toast(`Grises en ${p.img.multi} pasadas. Mira la vista Realista y baja la potencia.`);
+    });
     b.querySelectorAll("[data-imgreset]").forEach(x => x.onclick = () => { const p = o.parts[+x.dataset.imgreset]; p.img = Object.assign(KR.defaults(), { mode: p.img.mode }); commit(); renderPanel(); draw(); });
     // texto
     if (o.type === "text") {
@@ -1294,6 +1310,8 @@
     b.querySelectorAll("[data-oan]").forEach(x => x.onclick = () => { anchor = +x.dataset.oan; LS.set("anchor", anchor); renderPanel(); });
     b.querySelectorAll("[data-tosup]").forEach(x => x.onclick = () => { const q = savedPts().find(z => z.id === x.dataset.tosup); if (q) placeAtPoint(q); });
     const gm = b.querySelector("[data-gomach]"); if (gm) gm.onclick = () => setTab("machine");
+    b.querySelectorAll("[data-osec]").forEach(x => x.onclick = () => { LS.set("osec", x.dataset.osec); renderPanel(); });
+    const gl = b.querySelector("[data-golayers]"); if (gl) gl.onclick = () => setTab("layers");
     b.querySelectorAll("[data-trace]").forEach(x => x.onclick = () => traceDialog(o, +x.dataset.trace));
     b.querySelectorAll("[data-bg]").forEach(x => x.onclick = () => bgDialog(o, +x.dataset.bg));
     if (o.type === "tpl") {
