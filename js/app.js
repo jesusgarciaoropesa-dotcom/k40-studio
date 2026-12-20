@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.11.0";
+  const VERSION = "2.12.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -571,40 +571,138 @@
     o.contour = r; o._prev = null; planCache.v = -1;
   }
 
-  // --- imagen a líneas de corte ---
+  // --- vectorizar: logo o dibujo a trazados (corte, línea o relleno) ---
   async function traceDialog(o, pi) {
     const p = o.parts[pi], src = SRC[p.src]; if (!src || !src.canvas) { toast("No encuentro la imagen.", true); return; }
-    let res = null;
-    const r = await dialog("Pasar imagen a líneas", `<p class="muted" style="margin:0;font-size:14px">Saca el contorno de las zonas oscuras para cortarlo o grabarlo como línea. Va mejor con logos y dibujos de colores planos.</p>
-      <canvas id="trC" style="width:100%;max-height:260px;background:#fff;border-radius:10px;object-fit:contain"></canvas>
-      <label class="f"><span>Umbral <b id="trV">128</b></span><input id="trT" type="range" min="10" max="245" value="128"></label>
-      <label class="chk"><input type="checkbox" id="trI"> Invertir (la figura es clara sobre fondo oscuro)</label>
-      <label class="chk"><input type="checkbox" id="trO" checked> Solo el contorno exterior (sin agujeros interiores)</label>
-      <label class="f"><span>Las líneas van a</span><select id="trL"><option value="cut">Corte</option><option value="line">Grabado de línea</option></select></label>
-      <label class="chk"><input type="checkbox" id="trK"> Quitar la imagen (dejar solo las líneas)</label>
+    let res = null, pickColor = null;
+    const r = await dialog("Vectorizar", `<p class="muted" style="margin:0;font-size:13px">Convierte un logo o dibujo en formas limpias para cortar, grabar en línea o grabar macizo con bordes nítidos. Va mejor con colores planos.</p>
+      <canvas id="trC" style="width:100%;max-height:300px;background:#fff;border-radius:10px;touch-action:none"></canvas>
+      <div class="seg" id="trMode"><button data-tm="dark" class="on">Por oscuridad</button><button data-tm="color">Por color (toca el logo)</button></div>
+      <label class="f" id="trThW"><span>Umbral <b id="trV">128</b></span><input id="trT" type="range" min="10" max="245" value="128"></label>
+      <label class="f" id="trTolW" hidden><span>Margen de color <b id="trTolV">40</b> <span id="trSw" style="display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:middle;border:1px solid #888"></span></span><input id="trTol" type="range" min="5" max="120" value="40"></label>
+      <div class="g2"><label class="f"><span>Suavizado <b id="trSmV">1</b></span><input id="trSm" type="range" min="0" max="4" value="1"></label><label class="f"><span>Quitar manchas menores de <b id="trMaV">1</b> mm²</span><input id="trMa" type="range" min="0" max="30" value="1"></label></div>
+      <label class="chk"><input type="checkbox" id="trI"> Invertir (coger lo claro en vez de lo oscuro)</label>
+      <label class="chk"><input type="checkbox" id="trO"> Solo el contorno exterior (sin huecos interiores)</label>
+      <label class="f"><span>Resultado</span><select id="trL"><option value="raster">Relleno: grabar macizo con bordes nítidos</option><option value="cut">Corte</option><option value="line">Grabado de línea (solo el contorno)</option></select></label>
+      <label class="chk"><input type="checkbox" id="trK" checked> Quitar la imagen original (dejar solo el vector)</label>
       <p class="muted" id="trN" style="margin:0;font-size:13px"></p>`,
-      [{ label: "Cancelar", value: null }, { label: "Crear líneas", cls: "primary", value: () => ({ layer: $("trL").value, keep: !$("trK").checked }) }], b => {
-        const cv2 = b.querySelector("#trC"), W = 520, H = Math.round(520 * o.h0 / o.w0); cv2.width = W; cv2.height = H;
-        const g = cv2.getContext("2d");
+      [{ label: "Cancelar", value: null }, { label: "Vectorizar", cls: "primary", value: () => ({ layer: $("trL").value, keep: !$("trK").checked }) }], b => {
+        const cv2 = b.querySelector("#trC"), W = 560, H = Math.round(560 * o.h0 / o.w0); cv2.width = W; cv2.height = H;
+        const g = cv2.getContext("2d"), q = id => b.querySelector("#" + id);
+        let mode = "dark";
         const run = () => {
-          const th = +b.querySelector("#trT").value; b.querySelector("#trV").textContent = th;
-          try { res = KX.trace(src.canvas, o.w0, o.h0, { threshold: th, invert: b.querySelector("#trI").checked, outerOnly: b.querySelector("#trO").checked }); } catch (e) { res = null; b.querySelector("#trN").textContent = e.message; return; }
-          g.globalAlpha = 0.35; g.drawImage(src.canvas, 0, 0, W, H); g.globalAlpha = 1;
-          g.fillStyle = "rgba(255,255,255,.55)"; g.fillRect(0, 0, W, H);
-          g.beginPath(); const k = W / o.w0; for (const q of res) { g.moveTo(q[0][0] * k, q[0][1] * k); for (const v of q) g.lineTo(v[0] * k, v[1] * k); }
-          g.strokeStyle = "#ff3b30"; g.lineWidth = 1.5; g.stroke();
-          b.querySelector("#trN").textContent = res.length ? `${res.length} líneas` : "No sale ninguna línea: mueve el umbral.";
+          const th = +q("trT").value; q("trV").textContent = th; q("trTolV").textContent = q("trTol").value; q("trSmV").textContent = q("trSm").value; q("trMaV").textContent = q("trMa").value;
+          const opt = { threshold: th, invert: q("trI").checked, outerOnly: q("trO").checked, smooth: +q("trSm").value, minArea: +q("trMa").value };
+          if (mode === "color") { if (!pickColor) { q("trN").textContent = "Toca en la imagen el color del logo."; drawBase(); return; } opt.color = pickColor; opt.tol = +q("trTol").value; }
+          try { res = KX.trace(src.canvas, o.w0, o.h0, opt); } catch (e) { res = null; q("trN").textContent = e.message; return; }
+          drawBase(); const k = W / o.w0;
+          g.beginPath(); for (const pp of res) { g.moveTo(pp[0][0] * k, pp[0][1] * k); for (const v of pp) g.lineTo(v[0] * k, v[1] * k); g.closePath(); }
+          if (q("trL").value === "raster") { g.fillStyle = "rgba(30,30,30,.85)"; g.fill("evenodd"); } else { g.strokeStyle = "#ff3b30"; g.lineWidth = 1.6; g.stroke(); }
+          q("trN").textContent = res.length ? `${res.length} formas` : "No sale nada: mueve el umbral o el margen de color.";
         };
-        let t; ["trT", "trI", "trO"].forEach(id => b.querySelector("#" + id).oninput = () => { clearTimeout(t); t = setTimeout(run, 120); });
+        const drawBase = () => { g.clearRect(0, 0, W, H); g.globalAlpha = 0.3; g.drawImage(src.canvas, 0, 0, W, H); g.globalAlpha = 1; };
+        let t; const later = () => { clearTimeout(t); t = setTimeout(run, 140); };
+        ["trT", "trTol", "trSm", "trMa", "trI", "trO", "trL"].forEach(id => q(id).oninput = later); q("trL").onchange = later;
+        b.querySelectorAll("[data-tm]").forEach(x => x.onclick = () => { mode = x.dataset.tm; b.querySelectorAll("[data-tm]").forEach(y => y.classList.toggle("on", y === x)); q("trThW").hidden = mode !== "dark"; q("trTolW").hidden = mode !== "color"; run(); });
+        cv2.onpointerdown = e => {
+          if (mode !== "color") return; const rc = cv2.getBoundingClientRect();
+          const x = Math.floor((e.clientX - rc.left) / rc.width * src.canvas.width), y = Math.floor((e.clientY - rc.top) / rc.height * src.canvas.height);
+          const d = src.canvas.getContext("2d").getImageData(Math.max(0, x - 1), Math.max(0, y - 1), 3, 3).data; let r_ = 0, g_ = 0, b_ = 0; for (let i = 0; i < 9; i++) { r_ += d[i * 4]; g_ += d[i * 4 + 1]; b_ += d[i * 4 + 2]; }
+          pickColor = [r_ / 9, g_ / 9, b_ / 9].map(Math.round); q("trSw").style.background = `rgb(${pickColor.join(",")})`; run();
+        };
         run();
       });
     if (!r || !res || !res.length) return;
-    const L = r.layer === "cut" ? layerFor("cut") : layerFor("line");
-    o.parts = o.parts.filter(q => !q.traced);
-    o.parts.push({ layer: L.id, kind: "paths", paths: res, cls: r.layer, traced: true });
-    if (!r.keep) o.parts = o.parts.filter(q => q !== p);
-    o._prev = null; planCache.v = -1; commit(); renderPanel(); draw(); toast(`${res.length} líneas creadas`);
+    const L = layerFor(r.layer);
+    o.parts = o.parts.filter(qq => !qq.traced);
+    o.parts.push({ layer: L.id, kind: "paths", paths: res, ...(r.layer !== "raster" ? { cls: r.layer } : {}), traced: true });
+    if (!r.keep) o.parts = o.parts.filter(qq => qq !== p);
+    o._prev = null; planCache.v = -1; commit(); renderPanel(); draw(); toast(`Vectorizado: ${res.length} formas`);
   }
+
+  // --- quitar el fondo de una foto ---
+  let selfieSeg = null;
+  async function autoPersonMask(canvas) {
+    if (!window.SelfieSegmentation) await new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = "lib/selfie/selfie_segmentation.js"; sc.onload = ok; sc.onerror = () => ko(new Error("No se pudo cargar el recorte automático (¿sin internet la primera vez?).")); document.head.appendChild(sc); });
+    if (!selfieSeg) { selfieSeg = new SelfieSegmentation({ locateFile: f => "lib/selfie/" + f }); selfieSeg.setOptions({ modelSelection: 0 }); await selfieSeg.initialize(); }
+    return new Promise((ok, ko) => { selfieSeg.onResults(res => ok(res.segmentationMask)); selfieSeg.send({ image: canvas }).catch(ko); });
+  }
+  async function bgDialog(o, pi) {
+    const p = o.parts[pi], src = SRC[p.src]; if (!src || !src.canvas) { toast("No encuentro la imagen.", true); return; }
+    const orig = src.orig || src.canvas;   // la foto sin tocar, para poder recuperar
+    const work = document.createElement("canvas"); work.width = src.canvas.width; work.height = src.canvas.height;
+    const wg = work.getContext("2d", { willReadFrequently: true }); wg.drawImage(src.canvas, 0, 0);
+    const hist = []; const snap = () => { hist.push(wg.getImageData(0, 0, work.width, work.height)); if (hist.length > 15) hist.shift(); };
+    let tool = "wand", brush = 30;
+    const r = await dialog("Quitar el fondo", `<p class="muted" style="margin:0;font-size:13px">Lo que quede a cuadros no se graba. «Persona automática» recorta gente; para objetos o mascotas usa la varita o el pincel.</p>
+      <canvas id="bgC" style="width:100%;max-height:52vh;object-fit:contain;border-radius:10px;touch-action:none;background:repeating-conic-gradient(#cfcfcf 0 25%,#f4f4f4 0 50%) 0 0/16px 16px"></canvas>
+      <div class="row" style="flex-wrap:wrap"><button class="grow" id="bgAuto">✨ Persona automática</button><button class="grow" id="bgUndo">↶ Deshacer</button><button class="grow" id="bgReset">Foto original</button></div>
+      <div class="seg" id="bgTools"><button data-bt="wand" class="on">Varita: toca el fondo</button><button data-bt="erase">Pincel: borrar</button><button data-bt="restore">Pincel: recuperar</button></div>
+      <div class="g2"><label class="f" id="bgTolW"><span>Parecido del color <b id="bgTolV">30</b></span><input id="bgTol" type="range" min="5" max="90" value="30"></label><label class="f" id="bgBrW"><span>Tamaño del pincel <b id="bgBrV">30</b></span><input id="bgBr" type="range" min="5" max="150" value="30"></label></div>
+      <label class="chk"><input type="checkbox" id="bgAll"> Varita en toda la foto (no solo la zona tocada)</label>
+      <p class="muted" id="bgN" style="margin:0;font-size:13px"></p>`,
+      [{ label: "Cancelar", value: null }, { label: "Usar", cls: "primary", value: "ok" }], b => {
+        const cv2 = b.querySelector("#bgC"), q = id => b.querySelector("#" + id);
+        cv2.width = work.width; cv2.height = work.height; const g = cv2.getContext("2d");
+        const show = () => { g.clearRect(0, 0, cv2.width, cv2.height); g.drawImage(work, 0, 0); };
+        show();
+        const toImg = e => { const rc = cv2.getBoundingClientRect(); return [Math.floor((e.clientX - rc.left) / rc.width * work.width), Math.floor((e.clientY - rc.top) / rc.height * work.height), work.width / rc.width]; };
+        q("bgTol").oninput = e => q("bgTolV").textContent = e.target.value;
+        q("bgBr").oninput = e => { brush = +e.target.value; q("bgBrV").textContent = brush; };
+        b.querySelectorAll("[data-bt]").forEach(x => x.onclick = () => { tool = x.dataset.bt; b.querySelectorAll("[data-bt]").forEach(y => y.classList.toggle("on", y === x)); });
+        q("bgUndo").onclick = () => { const im = hist.pop(); if (im) { wg.putImageData(im, 0, 0); show(); } };
+        q("bgReset").onclick = () => { snap(); wg.clearRect(0, 0, work.width, work.height); wg.drawImage(orig, 0, 0, work.width, work.height); show(); };
+        q("bgAuto").onclick = async () => {
+          const bt = q("bgAuto"); bt.disabled = true; bt.textContent = "Recortando…";
+          try {
+            const m = await autoPersonMask(work); snap();
+            const mc = document.createElement("canvas"); mc.width = work.width; mc.height = work.height; const mg = mc.getContext("2d"); mg.filter = "blur(1px)"; mg.drawImage(m, 0, 0, work.width, work.height);
+            const md = mg.getImageData(0, 0, work.width, work.height).data, id = wg.getImageData(0, 0, work.width, work.height), d = id.data;
+            let kept = 0; for (let i = 0; i < d.length; i += 4) { const a = md[i] / 255; const na = a < 0.35 ? 0 : a > 0.65 ? 1 : (a - 0.35) / 0.3; d[i + 3] = Math.round(d[i + 3] * na); if (na > 0.5) kept++; }
+            wg.putImageData(id, 0, 0); show();
+            q("bgN").textContent = kept < d.length / 4 * 0.02 ? "No he encontrado a ninguna persona: usa la varita o el pincel." : "Listo. Repasa los bordes con el pincel si hace falta.";
+          } catch (e) { q("bgN").textContent = e.message; }
+          bt.disabled = false; bt.textContent = "✨ Persona automática";
+        };
+        let painting = false;
+        const paint = e => {
+          const [x, y, sc] = toImg(e), rr = brush * sc / 2;
+          wg.save(); wg.beginPath(); wg.arc(x, y, rr, 0, 7); wg.clip();
+          if (tool === "erase") wg.clearRect(x - rr, y - rr, rr * 2, rr * 2);
+          else { wg.globalCompositeOperation = "source-over"; wg.clearRect(x - rr, y - rr, rr * 2, rr * 2); wg.drawImage(orig, 0, 0, work.width, work.height); }
+          wg.restore(); show();
+        };
+        cv2.onpointerdown = e => {
+          e.preventDefault(); cv2.setPointerCapture(e.pointerId);
+          if (tool === "wand") {
+            snap(); const [x, y] = toImg(e), id = wg.getImageData(0, 0, work.width, work.height), d = id.data, W = work.width, Hh = work.height;
+            const i0 = (y * W + x) * 4; if (d[i0 + 3] === 0) return;
+            const c0 = [d[i0], d[i0 + 1], d[i0 + 2]], tol = Math.pow(+q("bgTol").value * 2.2, 2);
+            const near = i => { const dr = d[i] - c0[0], dg = d[i + 1] - c0[1], db = d[i + 2] - c0[2]; return d[i + 3] > 0 && dr * dr + dg * dg + db * db <= tol; };
+            let n = 0;
+            if (q("bgAll").checked) { for (let i = 0; i < d.length; i += 4) if (near(i)) { d[i + 3] = 0; n++; } }
+            else {
+              const seen = new Uint8Array(W * Hh), st = [y * W + x];
+              while (st.length) { const k = st.pop(); if (seen[k]) continue; seen[k] = 1; const i = k * 4; if (!near(i)) continue; d[i + 3] = 0; n++;
+                const px = k % W, py = (k / W) | 0; if (px > 0) st.push(k - 1); if (px < W - 1) st.push(k + 1); if (py > 0) st.push(k - W); if (py < Hh - 1) st.push(k + W); }
+            }
+            wg.putImageData(id, 0, 0); show(); q("bgN").textContent = n ? "Quitado. Toca más zonas del fondo o ajusta el parecido." : "";
+            return;
+          }
+          snap(); painting = true; paint(e);
+        };
+        cv2.onpointermove = e => { if (painting) paint(e); };
+        cv2.onpointerup = cv2.onpointercancel = () => { painting = false; };
+      });
+    if (r !== "ok") return;
+    if (!src.orig) src.orig = orig;
+    const c = document.createElement("canvas"); c.width = work.width; c.height = work.height; c.getContext("2d").drawImage(work, 0, 0);
+    src.canvas = c; src.data = c.toDataURL("image/png");
+    for (const ob of P.objects) for (const pp of ob.parts) if (pp.src === p.src) pp._pv = null;
+    planCache.v = -1; commit(); renderPanel(); draw(); toast("Fondo quitado: esa zona no se grabará");
+  }
+
+
 
   // --- prueba de material ---
   const lin = (a, b, n) => Array.from({ length: n }, (_, i) => n === 1 ? a : Math.round((a + (b - a) * i / (n - 1)) * 10) / 10);
@@ -1129,7 +1227,7 @@
       ${sl("brightness", "Brillo", -100, 100, 1, s.brightness)}${sl("contrast", "Contraste", -100, 100, 1, s.contrast)}${sl("gamma", "Gamma", 0.3, 3, 0.05, s.gamma)}${sl("sharpen", "Nitidez", 0, 100, 1, s.sharpen)}
       ${s.mode === "threshold" ? sl("threshold", "Umbral", 1, 254, 1, s.threshold) : ""}${s.mode === "halftone" ? sl("dotSize", "Tamaño de punto", 0.6, 4, 0.1, s.dotSize) : ""}
       <label class="chk"><input type="checkbox" data-img="invert" data-i="${i}" ${s.invert ? "checked" : ""}> Invertir (para materiales oscuros o pizarra)</label>
-      <button data-trace="${i}">Pasar a líneas de corte…</button></details>`;
+      <div class="row"><button class="grow" data-bg="${i}">✂ Quitar fondo…</button><button class="grow" data-trace="${i}">⬡ Vectorizar…</button></div></details>`;
   }
   function testPanel(o) {
     const t = o.test, ps = [...new Set(t.cells.map(c => c.passes))], sp = [...new Set(t.cells.map(c => c.speed))];
@@ -1194,6 +1292,7 @@
     b.querySelectorAll("[data-tosup]").forEach(x => x.onclick = () => { const q = savedPts().find(z => z.id === x.dataset.tosup); if (q) placeAtPoint(q); });
     const gm = b.querySelector("[data-gomach]"); if (gm) gm.onclick = () => setTab("machine");
     b.querySelectorAll("[data-trace]").forEach(x => x.onclick = () => traceDialog(o, +x.dataset.trace));
+    b.querySelectorAll("[data-bg]").forEach(x => x.onclick = () => bgDialog(o, +x.dataset.bg));
     if (o.type === "tpl") {
       let tt = null; const t = o.tpl;
       const re = async (full) => { try { await rebuildTpl(o); planCache.v = -1; draw(); updObjFields(); if (full) renderPanel(); } catch (e) { toast(e.message, true); } };

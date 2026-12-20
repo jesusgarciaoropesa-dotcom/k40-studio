@@ -296,16 +296,21 @@
   // Contornos de las zonas oscuras de una imagen (marching squares). canvas: imagen; w0,h0: tamaño del objeto (unidades locales).
   X.trace = function (canvas, w0, h0, opt) {
     opt = opt || {};
-    const maxPx = 700, k = Math.min(1, maxPx / Math.max(canvas.width, canvas.height));
+    // logos pequeños se amplían (bordes más suaves); los grandes se reducen para ir rápido
+    const big = Math.max(canvas.width, canvas.height), k = big < 600 ? Math.min(3, 900 / big) : Math.min(1, 1100 / big);
     const W = Math.max(2, Math.round(canvas.width * k)), H = Math.max(2, Math.round(canvas.height * k));
     const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
     g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(canvas, 0, 0, W, H);
     const d = g.getImageData(0, 0, W, H).data, th = opt.threshold == null ? 128 : opt.threshold;
     // malla con borde blanco de 1 px para que todas las formas queden cerradas
     const GW = W + 2, GH = H + 2, on = new Uint8Array(GW * GH);
+    const col = opt.color, tol2 = Math.pow((opt.tol == null ? 60 : opt.tol) * 2.2, 2);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4, v = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      on[(y + 1) * GW + x + 1] = (opt.invert ? v >= th : v < th) ? 1 : 0;
+      const i = (y * W + x) * 4;
+      let hit;
+      if (col) { const dr = d[i] - col[0], dg = d[i + 1] - col[1], db = d[i + 2] - col[2]; hit = dr * dr + dg * dg + db * db <= tol2; if (opt.invert) hit = !hit; }   // por color
+      else { const v = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; hit = opt.invert ? v >= th : v < th; }
+      on[(y + 1) * GW + x + 1] = hit ? 1 : 0;
     }
     // segmentos por celda, unidos después por sus extremos
     const segs = new Map(), key = (x, y) => x * 2 + "," + y * 2;
@@ -334,7 +339,9 @@
     }
     // suaviza un poco y simplifica
     const smooth = p => { if (p.length < 5) return p; const r = []; for (let i = 0; i < p.length - 1; i++) { const a = p[(i - 1 + p.length - 1) % (p.length - 1)], b = p[i], c2 = p[i + 1]; r.push([(a[0] + 2 * b[0] + c2[0]) / 4, (a[1] + 2 * b[1] + c2[1]) / 4]); } r.push(r[0].slice()); return r; };
-    let out = loops.map(p => KG.simplify(smooth(p), opt.tol || Math.max(sx, sy) * 0.35));
+    const nS = opt.smooth == null ? 1 : opt.smooth;
+    let out = loops.map(p => { let q = p; for (let i = 0; i < nS; i++) q = smooth(q); return KG.simplify(q, Math.max(sx, sy) * (0.25 + 0.15 * nS)); });
+    if (opt.minArea) out = out.filter(p => Math.abs(KG.area(p)) >= opt.minArea);
     if (opt.outerOnly) {
       const C = ClipperLib, u = union(out, C.PolyFillType.pftEvenOdd), outers = u.filter(p => C.Clipper.Orientation(p));
       out = fromC(union(fromC(outers), C.PolyFillType.pftNonZero).filter(p => C.Clipper.Orientation(p)));
