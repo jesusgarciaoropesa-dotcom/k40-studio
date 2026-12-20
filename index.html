@@ -90,8 +90,9 @@ body.resizing{user-select:none;cursor:row-resize}
 .calib{position:relative;touch-action:none;user-select:none}.calib img{width:100%;display:block;border-radius:10px}.calib .pt{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid #ff7a1a;background:rgba(255,122,26,.18);display:flex;align-items:center;justify-content:center;font:700 14px system-ui;color:#fff;text-shadow:0 1px 2px #000}.calib .pt::after{content:"";position:absolute;width:4px;height:4px;background:#ff7a1a;border-radius:50%}
 #viewBox button span{display:none}
 #hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:1}
-#hint div{pointer-events:auto;text-align:center;max-width:340px;padding:22px;border-radius:18px;background:rgba(28,25,21,.85);border:1px dashed var(--line2)}
+#hint div{position:relative;pointer-events:auto;text-align:center;max-width:340px;padding:22px;border-radius:18px;background:rgba(28,25,21,.85);border:1px dashed var(--line2)}
 #hint h3{margin:0 0 6px;font-size:18px}
+#hintX{position:absolute;top:6px;right:6px;min-height:40px;min-width:40px;background:transparent;border-color:transparent}
 #hint p{margin:0 0 14px;color:var(--muted);font-size:14px}
 #coords:empty{display:none}
 #coords{left:12px;top:12px;font-size:12px;color:var(--muted);background:rgba(28,25,21,.85);border:1px solid var(--line);border-radius:999px;padding:6px 12px}
@@ -272,6 +273,7 @@ button.ico{min-width:44px;padding:0;font-size:17px}
   <div id="stage">
     <canvas id="cv"></canvas>
     <div id="hint"><div>
+      <button id="hintX" class="ico" title="Cerrar" aria-label="Cerrar">✕</button>
       <h3>Empieza un diseño</h3>
       <p>Abre una foto, un SVG o un DXF, escribe un texto o pon una forma. Luego colócalo en la mesa con el dedo.</p>
       <div class="row" style="justify-content:center">

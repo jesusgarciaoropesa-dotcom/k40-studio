@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.9.1";
+  const VERSION = "2.9.2";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -99,7 +99,7 @@
     ];
   }
   let P = newProject(), SRC = {}, sel = null, tab = "obj", showPath = false, realView = false, BG = null;
-  let anchor = LS.get("anchor", 0);
+  let anchor = LS.get("anchor", 0), hintClosed = false;
   const ANCHORS = ["Arriba a la izquierda", "Arriba al centro", "Arriba a la derecha", "Centro a la izquierda", "Centro", "Centro a la derecha", "Abajo a la izquierda", "Abajo al centro", "Abajo a la derecha"];
   function newProject() { return { id: uid(), name: "Sin título", layers: defaultLayers(), objects: [], created: Date.now() }; }
   const layerById = id => P.layers.find(l => l.id === id);
@@ -841,7 +841,7 @@
       g.beginPath(); g.moveTo(px - 12, py); g.lineTo(px + 12, py); g.moveTo(px, py - 12); g.lineTo(px, py + 12); g.stroke();
       g.beginPath(); g.arc(px, py, 5, 0, 7); g.stroke();
     }
-    $("hint").style.display = P.objects.length ? "none" : "";
+    $("hint").style.display = P.objects.length || hintClosed ? "none" : "";
   }
   function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   function rotHandle(o) {
@@ -1673,7 +1673,7 @@
   // ======================================================== acciones y atajos ====
   const ACT = { open: () => $("fileIn").click(), text: addText, shape: chooseShape, test: () => testDialog(null) };
   document.querySelectorAll("[data-act]").forEach(x => x.onclick = () => ACT[x.dataset.act]());
-  $("rOpen").onclick = ACT.open; $("rText").onclick = ACT.text; $("rShape").onclick = ACT.shape; $("rTest").onclick = ACT.test; $("rTpl").onclick = templatesDialog;
+  $("rOpen").onclick = ACT.open; $("rText").onclick = ACT.text; $("rShape").onclick = ACT.shape; $("rTest").onclick = ACT.test; $("hintX").onclick = () => { hintClosed = true; draw(); }; $("rTpl").onclick = templatesDialog;
   $("rLib").onclick = () => materialsDialog(null); $("rProj").onclick = projectsDialog; $("rCfg").onclick = settingsDialog;
   $("fileIn").onchange = e => { openFiles([...e.target.files]); e.target.value = ""; };
   $("projIn").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { await loadProject(JSON.parse(await f.text())); toast("Proyecto abierto"); } catch (er) { toast(er.message, true); } };
