@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.7.1";
+  const VERSION = "2.8.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -666,6 +666,34 @@
     const w = $("stage").getBoundingClientRect().width;
     document.documentElement.style.setProperty("--stageH", Math.round((w - M.l - M.r) * bedH() / bedW() + M.t + M.b) + "px");
   }
+  // ---- separador arrastrable entre la mesa y el panel de opciones ----
+  const portrait = () => innerWidth < 900;
+  function applySplit() {
+    const st = document.documentElement.style, v = LS.get("splitV", null), h = LS.get("splitH", null);
+    if (v) st.setProperty("--stageRow", Math.round(clamp(v, innerHeight * 0.2, innerHeight * 0.82)) + "px"); else st.removeProperty("--stageRow");
+    if (h) st.setProperty("--panelW", Math.round(clamp(h, 280, innerWidth * 0.6)) + "px"); else st.removeProperty("--panelW");
+  }
+  (function () {
+    const sp = $("split"); let drag = null, lastTap = 0;
+    sp.addEventListener("pointerdown", e => {
+      e.preventDefault(); sp.setPointerCapture(e.pointerId);
+      const now = Date.now();
+      if (now - lastTap < 350) { LS.set(portrait() ? "splitV" : "splitH", null); applySplit(); resize(); userView = false; fit(); toast("Tamaño normal"); lastTap = 0; return; }
+      lastTap = now;
+      drag = { y: e.clientY, x: e.clientX, h0: $("stage").getBoundingClientRect().height, w0: $("panel").getBoundingClientRect().width };
+      sp.classList.add("drag"); document.body.classList.add("resizing"); $("panel").classList.remove("min");
+    });
+    sp.addEventListener("pointermove", e => {
+      if (!drag) return;
+      if (portrait()) LS.set("splitV", drag.h0 + (e.clientY - drag.y));
+      else LS.set("splitH", drag.w0 - (e.clientX - drag.x));
+      applySplit(); resize(); if (!userView) fit();
+    });
+    const end = () => { if (!drag) return; drag = null; sp.classList.remove("drag"); document.body.classList.remove("resizing"); resize(); if (!userView) fit(); };
+    sp.addEventListener("pointerup", end); sp.addEventListener("pointercancel", end);
+    addEventListener("resize", applySplit);
+    applySplit();
+  })();
   function fitIfFirst() { if (!fitted) { fitted = true; fit(); } }
   const toWorld = (x, y) => [(x - view.ox) / view.s, (y - view.oy) / view.s];
   const toScr = (x, y) => [view.ox + x * view.s, view.oy + y * view.s];
