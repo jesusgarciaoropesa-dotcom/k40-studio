@@ -180,6 +180,20 @@ dialog .df{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;borde
 .mdet[open]{display:flex;flex-direction:column;gap:10px}
 #pbody{container-type:inline-size}
 @container (max-width:430px){.mando .mgrid{grid-template-columns:1fr;justify-items:center}.mando .mside{width:100%}}
+
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.g4 input{padding:0 8px;min-width:0}
+.ocard .ohead{display:flex;align-items:center;gap:6px}.ocard .ohead input{flex:1;min-width:0;min-height:38px;font-weight:600;background:transparent;border-color:transparent;padding:0 4px}.ocard .ohead input:focus{background:var(--bg2);border-color:var(--accent)}
+button.ico{min-width:44px;padding:0;font-size:17px}
+.orot{display:flex;align-items:flex-end;gap:10px}.orot .grow{flex:1}.chk.sm{font-size:13px;white-space:nowrap;min-height:44px}
+.obtns{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.obtns button{padding:0;min-width:0;font-size:15px}
+.obtns2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}
+.layer .head{flex-wrap:wrap}.layer .head input.name{flex:1;min-width:90px}
+.lcolor{width:30px;min-height:30px;padding:2px;border-radius:8px}
+.seg.sm{padding:2px;gap:2px}.seg.sm button{min-height:34px;font-size:12px;padding:0 8px}
+.lrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.lmore summary{cursor:pointer;min-height:34px;display:flex;align-items:center;color:var(--muted,#a89f92);font-size:13px;list-style:none}.lmore summary::-webkit-details-marker{display:none}.lmore summary::before{content:"▸";margin-right:6px;transition:transform .15s}.lmore[open] summary::before{transform:rotate(90deg)}
+.lmore-b{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+@container (max-width:430px){.g4{grid-template-columns:1fr 1fr}.obtns{grid-template-columns:repeat(4,1fr)}}
 .ptrow{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line,#3a342c)}.ptrow button{min-width:44px;padding:0 10px}
 .fontgrid{display:grid;grid-template-columns:1fr;gap:8px}@media(min-width:1100px){.fontgrid{grid-template-columns:1fr 1fr}}.fontgrid button{flex-direction:column;align-items:flex-start;gap:4px;min-height:96px;width:100%;padding:10px 12px;overflow:hidden}.fontgrid button.on{border-color:var(--accent,#ff7a1a);background:rgba(255,122,26,.12);color:inherit}.fontgrid svg{width:100%!important;height:56px!important;pointer-events:none;color:var(--text,#f3ede4)}.fontgrid small{color:var(--muted,#a89f92)}
 .tplgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.tplgrid button{flex-direction:column;min-height:96px;gap:6px;white-space:normal;text-align:center}.tplgrid svg{width:56px;height:36px}

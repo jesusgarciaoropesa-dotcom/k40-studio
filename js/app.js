@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.9.0";
+  const VERSION = "2.9.1";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -991,6 +991,7 @@
     else b.innerHTML = machinePanel();
     bindSteppers(b);
     if (tab === "obj") bindObj(); else if (tab === "layers") bindLayers(); else bindMachine();
+    b.querySelectorAll("details[data-det]").forEach(d => d.addEventListener("toggle", () => LS.set(d.dataset.det, d.open)));
     document.querySelector('.tabs [data-tab="layers"]').innerHTML = `Capas <span class="n">${P.layers.filter(l => l.on).length}</span>`;
   }
   // ---- Diseño (objeto seleccionado) ----
@@ -998,6 +999,8 @@
     const allowed = P.layers.filter(L => part.kind === "img" ? L.mode === "raster" : true);
     return `<select id="${id}">${allowed.map(L => `<option value="${L.id}" ${L.id === part.layer ? "selected" : ""}>${esc(L.name)} · ${MODES[L.mode]}</option>`).join("")}</select>`;
   }
+  // sección plegable que recuerda si estaba abierta
+  const fold = (key, title, body, def) => `<details class="card mdet" data-det="${key}" ${LS.get(key, !!def) ? "open" : ""}><summary><h4>${title}</h4></summary>${body}</details>`;
   function objPanel() {
     const o = selObj();
     if (!o) {
@@ -1010,15 +1013,13 @@
     const editing = nodeEdit && nodeEdit.oid === o.id;
     let h = editing ? `<div class="card" style="border-color:#ff7a1a"><h4>Editando puntos</h4><p class="muted" style="margin:0;font-size:13px">Arrastra los cuadraditos. Toca dos veces sobre la línea para añadir un punto. Toca un punto y pulsa «Borrar punto» para quitarlo.</p>
       <div class="row"><button class="grow" data-o="nodedel" ${nodeEdit.sel ? "" : "disabled"}>Borrar punto</button><button class="grow primary" data-o="nodesoff">Terminar</button></div></div>` : "";
-    h += `<div class="card">
-      <h4><span class="sw" style="background:${o.type === "test" ? "#888" : (L0 || {}).color}"></span><input id="oName" value="${esc(o.name)}" style="min-height:36px;font-weight:600;text-transform:none;letter-spacing:0;background:transparent;border-color:transparent;padding:0 4px;color:var(--text)"></h4>
-      <div class="g2">${num("oX", "X (mm)", r1(o.x), 'step="0.5"')}${num("oY", "Y (mm)", r1(o.y), 'step="0.5"')}</div>
-      <div class="g2">${num("oW", "Ancho (mm)", r1(o.w), 'step="0.5" min="1"')}${num("oH", "Alto (mm)", r1(o.h), 'step="0.5" min="1"')}</div>
-      <label class="chk"><input type="checkbox" id="oLock" ${o.lock ? "checked" : ""}> Mantener proporción</label>
-      <label class="f"><span>Giro <b id="oRotV">${r1(o.rot)}°</b></span><input id="oRot" type="range" min="-180" max="180" step="1" value="${o.rot}"></label>
-      <div class="row"><button class="grow" data-o="rotl">⟲ 90°</button><button class="grow" data-o="rotr">⟳ 90°</button><button class="grow ${o.flipX ? "on" : ""}" data-o="flipx">⇋ Espejo</button><button class="grow ${o.flipY ? "on" : ""}" data-o="flipy">⇵</button></div>
-      <div class="row"><button class="grow" data-o="cx">Centrar ↔</button><button class="grow" data-o="cy">Centrar ↕</button><button class="grow" data-o="corner">A la esquina</button></div>
-      <div class="row"><button class="grow" data-o="dup">Duplicar</button><button class="grow" data-o="array">Repetir…</button><button class="grow danger" data-o="del">Eliminar</button></div>
+    h += `<div class="card ocard">
+      <div class="ohead"><span class="sw" style="background:${o.type === "test" ? "#888" : (L0 || {}).color}"></span><input id="oName" value="${esc(o.name)}">
+        <button class="ico" data-o="dup" title="Duplicar" aria-label="Duplicar">⧉</button><button class="ico danger" data-o="del" title="Eliminar" aria-label="Eliminar">✕</button></div>
+      <div class="g4">${num("oX", "X", r1(o.x), 'step="0.5"')}${num("oY", "Y", r1(o.y), 'step="0.5"')}${num("oW", "Ancho", r1(o.w), 'step="0.5" min="1"')}${num("oH", "Alto", r1(o.h), 'step="0.5" min="1"')}</div>
+      <div class="orot"><label class="f grow"><span>Giro <b id="oRotV">${r1(o.rot)}°</b></span><input id="oRot" type="range" min="-180" max="180" step="1" value="${o.rot}"></label>
+        <label class="chk sm" title="Mantener proporción"><input type="checkbox" id="oLock" ${o.lock ? "checked" : ""}> Proporción</label></div>
+      <div class="obtns"><button data-o="rotl" title="Girar a la izquierda">⟲ 90°</button><button data-o="rotr" title="Girar a la derecha">⟳ 90°</button><button class="${o.flipX ? "on" : ""}" data-o="flipx" title="Espejo horizontal">⇋</button><button class="${o.flipY ? "on" : ""}" data-o="flipy" title="Espejo vertical">⇵</button><button data-o="cx" title="Centrar en horizontal">↔</button><button data-o="cy" title="Centrar en vertical">↕</button><button data-o="corner" title="A la esquina">⌜</button></div>
     </div>`;
     if (o.type === "text") {
       const t = o.text, hl = r1(t.size * (o.h / o.h0));
@@ -1043,7 +1044,7 @@
         <label class="f"><span>Letra</span><div class="row"><select id="tplFont" class="grow">${KT.options(t.font)}</select><button id="tplFontAll" title="Ver todas las letras con tu texto">Ver todas</button></div></label>
         <div class="g2"><label class="f"><span>${isText ? "Alto de las mayúsculas (mm)" : "Alto máx. de mayúsculas (0 = lo que quepa)"}</span>${stepper("tplSize", r1(t.size || 0), 0, 200, 1)}</label>
         <label class="f"><span>Alineación</span>${sel_("tplAlign", [["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]], t.align || "center")}</label></div></div>
-      <div class="card"><h4>Forma</h4>
+      <details class="card mdet" data-det="detTplShape" ${LS.get("detTplShape", true) ? "open" : ""}><summary><h4>Forma, agujeros y marco</h4></summary>
         <label class="f"><span>Contorno</span>${sel_("tplShape", KX.SHAPES.filter(x => x[0] !== "custom" || t.custom), t.shape)}</label>
         ${t.shape === "round" ? `<label class="f"><span>Radio de las esquinas (mm)</span>${stepper("tplR", t.r, 0, 100, 0.5)}</label>` : ""}
         ${isText ? `<label class="f"><span>Distancia del borde al texto (mm)</span>${stepper("tplCD", t.contourD, 0.5, 20, 0.5)}</label><label class="chk"><input type="checkbox" id="tplJoin" ${t.join !== false ? "checked" : ""}> Una sola pieza (rellena los huecos entre letras)</label>` : ""}
@@ -1054,7 +1055,7 @@
         ${t.frame ? `<label class="f"><span>Distancia del marco al borde (mm)</span>${stepper("tplFI", t.frameInset, 1, 30, 0.5)}</label>` : ""}
         <div class="g2"><label class="f"><span>Icono</span>${sel_("tplIcon", KX.ICONS, t.icon || "none")}</label><label class="f"><span>Posición del icono</span>${sel_("tplIconPos", [["left", "Izquierda"], ["right", "Derecha"], ["top", "Arriba"]], t.iconPos || "left")}</label></div>`}
         <p class="muted" style="margin:0;font-size:13px">${isText ? "El borde sigue la forma del texto. Cambia el tamaño con el alto de las mayúsculas." : "Cambia el tamaño con Ancho y Alto: los agujeros no se deforman y el texto se reajusta."}</p>
-        <div class="row" style="flex-wrap:wrap">${isText ? "" : `<button class="grow" data-o="nodes">✎ Editar puntos del contorno</button>`}<button class="grow" data-o="explode">Separar en piezas</button></div></div>`;
+        <div class="row" style="flex-wrap:wrap">${isText ? "" : `<button class="grow" data-o="nodes">✎ Editar puntos del contorno</button>`}<button class="grow" data-o="explode">Separar en piezas</button></div></details>`;
     }
     if (o.type === "qr") {
       h += `<div class="card"><h4>Código QR</h4><label class="f"><span>Texto o enlace</span><input id="qrTxt" value="${esc(o.qr.text)}"></label>
@@ -1072,37 +1073,39 @@
       const hasImg = o.parts.some(p => p.kind === "img");
       if ((hasPaths || hasImg) && !["tpl", "box", "qr", "marks"].includes(o.type)) tools.push(`<button class="grow" data-o="contour">${o.contour ? "Cambiar contorno…" : "Contorno de corte…"}</button>`);
       if (hasPaths && ["path", "shape", "svg", "dxf", "image"].includes(o.type) && !editing) tools.push(`<button class="grow" data-o="nodes">✎ Editar puntos</button>`);
-      if (tools.length) h += `<div class="card"><h4>Herramientas</h4><div class="row" style="flex-wrap:wrap">${tools.join("")}</div></div>`;
+      tools.unshift(`<button class="grow" data-o="array">Repetir en filas…</button>`);
+      h += fold("detTools", "Herramientas", `<div class="obtns2">${tools.join("")}</div>`, false);
     }
     {
       const pl = savedPts();
-      h += `<div class="card"><h4>Llevar a un soporte</h4>${pl.length ? `
-        <div style="display:flex;gap:12px;align-items:center"><div class="anchor">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<button data-oan="${i}" class="${i === anchor ? "on" : ""}" aria-label="${ANCHORS[i]}" title="${ANCHORS[i]}"><i></i></button>`).join("")}</div>
-          <div class="muted" style="font-size:13px">Punto del diseño que va en el soporte:<br><b style="color:var(--text)">${ANCHORS[anchor]}</b></div></div>
-        <div class="row" style="flex-wrap:wrap">${pl.map(q => `<button class="grow" data-tosup="${q.id}">→ ${esc(q.name)}</button>`).join("")}</div>
-        <p class="muted" style="margin:0;font-size:12px">También puedes arrastrar el diseño: al acercarlo a la cruz azul de un soporte se queda pegado.</p>`
-        : `<p class="muted" style="margin:0;font-size:13px">Primero guarda tus soportes en <b>Máquina → Puntos guardados</b>. Luego aquí los llevas con un toque.</p><button data-gomach>Ir a Puntos guardados</button>`}</div>`;
+      h += fold("detSup", `Llevar a un soporte${pl.length ? ` (${pl.length})` : ""}`, pl.length ? `
+        <div class="mplace"><div><div class="anchor sm">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<button data-oan="${i}" class="${i === anchor ? "on" : ""}" aria-label="${ANCHORS[i]}" title="${ANCHORS[i]}"><i></i></button>`).join("")}</div>
+          <div class="muted" style="font-size:11px;margin-top:4px;text-align:center">${ANCHORS[anchor]}</div></div>
+          <div class="mplace-r">${pl.map(q => `<button data-tosup="${q.id}">→ ${esc(q.name)}</button>`).join("")}</div></div>
+        <p class="muted" style="margin:0;font-size:12px">O arrástralo: cerca de la cruz azul de un soporte se queda pegado.</p>`
+        : `<p class="muted" style="margin:0;font-size:13px">Guarda tus soportes en <b>Máquina → Soportes guardados</b> y aquí los llevas con un toque.</p><button data-gomach>Ir a Máquina</button>`, true);
     }
     if (o.type === "test") h += testPanel(o);
     else {
-      h += `<div class="card"><h4>Qué hace el láser</h4>`;
+      let lz = "";
       o.parts.forEach((p, i) => {
-        const what = p.kind === "img" ? "Imagen" : p.cls === "cut" ? "Trazos rojos" : p.cls === "line" ? "Trazos azules" : o.type === "text" ? "Letras" : "Trazos";
-        h += `<label class="f"><span>${what}</span>${layerSelect("pl" + i, p, o)}</label>`;
+        const what = p.kind === "img" ? "Imagen" : p.contour ? "Contorno" : p.cls === "cut" ? "Corte" : p.cls === "line" ? "Líneas" : o.type === "text" ? "Letras" : "Trazos";
+        lz += `<label class="f"><span>${what}</span>${layerSelect("pl" + i, p, o)}</label>`;
       });
-      h += `</div>`;
+      const sumL = [...new Set(o.parts.map(p => (layerById(p.layer) || {}).name).filter(Boolean))].join(" + ");
+      h += fold("detLaser", `Qué hace el láser <small class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· ${esc(sumL)}</small>`, lz, false);
       o.parts.forEach((p, i) => { if (p.kind === "img") h += imgPanel(p, i); });
     }
     return h;
   }
   function imgPanel(p, i) {
     const s = p.img, sl = (k, label, min, max, st, v, unit) => `<label class="f"><span>${label} <b id="iv_${k}${i}">${v}${unit || ""}</b></span><input type="range" data-img="${k}" data-i="${i}" min="${min}" max="${max}" step="${st}" value="${v}"></label>`;
-    return `<div class="card"><h4>Imagen<span class="sp"></span><button class="ghost" data-imgreset="${i}" style="min-height:32px;font-size:12px;text-transform:none;letter-spacing:0">Restablecer</button></h4>
+    return `<details class="card mdet" data-det="detImg" ${LS.get("detImg", true) ? "open" : ""}><summary><h4>Ajustes de la imagen</h4></summary><button class="ghost" data-imgreset="${i}" style="min-height:34px;font-size:13px;align-self:flex-end">Restablecer</button>
       <label class="f"><span>Tramado</span><select data-img="mode" data-i="${i}">${KR.MODES.map(m => `<option value="${m[0]}" ${s.mode === m[0] ? "selected" : ""}>${m[1]}</option>`).join("")}</select></label>
       ${sl("brightness", "Brillo", -100, 100, 1, s.brightness)}${sl("contrast", "Contraste", -100, 100, 1, s.contrast)}${sl("gamma", "Gamma", 0.3, 3, 0.05, s.gamma)}${sl("sharpen", "Nitidez", 0, 100, 1, s.sharpen)}
       ${s.mode === "threshold" ? sl("threshold", "Umbral", 1, 254, 1, s.threshold) : ""}${s.mode === "halftone" ? sl("dotSize", "Tamaño de punto", 0.6, 4, 0.1, s.dotSize) : ""}
       <label class="chk"><input type="checkbox" data-img="invert" data-i="${i}" ${s.invert ? "checked" : ""}> Invertir (para materiales oscuros o pizarra)</label>
-      <button data-trace="${i}">Pasar a líneas de corte…</button></div>`;
+      <button data-trace="${i}">Pasar a líneas de corte…</button></details>`;
   }
   function testPanel(o) {
     const t = o.test, ps = [...new Set(t.cells.map(c => c.passes))], sp = [...new Set(t.cells.map(c => c.speed))];
@@ -1231,26 +1234,25 @@
   const STEPS = [[2, "0,05 mm · muy fino"], [3, "0,076 mm · fino"], [4, "0,10 mm · normal"], [6, "0,15 mm"], [10, "0,25 mm · rápido (se ven rayas)"]];
   function layersPanel() {
     const used = id => P.objects.some(o => o.parts.some(p => p.layer === id));
-    let h = `<p class="muted" style="margin:0;font-size:13px">Se ejecutan de arriba abajo. Primero imagen y línea, el corte al final para que la pieza no se mueva.</p>`;
+    let h = `<p class="muted" style="margin:0;font-size:12px">Se hacen de arriba abajo: el corte, al final.</p>`;
     P.layers.forEach((L, i) => {
       const lim = L.mode === "raster" ? [5, 500] : [0.5, 200];
       h += `<div class="card layer ${L.on ? "" : "off"}" style="--c:${L.color}">
-        <div class="head"><span class="mono muted" style="width:18px">${i + 1}</span><input type="color" data-l="color" data-id="${L.id}" value="${L.color}" style="width:34px;min-height:34px;padding:2px;border-radius:8px">
+        <div class="head"><span class="mono muted" style="width:14px">${i + 1}</span><input type="color" data-l="color" data-id="${L.id}" value="${L.color}" class="lcolor">
           <input class="name" data-l="name" data-id="${L.id}" value="${esc(L.name)}">
+          <div class="seg sm">${Object.entries(MODES).map(([m, n]) => `<button data-lmode="${m}" data-id="${L.id}" class="${L.mode === m ? "on" : ""}" title="${n}">${{ raster: "Relleno", line: "Línea", cut: "Corte" }[m]}</button>`).join("")}</div>
           <label class="switch" title="${L.on ? "Activa: se ejecuta" : "Apagada: no se ejecuta"}"><input type="checkbox" data-l="on" data-id="${L.id}" ${L.on ? "checked" : ""}><i></i></label></div>
-        <div class="seg">${Object.entries(MODES).map(([m, n]) => `<button data-lmode="${m}" data-id="${L.id}" class="${L.mode === m ? "on" : ""}">${n}</button>`).join("")}</div>
-        <div class="g2"><label class="f"><span>Velocidad (mm/s)</span>${stepper("ls_" + L.id, L.speed, lim[0], lim[1], L.mode === "cut" ? 0.5 : 5)}</label><label class="f"><span>Pasadas</span>${stepper("lp_" + L.id, L.passes, 1, L.mode === "raster" ? 10 : 20, 1)}</label></div>
-        ${L.mode === "raster" ? `<label class="f"><span>Separación entre líneas</span><select data-l="step" data-id="${L.id}">${STEPS.map(s => `<option value="${s[0]}" ${+L.step === s[0] ? "selected" : ""}>${s[1]}</option>`).join("")}</select></label>` : ""}
-        ${L.mode === "cut" ? `<details><summary class="muted" style="cursor:pointer;min-height:36px;display:flex;align-items:center">Kerf y puentes</summary>
-          <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
-          <label class="f"><span>Kerf: ancho del corte (mm)</span>${stepper("lk_" + L.id, L.kerf || 0, 0, 1, 0.02)}</label>
-          <div class="g2"><label class="f"><span>Puentes por pieza</span>${stepper("lt_" + L.id, L.tabsN || 0, 0, 12, 1)}</label><label class="f"><span>Ancho del puente (mm)</span>${stepper("lw_" + L.id, L.tabsW || 0.6, 0.2, 5, 0.1)}</label></div>
+        <div class="lrow"><label class="f"><span>Velocidad mm/s</span>${stepper("ls_" + L.id, L.speed, lim[0], lim[1], L.mode === "cut" ? 0.5 : 5)}</label><label class="f"><span>Pasadas</span>${stepper("lp_" + L.id, L.passes, 1, L.mode === "raster" ? 10 : 20, 1)}</label>
+          ${L.mode === "raster" ? `<label class="f"><span>Líneas</span><select data-l="step" data-id="${L.id}">${STEPS.map(s => `<option value="${s[0]}" ${+L.step === s[0] ? "selected" : ""}>${s[1]}</option>`).join("")}</select></label>` : ""}</div>
+        ${used(L.id) ? `<div class="row lrun"><button class="grow primary" data-lgo="${L.id}">▶ Solo esta capa${doneLayers.has(L.id) ? " ✓" : ""}</button><button data-lframe="${L.id}">Marco</button></div>` : ""}
+        <details class="lmore" data-det="lmore_${L.id}" ${LS.get("lmore_" + L.id, false) ? "open" : ""}><summary>Más opciones${L.mode === "cut" && (L.kerf || L.tabsN) ? ` · kerf ${L.kerf || 0} · puentes ${L.tabsN || 0}` : ""}</summary>
+          <div class="lmore-b">
+          ${L.mode === "cut" ? `<div class="g3"><label class="f"><span>Kerf (mm)</span>${stepper("lk_" + L.id, L.kerf || 0, 0, 1, 0.02)}</label><label class="f"><span>Puentes</span>${stepper("lt_" + L.id, L.tabsN || 0, 0, 12, 1)}</label><label class="f"><span>Ancho puente</span>${stepper("lw_" + L.id, L.tabsW || 0.6, 0.2, 5, 0.1)}</label></div>
           <label class="chk"><input type="checkbox" data-l="tabsOuter" data-id="${L.id}" ${L.tabsOuter !== false ? "checked" : ""}> Puentes solo en el contorno exterior</label>
-          <label class="chk"><input type="checkbox" data-l="inside" data-id="${L.id}" ${L.inside !== false ? "checked" : ""}> Cortar primero lo de dentro</label></div></details>` : ""}
-        ${used(L.id) ? `<div class="row lrun"><button class="grow primary" data-lgo="${L.id}">▶ Hacer solo esta capa${doneLayers.has(L.id) ? " (hecha ✓)" : ""}</button><button data-lframe="${L.id}">Marco</button></div>` : ""}
-        <div class="lact"><button data-lmat="${L.id}">Material…</button><button data-lsave="${L.id}">Guardar</button>
-          <button data-lup="${L.id}" ${i ? "" : "disabled"} aria-label="Subir" title="Antes">↑</button><button data-ldown="${L.id}" ${i < P.layers.length - 1 ? "" : "disabled"} aria-label="Bajar" title="Después">↓</button>
-          <button class="danger" data-ldel="${L.id}" ${used(L.id) || P.layers.length < 2 ? "disabled" : ""} aria-label="Borrar capa" title="${used(L.id) ? "Tiene diseños: no se puede borrar" : "Borrar capa"}">✕</button></div>
+          <label class="chk"><input type="checkbox" data-l="inside" data-id="${L.id}" ${L.inside !== false ? "checked" : ""}> Cortar primero lo de dentro</label>` : ""}
+          <div class="lact"><button data-lmat="${L.id}">Material…</button><button data-lsave="${L.id}">Guardar material</button>
+            <button data-lup="${L.id}" ${i ? "" : "disabled"} aria-label="Subir" title="Antes">↑</button><button data-ldown="${L.id}" ${i < P.layers.length - 1 ? "" : "disabled"} aria-label="Bajar" title="Después">↓</button>
+            <button class="danger" data-ldel="${L.id}" ${used(L.id) || P.layers.length < 2 ? "disabled" : ""} aria-label="Borrar capa" title="${used(L.id) ? "Tiene diseños: no se puede borrar" : "Borrar capa"}">✕</button></div></div></details>
       </div>`;
     });
     h += `<div class="row"><button class="grow" data-addl="raster">+ Relleno</button><button class="grow" data-addl="line">+ Línea</button><button class="grow" data-addl="cut">+ Corte</button></div>`;
@@ -1392,7 +1394,6 @@
   function updateMachineLive() { const p = $("mPos"); if (p) p.textContent = S.state === "disconnected" ? "Sin conectar" : S.lost ? "Posición sin fijar" : `X ${S.x_mm.toFixed(1)}   Y ${S.y_mm.toFixed(1)}`; const m = $("mMsg"); if (m) m.textContent = (LABEL[S.state] || "") + (S.message && S.state !== "idle" ? " · " + S.message : "") + (S.progress && S.state === "running" ? " · " + S.progress : ""); }
   function bindMachine() {
     const b = $("pbody"); updateMachineLive();
-    b.querySelectorAll("details[data-det]").forEach(d => d.ontoggle = () => LS.set(d.dataset.det, d.open));
     const ps = $("ptSel"); if (ps) ps.onchange = () => LS.set("ptSel", ps.value);
     b.querySelectorAll("[data-pt]").forEach(x => x.onclick = () => {
       const a = x.dataset.pt, q = savedPts().find(z => z.id === (x.dataset.id || (ps && ps.value)));
