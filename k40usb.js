@@ -104,10 +104,11 @@
     // comprobación que los trabajos y espera a que llegue a los finales de carrera, para que
     // ninguna otra orden la corte a medio camino.
     async home(maxMs = 15000) {
-      await this.waitFree(4000);
-      await this.sendPacketChecked(this.homeP.slice());
-      await sleep(300);
-      await this.waitFree(maxMs);
+      // como K40 Whisperer: la orden de casa tal cual, y sin preguntar a la placa mientras va
+      await this.waitFree(3000);
+      await this.lockRail(); await sleep(250);
+      await this.sendPacket(this.homeP.slice());
+      await sleep(8000);
     }
     // Pregunta a la placa hasta que dice que ha terminado (o pasa el tiempo máximo).
     async waitFree(maxMs) {

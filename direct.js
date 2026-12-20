@@ -125,7 +125,7 @@
           await D.usb.open(dev);
           const h = await D.usb.sayHello();
           if (h === null) throw new Error("La placa no responde. ¿Está encendido el láser?");
-          await D.usb.unlockRail(); D.lost = true;   // al conectar no se sabe dónde está el cabezal
+          D.lost = true;   // al conectar no se sabe dónde está el cabezal (ya NO se sueltan los motores al conectar, como K40 Whisperer)
           D.state = "idle"; D.message = "Conectado";
         } catch (e) {
           try { await D.usb.release(); } catch (_) {}
