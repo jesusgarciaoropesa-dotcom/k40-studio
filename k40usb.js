@@ -21,6 +21,7 @@
       const f70 = n => new Array(n).fill(70);
       this.unlockP = [166, 0, 73, 83, 50, 80].concat(f70(26), [166, 15]);
       this.homeP   = [166, 0, 73, 80, 80].concat(f70(27), [166, 228]);
+      this.lockP   = [166, 0, 73, 83, 49, 80].concat(f70(26), [166, 0]);   // bloquear motores (IS1P)
       this.estopP  = [166, 0, 73].concat(f70(29), [166, 130]);
       this.stopFlag = { v: false };   // lo pone la interfaz al pulsar PARAR
       this.onStatus = () => {};
@@ -118,6 +119,9 @@
         await sleep(80);
       }
     }
+    // Variantes para diagnosticar la vuelta a casa
+    async homeRaw()    { await this.sendPacket(this.homeP.slice()); }          // exactamente como K40 Whisperer
+    async lockRail()   { await this.sendPacket(this.lockP.slice()); }
     async eStop()      { await this.sendPacket(this.estopP.slice()); }
     async pauseToggle() { try { await this.sendData([80, 78], false); } catch (e) {} }
 

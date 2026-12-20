@@ -156,6 +156,19 @@
         return status();
       }
       case "/unlock": { needLaser(); needIdle(); needFree(); await D.usb.unlockRail(); D.lost = true; return status(); }
+      // Pruebas de casa: a = como Whisperer, b = repetida, c = bloquear motores y casa
+      case "/home/test": {
+        needLaser(); needIdle(); needFree();
+        D.busy = true; D.usb.stopFlag.v = false; D.message = "Probando casa (" + body.mode + ")…";
+        try {
+          if (body.mode === "c") { await D.usb.lockRail(); await sleep(400); }
+          await D.usb.homeRaw();
+          if (body.mode === "b") { await sleep(5000); await D.usb.homeRaw(); }
+          await sleep(body.mode === "b" ? 6000 : 9000);   // sin hablar con la placa mientras va a casa
+          D.x = D.y = 0; D.lost = false; D.message = "Prueba de casa terminada";
+        } finally { D.busy = false; }
+        return status();
+      }
       // El cabezal se ha movido a mano: no se mueve nada, solo se dice a la app dónde está.
       case "/setpos": {
         needLaser(); needIdle(); needFree();
