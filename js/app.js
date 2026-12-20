@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.10.0";
+  const VERSION = "2.11.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -286,6 +286,20 @@
         catch (e) { sv.outerHTML = "<span class='muted'>no disponible sin internet</span>"; }
       });
     });
+  }
+
+  // --- escala de grises de prueba: 11 tonos con los mismos ajustes que la foto ---
+  function addGrayTest(src, part) {
+    const W = 1100, H = 160, c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+    for (let i = 0; i <= 10; i++) { const v = Math.round(255 * (1 - i / 10)); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(i * 100, 0, 100, 110); }
+    g.fillStyle = "#000"; g.font = "bold 34px sans-serif"; g.textAlign = "center";
+    for (let i = 0; i <= 10; i++) g.fillText(i * 10 + "", i * 100 + 50, 150);
+    const id = uid(); SRC[id] = { data: c.toDataURL("image/png"), canvas: c, w: W, h: H };
+    const o = baseObj("image", "Escala de grises", 66, 66 * H / W);
+    o.parts.push({ layer: part.layer, kind: "img", src: id, img: Object.assign({}, part.img, { auto: false }) });
+    placeNew(o);
+    toast("Escala añadida con los mismos ajustes. Grábala en un trozo del mismo material: deberías distinguir bien los 11 tonos.");
   }
 
   // --- plantillas, QR y cajas ---
@@ -1105,7 +1119,12 @@
   }
   function imgPanel(p, i) {
     const s = p.img, sl = (k, label, min, max, st, v, unit) => `<label class="f"><span>${label} <b id="iv_${k}${i}">${v}${unit || ""}</b></span><input type="range" data-img="${k}" data-i="${i}" min="${min}" max="${max}" step="${st}" value="${v}"></label>`;
-    return `<details class="card mdet" data-det="detImg" ${LS.get("detImg", true) ? "open" : ""}><summary><h4>Ajustes de la imagen</h4></summary><button class="ghost" data-imgreset="${i}" style="min-height:34px;font-size:13px;align-self:flex-end">Restablecer</button>
+    return `<details class="card mdet" data-det="detImg" ${LS.get("detImg", true) ? "open" : ""}><summary><h4>Ajustes de la imagen</h4></summary>
+      <label class="f"><span>Preparar foto para</span><select data-imgpreset="${i}">${KR.PRESETS.map(q => `<option value="${q[0]}" ${(s.preset || "") === q[0] ? "selected" : ""}>${q[1]}</option>`).join("")}</select></label>
+      <p class="muted" style="margin:0;font-size:12px">Ajusta solo la foto al material. Luego graba la escala de grises de prueba para afinarla a tu láser.</p>
+      <div class="row"><button class="grow" data-graytest="${i}">+ Escala de grises de prueba</button><button class="ghost" data-imgreset="${i}">Restablecer</button></div>
+      <label class="f"><span>Tamaño del punto</span><select data-img="dotMm" data-i="${i}">${KR.DOTS.map(q => `<option value="${q[0]}" ${(+s.dotMm || 0) === q[0] ? "selected" : ""}>${q[1]}</option>`).join("")}</select></label>
+      <div class="g2"><label class="chk"><input type="checkbox" data-img="auto" data-i="${i}" ${s.auto ? "checked" : ""}> Niveles automáticos</label>${sl("white", "Proteger los claros", 0, 40, 1, s.white || 0, "%")}</div>
       <label class="f"><span>Tramado</span><select data-img="mode" data-i="${i}">${KR.MODES.map(m => `<option value="${m[0]}" ${s.mode === m[0] ? "selected" : ""}>${m[1]}</option>`).join("")}</select></label>
       ${sl("brightness", "Brillo", -100, 100, 1, s.brightness)}${sl("contrast", "Contraste", -100, 100, 1, s.contrast)}${sl("gamma", "Gamma", 0.3, 3, 0.05, s.gamma)}${sl("sharpen", "Nitidez", 0, 100, 1, s.sharpen)}
       ${s.mode === "threshold" ? sl("threshold", "Umbral", 1, 254, 1, s.threshold) : ""}${s.mode === "halftone" ? sl("dotSize", "Tamaño de punto", 0.6, 4, 0.1, s.dotSize) : ""}
@@ -1149,9 +1168,15 @@
     // imagen
     b.querySelectorAll("[data-img]").forEach(x => {
       const p = o.parts[+x.dataset.i], k = x.dataset.img;
-      const apply = () => { p.img[k] = x.type === "checkbox" ? x.checked : x.tagName === "SELECT" ? x.value : +x.value; const lab = $("iv_" + k + x.dataset.i); if (lab) lab.textContent = x.value; clearTimeout(fieldT); fieldT = setTimeout(draw, 60); };
+      const apply = () => { p.img[k] = x.type === "checkbox" ? x.checked : k === "dotMm" ? +x.value : x.tagName === "SELECT" ? x.value : +x.value; p.img.preset = ""; const lab = $("iv_" + k + x.dataset.i); if (lab) lab.textContent = x.value; clearTimeout(fieldT); fieldT = setTimeout(draw, 60); };
       x.oninput = apply; x.onchange = () => { apply(); commit(); if (k === "mode") renderPanel(); };
     });
+    b.querySelectorAll("[data-imgpreset]").forEach(x => x.onchange = () => {
+      const p = o.parts[+x.dataset.imgpreset], pr = KR.PRESETS.find(q => q[0] === x.value);
+      p.img = Object.assign(KR.defaults(), pr && pr[2] ? pr[2] : { mode: p.img.mode }, { preset: x.value }); p._pv = null; commit(); renderPanel(); draw();
+      if (pr && pr[2]) toast("Foto preparada para " + pr[1].toLowerCase() + ". Mira la vista realista.");
+    });
+    b.querySelectorAll("[data-graytest]").forEach(x => x.onclick = () => addGrayTest(o, o.parts[+x.dataset.graytest]));
     b.querySelectorAll("[data-imgreset]").forEach(x => x.onclick = () => { const p = o.parts[+x.dataset.imgreset]; p.img = Object.assign(KR.defaults(), { mode: p.img.mode }); commit(); renderPanel(); draw(); });
     // texto
     if (o.type === "text") {

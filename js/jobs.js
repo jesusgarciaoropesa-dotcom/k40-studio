@@ -53,7 +53,7 @@
         const s = srcs[part.src]; if (!s || !s.canvas) continue;
         const { gray, mask } = KR.sample(s.canvas, M, box, pw, ph, o.w0, o.h0);
         KR.adjust(gray, pw, ph, part.img);
-        const b = KR.dither(gray, pw, ph, part.img, mask, step / PX_MM);
+        const b = KR.dither(gray, pw, ph, part.img, mask, step / PX_MM, PX_MM);
         for (let i = 0; i < b.length; i++) if (b[i] === 0) bits[i] = 0;
       } else KR.fillPaths(KG.applyPaths(M, part.paths), box, pw, ph, bits);
     }

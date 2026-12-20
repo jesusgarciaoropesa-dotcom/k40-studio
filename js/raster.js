@@ -24,10 +24,33 @@
   };
   const BAYER8 = (() => { const m = [[0, 32, 8, 40, 2, 34, 10, 42], [48, 16, 56, 24, 50, 18, 58, 26], [12, 44, 4, 36, 14, 46, 6, 38], [60, 28, 52, 20, 62, 30, 54, 22], [3, 35, 11, 43, 1, 33, 9, 41], [51, 19, 59, 27, 49, 17, 57, 25], [15, 47, 7, 39, 13, 45, 5, 37], [63, 31, 55, 23, 61, 29, 53, 21]]; return m.map(r => r.map(v => (v + 0.5) * 4)); })();
 
-  R.defaults = () => ({ mode: "jarvis", brightness: 0, contrast: 0, gamma: 1, sharpen: 0, threshold: 128, invert: false, dotSize: 1 });
+  R.defaults = () => ({ mode: "jarvis", brightness: 0, contrast: 0, gamma: 1, sharpen: 0, threshold: 128, invert: false, dotSize: 1, auto: false, white: 0, dotMm: 0, preset: "" });
+  // Puntos de partida para fotos según el material. El láser quema algo más ancho que cada punto ("ganancia de punto"),
+  // sobre todo en DM: por eso se aclaran los medios tonos, se protegen los blancos y se trama con un punto más grande.
+  // Son valores orientativos: afínalos con la escala de grises de prueba.
+  R.PRESETS = [
+    ["", "Personalizado"],
+    ["mdf", "DM / MDF", { mode: "jarvis", auto: true, gamma: 1.8, contrast: 15, brightness: 0, sharpen: 45, white: 6, dotMm: 0.2 }],
+    ["ply", "Contrachapado o madera clara", { mode: "jarvis", auto: true, gamma: 1.5, contrast: 12, brightness: 0, sharpen: 40, white: 4, dotMm: 0.15 }],
+    ["dark", "Madera oscura", { mode: "stucki", auto: true, gamma: 1.4, contrast: 25, brightness: 0, sharpen: 40, white: 5, dotMm: 0.15 }],
+    ["leather", "Cuero", { mode: "jarvis", auto: true, gamma: 1.6, contrast: 10, brightness: 0, sharpen: 30, white: 5, dotMm: 0.2 }],
+    ["card", "Cartón o papel", { mode: "atkinson", auto: true, gamma: 1.7, contrast: 20, brightness: 0, sharpen: 30, white: 8, dotMm: 0.25 }],
+    ["slate", "Pizarra, vidrio o metal pintado (se invierte)", { mode: "stucki", auto: true, invert: true, gamma: 1.2, contrast: 20, brightness: 0, sharpen: 40, white: 0, dotMm: 0.15 }],
+  ];
+  R.DOTS = [[0, "Lo más fino (0,1 mm)"], [0.15, "0,15 mm"], [0.2, "0,2 mm · DM y cuero"], [0.25, "0,25 mm"], [0.3, "0,3 mm · grueso"]];
 
   // gris (Float32, 0..255) a partir de los píxeles RGBA; alfa 0 => fuera (mask=0)
   R.adjust = function (gray, w, h, s) {
+    if (s.auto) {   // niveles automáticos: estira del 1 % más oscuro al 1 % más claro
+      const hist = new Uint32Array(256); let n = 0;
+      for (let i = 0; i < gray.length; i++) { const v = gray[i]; if (v < 254.5) { hist[Math.max(0, Math.min(255, Math.round(v)))]++; n++; } }
+      if (n > 50) {
+        let lo = 0, hi = 255, acc = 0; const cut = n * 0.01;
+        for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc > cut) { lo = v; break; } }
+        acc = 0; for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > cut) { hi = v; break; } }
+        if (hi - lo > 10) for (let i = 0; i < gray.length; i++) { if (gray[i] < 254.5) gray[i] = Math.max(0, Math.min(255, (gray[i] - lo) * 255 / (hi - lo))); }
+      }
+    }
     const b = (s.brightness || 0) * 2.55, c = s.contrast || 0, f = (259 * (c + 255)) / (255 * (259 - c)), g = s.gamma || 1, inv = !!s.invert;
     const lut = new Float32Array(256);
     for (let v = 0; v < 256; v++) {
@@ -35,19 +58,33 @@
       x = 255 * Math.pow(x / 255, 1 / g);
       lut[v] = inv ? 255 - x : x;
     }
-    for (let i = 0; i < gray.length; i++) gray[i] = lut[Math.max(0, Math.min(255, Math.round(gray[i])))];
-    if (s.sharpen > 0) {
-      const k = s.sharpen / 100, src = gray.slice();
-      for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-        const i = y * w + x, blur = (src[i - 1] + src[i + 1] + src[i - w] + src[i + w]) / 4;
-        gray[i] = Math.min(255, Math.max(0, src[i] + k * 2 * (src[i] - blur)));
-      }
+    if (s.sharpen > 0) {   // máscara de enfoque con radio ~2 px (realza rasgos sin ruido)
+      const k = s.sharpen / 100 * 1.6, src = gray.slice(), tmp = new Float32Array(gray.length), bl = new Float32Array(gray.length), R2 = 2;
+      for (let y = 0; y < h; y++) { let acc = 0; for (let x = -R2; x <= R2; x++) acc += src[y * w + Math.min(w - 1, Math.max(0, x))]; for (let x = 0; x < w; x++) { tmp[y * w + x] = acc / (2 * R2 + 1); acc += src[y * w + Math.min(w - 1, x + R2 + 1)] - src[y * w + Math.max(0, x - R2)]; } }
+      for (let x = 0; x < w; x++) { let acc = 0; for (let y = -R2; y <= R2; y++) acc += tmp[Math.min(h - 1, Math.max(0, y)) * w + x]; for (let y = 0; y < h; y++) { bl[y * w + x] = acc / (2 * R2 + 1); acc += tmp[Math.min(h - 1, y + R2 + 1) * w + x] - tmp[Math.max(0, y - R2) * w + x]; } }
+      for (let i = 0; i < gray.length; i++) gray[i] = src[i] + k * (src[i] - bl[i]);
     }
+    const wt = 255 - (s.white || 0) * 2.55;   // proteger los claros: lo más claro no se quema
+    for (let i = 0; i < gray.length; i++) { let v = lut[Math.max(0, Math.min(255, Math.round(gray[i])))]; if (!inv && s.white && v >= wt) v = 255; gray[i] = v; }
     return gray;
   };
   // tramado: gray (se modifica), mask (Uint8 1 = dentro) -> Uint8 bits (0 = grabar)
-  R.dither = function (gray, w, h, s, mask, aspectY) {
-    const mode = s.mode || "jarvis", out = new Uint8Array(w * h).fill(255);
+  R.dither = function (gray, w, h, s, mask, aspectY, pxMm) {
+    const mode = s.mode || "jarvis";
+    // punto del láser más grande que el píxel: se trama a ese tamaño y luego se amplía (evita que los puntos se fundan)
+    if (s.dotMm && pxMm && s.dotMm > pxMm * 1.4 && mode !== "halftone" && mode !== "pass") {
+      const bx = Math.max(1, Math.round(s.dotMm / pxMm)), by = Math.max(1, Math.round(s.dotMm / (pxMm * (aspectY || 1))));
+      const W = Math.ceil(w / bx), H = Math.ceil(h / by), g2 = new Float32Array(W * H), m2 = mask ? new Uint8Array(W * H) : null;
+      for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) {
+        let sum = 0, n = 0, mi = 0;
+        for (let y = Y * by; y < Math.min(h, Y * by + by); y++) for (let x = X * bx; x < Math.min(w, X * bx + bx); x++) { const i = y * w + x; sum += gray[i]; n++; if (mask && mask[i]) mi++; }
+        g2[Y * W + X] = n ? sum / n : 255; if (m2) m2[Y * W + X] = mi * 2 >= n ? 1 : 0;
+      }
+      const b2 = R.dither(g2, W, H, Object.assign({}, s, { dotMm: 0 }), m2, 1, 0), out = new Uint8Array(w * h).fill(255);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if ((!mask || mask[i]) && b2[Math.floor(y / by) * W + Math.floor(x / bx)] === 0) out[i] = 0; }
+      return out;
+    }
+    const out = new Uint8Array(w * h).fill(255);
     const inM = i => !mask || mask[i];
     if (mode === "threshold" || mode === "pass") {
       const t = mode === "pass" ? 128 : (s.threshold || 128);
@@ -135,7 +172,7 @@
       const v = 0.299 * d.data[i * 4] + 0.587 * d.data[i * 4 + 1] + 0.114 * d.data[i * 4 + 2]; gray[i] = 255 - (255 - v) * a / 255;
     }
     R.adjust(gray, pw, ph, s);
-    const bits = R.dither(gray, pw, ph, s, mask, 1);
+    const bits = R.dither(gray, pw, ph, s, mask, 1, 1 / pxPerMm);
     const [r, gg, b] = color;
     for (let i = 0; i < pw * ph; i++) { const k = i * 4; d.data[k] = r; d.data[k + 1] = gg; d.data[k + 2] = b; d.data[k + 3] = bits[i] === 0 ? 255 : 0; }
     g.putImageData(d, 0, 0);
