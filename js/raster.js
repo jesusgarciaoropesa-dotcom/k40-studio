@@ -162,8 +162,9 @@
   };
 
   // Vista previa de una imagen ya tramada (color de la capa) para pintar en la mesa: canvas en la geometría natural
-  R.previewCanvas = function (src, s, w0, h0, color, pxPerMm) {
-    const pw = Math.max(2, Math.min(1400, Math.round(w0 * pxPerMm))), ph = Math.max(2, Math.min(1400, Math.round(h0 * pxPerMm)));
+  R.previewCanvas = function (src, s, w0, h0, color, pxPerMm, bg) {
+    const kk = Math.min(1, 1600 / Math.max(w0 * pxPerMm, h0 * pxPerMm)), ppm = pxPerMm * kk;
+    const pw = Math.max(2, Math.round(w0 * ppm)), ph = Math.max(2, Math.round(h0 * ppm));
     const c = document.createElement("canvas"); c.width = pw; c.height = ph;
     const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, pw, ph);
     const d = g.getImageData(0, 0, pw, ph), gray = new Float32Array(pw * ph), mask = new Uint8Array(pw * ph);
@@ -172,9 +173,14 @@
       const v = 0.299 * d.data[i * 4] + 0.587 * d.data[i * 4 + 1] + 0.114 * d.data[i * 4 + 2]; gray[i] = 255 - (255 - v) * a / 255;
     }
     R.adjust(gray, pw, ph, s);
-    const bits = R.dither(gray, pw, ph, s, mask, 1, 1 / pxPerMm);
+    const bits = R.dither(gray, pw, ph, s, mask, 1, 1 / ppm);
     const [r, gg, b] = color;
-    for (let i = 0; i < pw * ph; i++) { const k = i * 4; d.data[k] = r; d.data[k + 1] = gg; d.data[k + 2] = b; d.data[k + 3] = bits[i] === 0 ? 255 : 0; }
+    for (let i = 0; i < pw * ph; i++) {
+      const k = i * 4;
+      if (bits[i] === 0) { d.data[k] = r; d.data[k + 1] = gg; d.data[k + 2] = b; d.data[k + 3] = 255; }
+      else if (bg && mask[i]) { d.data[k] = bg[0]; d.data[k + 1] = bg[1]; d.data[k + 2] = bg[2]; d.data[k + 3] = 255; }   // material sin quemar
+      else d.data[k + 3] = 0;
+    }
     g.putImageData(d, 0, 0);
     return c;
   };

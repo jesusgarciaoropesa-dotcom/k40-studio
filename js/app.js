@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.12.0";
+  const VERSION = "2.12.1";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -820,13 +820,16 @@
   let raf = 0;
   function draw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); }
   const PREV_PX = 6; // píxeles por mm de las vistas previas de imagen
-  function imgPreview(o, part, color) {
-    const key = part.src + JSON.stringify(part.img) + color + o.w0 + "x" + o.h0;
+  // Vista previa de la foto tal y como se tramará: a la resolución real del grabado (0,1 mm), en positivo
+  // (puntos quemados oscuros sobre el material claro), para que se vea como quedará.
+  function imgPreview(o, part, color, real) {
+    const sc = o.w / o.w0, key = part.src + JSON.stringify(part.img) + color + o.w0 + "x" + o.h0 + "|" + r1(sc) + (real ? "r" : "");
     part._pv = part._pv || {};
+    if (part._pv.key !== key && part._pv.c && gest && gest.kind === "scale") return part._pv.c;   // mientras se estira, no se recalcula
     if (part._pv.key !== key) {
       const s = SRC[part.src]; if (!s) return null;
-      const px = clamp(PREV_PX * Math.max(1, o.w / o.w0), 2, 12);
-      part._pv = { key, c: KR.previewCanvas(s.canvas, part.img, o.w0, o.h0, KR.hexToRgb(color), px) };
+      const px = 10 * sc;   // 10 px por mm del grabado real
+      part._pv = { key, c: KR.previewCanvas(s.canvas, part.img, o.w0, o.h0, KR.hexToRgb(real ? BURN : "#2b1d12"), px, real ? null : [236, 226, 208]) };
     }
     return part._pv.c;
   }
@@ -856,8 +859,8 @@
         if (real && !L.on) continue;
         g.globalAlpha = L.on ? 1 : 0.28;
         if (part.kind === "img") {
-          const c = imgPreview(o, part, real ? BURN : L.color);
-          if (c) { g.imageSmoothingEnabled = real; if (real) g.globalAlpha = 0.9; g.drawImage(c, 0, 0, o.w0, o.h0); }
+          const c = imgPreview(o, part, L.color, real);
+          if (c) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; if (real) g.globalAlpha = 0.9; else g.globalAlpha *= L.on ? 1 : 0.5; g.drawImage(c, 0, 0, o.w0, o.h0); }
         } else {
           g.beginPath();
           for (const p of part.paths) { g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); if (L.mode === "raster") g.closePath(); }
