@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.7.0";
+  const VERSION = "2.7.1";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -99,6 +99,8 @@
     ];
   }
   let P = newProject(), SRC = {}, sel = null, tab = "obj", showPath = false, realView = false, BG = null;
+  let anchor = LS.get("anchor", 0);
+  const ANCHORS = ["Arriba a la izquierda", "Arriba al centro", "Arriba a la derecha", "Centro a la izquierda", "Centro", "Centro a la derecha", "Abajo a la izquierda", "Abajo al centro", "Abajo a la derecha"];
   function newProject() { return { id: uid(), name: "Sin título", layers: defaultLayers(), objects: [], created: Date.now() }; }
   const layerById = id => P.layers.find(l => l.id === id);
   const layerFor = mode => P.layers.find(l => l.mode === mode) || addLayer(mode);
@@ -800,6 +802,7 @@
     // puntos guardados (soportes fijos)
     for (const q of savedPts()) {
       const [px, py] = toScr(q.x, q.y); g.strokeStyle = "#5ac8fa"; g.fillStyle = "#5ac8fa"; g.lineWidth = 1.4;
+      if (snapPt && snapPt.q.id === q.id) { g.beginPath(); g.arc(px, py, 14, 0, 7); g.stroke(); }
       g.beginPath(); g.moveTo(px - 7, py); g.lineTo(px + 7, py); g.moveTo(px, py - 7); g.lineTo(px, py + 7); g.stroke();
       g.beginPath(); g.arc(px, py, 3, 0, 7); g.fill();
       g.font = "600 11px system-ui"; g.fillText(q.name, px + 7, py - 6);
@@ -908,6 +911,7 @@
   function endPointer(e) {
     pts.delete(e.pointerId);
     if (!gest) return;
+    if (gest.kind === "move" && snapPt && !pts.size) { toast(`En «${snapPt.q.name}» (${ANCHORS[snapPt.i].toLowerCase()})`); snapPt = null; }
     if (gest.kind === "pinch") { if (pts.size === 0) gest = null; else { const p = [...pts.values()][0]; gest = { kind: "pan", start: p, ox: view.ox, oy: view.oy, moved: true }; } return; }
     if (pts.size) return;
     const g = gest; gest = null; guides = [];
@@ -929,8 +933,17 @@
     const cand = [[bb.x, 0, "x", 0], [bb.x + bb.w / 2, W / 2, "x", W / 2], [bb.x + bb.w, W, "x", W], [bb.y, 0, "y", 0], [bb.y + bb.h / 2, H / 2, "y", H / 2], [bb.y + bb.h, H, "y", H]];
     let sx = null, sy = null;
     for (const [v, t, ax, gl] of cand) { if (Math.abs(v - t) < tol) { if (ax === "x" && sx === null) { sx = t - v; guides.push(["x", gl]); } if (ax === "y" && sy === null) { sy = t - v; guides.push(["y", gl]); } } }
+    // imán a los soportes guardados: cualquier esquina, centro de lado o el centro del diseño se pega al punto
+    snapPt = null;
+    const ptol = 14 / view.s; let best = null;
+    for (const q of savedPts()) for (let i = 0; i < 9; i++) {
+      const ax = bb.x + bb.w * (i % 3) / 2, ay = bb.y + bb.h * Math.floor(i / 3) / 2, d = Math.hypot(ax - q.x, ay - q.y);
+      if (d < ptol && (!best || d < best.d)) best = { d, dx: q.x - ax, dy: q.y - ay, q, i };
+    }
+    if (best) { o.x += best.dx; o.y += best.dy; guides = []; snapPt = best; return; }
     if (sx !== null) o.x += sx; if (sy !== null) o.y += sy;
   }
+  let snapPt = null;
 
   // ======================================================== panel ====
   function setTab(t) { tab = t; document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t)); $("panel").classList.remove("min"); renderPanel(); }
@@ -1033,6 +1046,15 @@
       if (hasPaths && ["path", "shape", "svg", "dxf", "image"].includes(o.type) && !editing) tools.push(`<button class="grow" data-o="nodes">✎ Editar puntos</button>`);
       if (tools.length) h += `<div class="card"><h4>Herramientas</h4><div class="row" style="flex-wrap:wrap">${tools.join("")}</div></div>`;
     }
+    {
+      const pl = savedPts();
+      h += `<div class="card"><h4>Llevar a un soporte</h4>${pl.length ? `
+        <div style="display:flex;gap:12px;align-items:center"><div class="anchor">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<button data-oan="${i}" class="${i === anchor ? "on" : ""}" aria-label="${ANCHORS[i]}" title="${ANCHORS[i]}"><i></i></button>`).join("")}</div>
+          <div class="muted" style="font-size:13px">Punto del diseño que va en el soporte:<br><b style="color:var(--text)">${ANCHORS[anchor]}</b></div></div>
+        <div class="row" style="flex-wrap:wrap">${pl.map(q => `<button class="grow" data-tosup="${q.id}">→ ${esc(q.name)}</button>`).join("")}</div>
+        <p class="muted" style="margin:0;font-size:12px">También puedes arrastrar el diseño: al acercarlo a la cruz azul de un soporte se queda pegado.</p>`
+        : `<p class="muted" style="margin:0;font-size:13px">Primero guarda tus soportes en <b>Máquina → Puntos guardados</b>. Luego aquí los llevas con un toque.</p><button data-gomach>Ir a Puntos guardados</button>`}</div>`;
+    }
     if (o.type === "test") h += testPanel(o);
     else {
       h += `<div class="card"><h4>Qué hace el láser</h4>`;
@@ -1107,6 +1129,9 @@
       const spi = $("txtSp"); spi.oninput = async () => { o.text.spacing = +spi.value || 0; clearTimeout(tt); tt = setTimeout(re, 150); }; spi.onchange = () => setTimeout(commit, 300);
       b.querySelectorAll("[data-al]").forEach(x => x.onclick = async () => { o.text.align = x.dataset.al; await re(); commit(); renderPanel(); });
     }
+    b.querySelectorAll("[data-oan]").forEach(x => x.onclick = () => { anchor = +x.dataset.oan; LS.set("anchor", anchor); renderPanel(); });
+    b.querySelectorAll("[data-tosup]").forEach(x => x.onclick = () => { const q = savedPts().find(z => z.id === x.dataset.tosup); if (q) placeAtPoint(q); });
+    const gm = b.querySelector("[data-gomach]"); if (gm) gm.onclick = () => setTab("machine");
     b.querySelectorAll("[data-trace]").forEach(x => x.onclick = () => traceDialog(o, +x.dataset.trace));
     if (o.type === "tpl") {
       let tt = null; const t = o.tpl;
@@ -1244,8 +1269,7 @@
   }
 
   // ---- Máquina ----
-  let jogStep = LS.get("jog", 10), anchor = LS.get("anchor", 0);
-  const ANCHORS = ["Arriba a la izquierda", "Arriba al centro", "Arriba a la derecha", "Centro a la izquierda", "Centro", "Centro a la derecha", "Abajo a la izquierda", "Abajo al centro", "Abajo a la derecha"];
+  let jogStep = LS.get("jog", 10);
   // ---- puntos guardados: posiciones fijas de la mesa (soportes, plantillas de sujeción...) ----
   const savedPts = () => LS.get("points", []);
   const setPts = l => { LS.set("points", l); draw(); };
