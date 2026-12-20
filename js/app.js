@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.8.3";
+  const VERSION = "2.9.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -1347,41 +1347,55 @@
   }
   function machinePanel() {
     const off = S.state === "disconnected" || S.state === "error";
-    const cfg = MODE === "usb" ? K40Direct.getConfig() : null;
-    return `<div class="card"><h4>Estado<span class="sp"></span><span class="mono" id="mPos" style="text-transform:none;letter-spacing:0;color:var(--text)"></span></h4>
-        <div class="muted" id="mMsg" style="font-size:13px"></div>
-        <button class="${off ? "primary" : ""}" data-m="conn">${off ? "Conectar el láser" : "Desconectar"}</button>
-        <p class="muted" style="margin:0;font-size:12px">Modo: ${MODE === "usb" ? "USB directo (esta tablet o este navegador)" : "servidor del PC"}</p></div>
-      <div class="card"><h4>Mover el cabezal</h4>
-        <div class="chips">${[0.1, 1, 5, 10, 50].map(v => `<button data-js="${v}" class="${v === jogStep ? "on" : ""}">${String(v).replace(".", ",")} mm</button>`).join("")}</div>
-        <div class="pad"><span></span><button data-j="0,-1" aria-label="Arriba">▲</button><span></span><button data-j="-1,0" aria-label="Izquierda">◀</button><button data-m="home" aria-label="Origen" title="Ir al origen">⌂</button><button data-j="1,0" aria-label="Derecha">▶</button><span></span><button data-j="0,1" aria-label="Abajo">▼</button><span></span></div>
-        <div class="row"><button class="grow" data-m="toSel" ${selObj() ? "" : "disabled"}>Ir a la selección</button><button class="grow" data-m="unlock">Soltar motores</button></div>
-        <p class="muted" style="margin:0;font-size:12px">«Soltar motores» deja mover el cabezal a mano. El origen (⌂) es la esquina de arriba a la izquierda.</p></div>
-      <div class="card"><h4>Grabar donde está el cabezal</h4>
-        <p class="muted" style="margin:0;font-size:13px">Pon la pieza, lleva el cabezal con las flechas a una esquina o al centro de la pieza y elige qué punto del diseño va ahí.</p>
-        <div style="display:flex;gap:14px;align-items:center"><div class="anchor">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<button data-an="${i}" class="${i === anchor ? "on" : ""}" aria-label="${ANCHORS[i]}" title="${ANCHORS[i]}"><i></i></button>`).join("")}</div>
-          <div class="muted" style="font-size:13px">Punto del diseño:<br><b style="color:var(--text)">${ANCHORS[anchor]}</b></div></div>
-        ${S.lost ? `<div class="warnbox" style="font-size:13px">El cabezal se ha soltado o movido a mano. Ponlo donde quieras y pulsa el botón: el punto elegido del diseño empezará justo ahí.</div>` : ""}
-        <button class="primary" data-m="place" ${off || !P.objects.some(o => !o.hidden) ? "disabled" : ""}>${S.lost ? "El cabezal está aquí: empezar en este punto" : "Colocar " + (selObj() ? "«" + esc(selObj().name) + "»" : "todo el diseño") + " aquí"}</button>
-        <p class="muted" style="margin:0;font-size:12px">Puedes llevarlo a mano con «Soltar motores» o con las flechas. Después pulsa Marco para comprobarlo antes de grabar.</p></div>
-      ${MODE === "usb" ? `<div class="card"><h4>Fijar la esquina a mano</h4>
-        <p class="muted" style="margin:0;font-size:13px">Si ⌂ no llega a la esquina: pulsa «Soltar motores», lleva el cabezal a mano hasta los topes de arriba a la izquierda y pulsa este botón. La app tomará ese punto como 0,0, igual que si hubiera ido a casa.</p>
-        <button data-m="zero" ${off ? "disabled" : ""}>Este punto es la esquina (0,0)</button></div>` : ""}
-      <div class="card"><h4>Puntos guardados</h4>
-        <p class="muted" style="margin:0;font-size:13px">Para soportes fijos en la mesa: guarda su posición una vez y luego lleva el cabezal o coloca el diseño ahí con un toque. Usa el punto de la cuadrícula de arriba (esquina, centro...).</p>
-        ${savedPts().length ? savedPts().map(q => `<div class="ptrow"><div class="grow"><b>${esc(q.name)}</b><br><small class="muted">X ${r1(q.x)} · Y ${r1(q.y)}</small></div>
-          <button data-pt="go" data-id="${q.id}" ${off ? "disabled" : ""}>Ir</button><button data-pt="place" data-id="${q.id}">Colocar aquí</button><button data-pt="edit" data-id="${q.id}" title="Cambiar">✎</button><button data-pt="del" data-id="${q.id}" class="danger" title="Borrar">✕</button></div>`).join("") : `<div class="empty" style="padding:8px">Aún no hay puntos.</div>`}
-        <button data-pt="new">+ Guardar un punto</button></div>
-      <div class="card"><h4>Mesa</h4>${cfg ? `<div class="g2">${num("mW", "Ancho (mm)", cfg.bed_w, 'min="50"')}${num("mH", "Alto (mm)", cfg.bed_h, 'min="50"')}</div>
+    const cfg = MODE === "usb" ? K40Direct.getConfig() : null, pts = savedPts(), pSel = pts.find(q => q.id === LS.get("ptSel", "")) || pts[0];
+    const hasDesign = P.objects.some(o => !o.hidden);
+    const dis = off ? "disabled" : "";
+    return `<div class="card mando">
+        <div class="mhead"><div><div class="mpos mono" id="mPos"></div><div class="muted" id="mMsg" style="font-size:12px"></div></div>
+          <button class="${off ? "primary" : ""}" data-m="conn">${off ? "Conectar" : "Desconectar"}</button></div>
+        <div class="mgrid">
+          <div class="pad"><span></span><button data-j="0,-1" aria-label="Arriba" ${dis}>▲</button><span></span><button data-j="-1,0" aria-label="Izquierda" ${dis}>◀</button><button data-m="home" aria-label="Ir a casa" title="Ir a casa (esquina de arriba a la izquierda)" ${dis}>⌂</button><button data-j="1,0" aria-label="Derecha" ${dis}>▶</button><span></span><button data-j="0,1" aria-label="Abajo" ${dis}>▼</button><span></span></div>
+          <div class="mside">
+            <div class="chips">${[0.1, 1, 5, 10, 50].map(v => `<button data-js="${v}" class="${v === jogStep ? "on" : ""}">${String(v).replace(".", ",")}</button>`).join("")}<span class="muted" style="align-self:center;font-size:12px">mm</span></div>
+            <div class="mbtns">
+              <button data-m="unlock" ${dis}>Soltar motores</button>
+              <button data-m="toSel" ${selObj() && !off ? "" : "disabled"}>Ir a la selección</button>
+              ${MODE === "usb" ? `<button data-m="zero" ${dis} title="Lleva el cabezal a mano hasta los topes y pulsa">Aquí es 0,0</button>` : ""}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card"><h4>Colocar el diseño</h4>
+        <div class="mplace">
+          <div><div class="anchor sm">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<button data-an="${i}" class="${i === anchor ? "on" : ""}" aria-label="${ANCHORS[i]}" title="${ANCHORS[i]}"><i></i></button>`).join("")}</div>
+            <div class="muted" style="font-size:11px;margin-top:4px;text-align:center">${ANCHORS[anchor]}</div></div>
+          <div class="mplace-r">
+            <button class="primary" data-m="place" ${off || !hasDesign ? "disabled" : ""}>${S.lost ? "El cabezal está aquí" : "Al cabezal"}</button>
+            ${pts.length ? `<div class="row"><select id="ptSel" class="grow">${pts.map(q => `<option value="${q.id}" ${pSel && q.id === pSel.id ? "selected" : ""}>${esc(q.name)} · ${r1(q.x)}, ${r1(q.y)}</option>`).join("")}</select></div>
+            <div class="row"><button class="grow" data-pt="place" ${hasDesign ? "" : "disabled"}>Al soporte</button><button class="grow" data-pt="go" ${dis}>Ir al soporte</button></div>` : `<p class="muted" style="margin:0;font-size:12px">Guarda tus soportes fijos abajo para llevar el diseño a ellos con un toque.</p>`}
+          </div>
+        </div>
+        ${S.lost && !off ? `<p class="warnbox" style="margin:0;font-size:12px">Cabezal suelto o movido a mano: ponlo donde empiece el diseño y pulsa «El cabezal está aquí», o pulsa ⌂.</p>` : ""}
+      </div>
+      <details class="card mdet" ${LS.get("detPts", false) ? "open" : ""} data-det="detPts"><summary><h4>Soportes guardados (${pts.length})</h4></summary>
+        ${pts.map(q => `<div class="ptrow"><div class="grow"><b>${esc(q.name)}</b> <small class="muted">X ${r1(q.x)} · Y ${r1(q.y)}</small></div>
+          <button data-pt="edit" data-id="${q.id}" title="Cambiar">✎</button><button data-pt="del" data-id="${q.id}" class="danger" title="Borrar">✕</button></div>`).join("")}
+        <button data-pt="new">+ Guardar un soporte</button>
+        <p class="muted" style="margin:0;font-size:12px">Pulsa ⌂, lleva el cabezal al soporte y guárdalo. Se ven como cruces azules en la mesa.</p></details>
+      <details class="card mdet" ${LS.get("detCfg", false) ? "open" : ""} data-det="detCfg"><summary><h4>Ajustes de la máquina</h4></summary>
+        ${cfg ? `<div class="g2">${num("mW", "Ancho mesa (mm)", cfg.bed_w, 'min="50"')}${num("mH", "Alto mesa (mm)", cfg.bed_h, 'min="50"')}</div>
         <label class="f"><span>Placa</span><select id="mB"><option value="LASER-M2" ${cfg.board === "LASER-M2" ? "selected" : ""}>M2 Nano (la habitual del K40)</option><option value="LASER-M3" ${cfg.board === "LASER-M3" ? "selected" : ""}>M3 Nano</option></select></label>`
         : `<p class="muted" style="margin:0;font-size:13px">Mesa de ${bedW()} × ${bedH()} mm (la decide el servidor del PC).</p>`}
-        <label class="f"><span>Velocidad del marco (mm/s)</span><input id="mF" type="number" value="${LS.get("frameSpeed", 40)}" min="5" max="200"></label></div>`;
+        <label class="f"><span>Velocidad del marco (mm/s)</span><input id="mF" type="number" value="${LS.get("frameSpeed", 40)}" min="5" max="200"></label>
+        <p class="muted" style="margin:0;font-size:12px">Modo: ${MODE === "usb" ? "USB directo" : "servidor del PC"}. ⌂ va a la esquina de arriba a la izquierda. «Aquí es 0,0» sirve si ⌂ no llegara a los topes.</p></details>`;
   }
-  function updateMachineLive() { const p = $("mPos"); if (p) p.textContent = S.state === "disconnected" ? "" : S.lost ? "posición sin fijar" : `X ${S.x_mm.toFixed(1)} · Y ${S.y_mm.toFixed(1)}`; const m = $("mMsg"); if (m) m.textContent = (LABEL[S.state] || "") + (S.message && S.state !== "idle" ? " · " + S.message : "") + (S.progress && S.state === "running" ? " · " + S.progress : ""); }
+  function updateMachineLive() { const p = $("mPos"); if (p) p.textContent = S.state === "disconnected" ? "Sin conectar" : S.lost ? "Posición sin fijar" : `X ${S.x_mm.toFixed(1)}   Y ${S.y_mm.toFixed(1)}`; const m = $("mMsg"); if (m) m.textContent = (LABEL[S.state] || "") + (S.message && S.state !== "idle" ? " · " + S.message : "") + (S.progress && S.state === "running" ? " · " + S.progress : ""); }
   function bindMachine() {
     const b = $("pbody"); updateMachineLive();
+    b.querySelectorAll("details[data-det]").forEach(d => d.ontoggle = () => LS.set(d.dataset.det, d.open));
+    const ps = $("ptSel"); if (ps) ps.onchange = () => LS.set("ptSel", ps.value);
     b.querySelectorAll("[data-pt]").forEach(x => x.onclick = () => {
-      const a = x.dataset.pt, q = savedPts().find(z => z.id === x.dataset.id);
+      const a = x.dataset.pt, q = savedPts().find(z => z.id === (x.dataset.id || (ps && ps.value)));
       if (a === "new") pointDialog(null);
       else if (a === "go") gotoPoint(q);
       else if (a === "place") placeAtPoint(q);
@@ -1394,7 +1408,7 @@
     b.querySelectorAll("[data-m]").forEach(x => x.onclick = () => {
       const m = x.dataset.m;
       if (m === "conn") connectToggle();
-      else if (m === "home") act(() => api("/home", {})).then(r => { if (r) S = r; renderPanel(); });
+      else if (m === "home") act(() => api("/home", {})).then(r => { if (r) { S = r; updateMachineLive(); draw(); } });
       else if (m === "unlock") act(() => api("/unlock", {})).then(r => { if (!r) return; S = r; renderPanel(); toast("Motores sueltos: mueve el cabezal a mano y luego pulsa «El cabezal está aquí»."); });
       else if (m === "place") placeAtHead();
       else if (m === "zero") act(() => api("/setpos", { x_mm: 0, y_mm: 0 })).then(r => { if (r) { S = r; renderPanel(); draw(); toast("Listo: ese punto es ahora la esquina 0,0"); } });

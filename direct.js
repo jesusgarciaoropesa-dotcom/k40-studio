@@ -149,24 +149,13 @@
       }
       case "/home": {
         needLaser(); needIdle(); needFree();
-        D.busy = true; D.usb.stopFlag.v = false; const prev = D.message; D.message = "Yendo a casa…";
-        try { await D.usb.home(); D.x = D.y = 0; D.lost = !!D.usb.stopFlag.v; D.message = D.usb.stopFlag.v ? "Parado por el usuario" : "En casa (0,0)"; }
-        catch (e) { D.message = prev; throw e; }
-        finally { D.busy = false; }
-        return status();
-      }
-      case "/unlock": { needLaser(); needIdle(); needFree(); await D.usb.unlockRail(); D.lost = true; return status(); }
-      // Pruebas de casa: a = como Whisperer, b = repetida, c = bloquear motores y casa
-      case "/home/test": {
-        needLaser(); needIdle(); needFree();
-        D.busy = true; D.usb.stopFlag.v = false; D.message = "Probando casa (" + body.mode + ")…";
-        try {
-          if (body.mode === "c") { await D.usb.lockRail(); await sleep(400); }
-          await D.usb.homeRaw();
-          if (body.mode === "b") { await sleep(5000); await D.usb.homeRaw(); }
-          await sleep(body.mode === "b" ? 6000 : 9000);   // sin hablar con la placa mientras va a casa
-          D.x = D.y = 0; D.lost = false; D.message = "Prueba de casa terminada";
-        } finally { D.busy = false; }
+        D.usb.stopFlag.v = false;
+        // tiempo aproximado hasta los topes (la placa va a ~60 mm/s); mientras tanto, las órdenes esperan en la placa
+        const far = D.lost ? Math.max(D.cfg.bed_w, D.cfg.bed_h) : Math.max(D.x, D.y);
+        await D.usb.home(); D.x = D.y = 0; D.lost = false;
+        D.message = "Yendo a casa…"; clearTimeout(D.homeT);
+        D.homeT = setTimeout(() => { if (D.message === "Yendo a casa…") D.message = "En casa (0,0)"; }, Math.min(9000, 800 + far / 60 * 1000));
+        D.busy = true; setTimeout(() => { D.busy = false; }, 700);   // solo evita una doble pulsación
         return status();
       }
       // El cabezal se ha movido a mano: no se mueve nada, solo se dice a la app dónde está.

@@ -103,12 +103,10 @@
     // Casa: espera a que la placa termine lo que tenga en marcha, manda la orden con la misma
     // comprobación que los trabajos y espera a que llegue a los finales de carrera, para que
     // ninguna otra orden la corte a medio camino.
-    async home(maxMs = 15000) {
-      // como K40 Whisperer: la orden de casa tal cual, y sin preguntar a la placa mientras va
-      await this.waitFree(3000);
-      await this.lockRail(); await sleep(250);
+    async home() {
+      // como K40 Whisperer: bloquea motores y manda la orden de casa al momento, sin esperas
+      await this.lockRail();
       await this.sendPacket(this.homeP.slice());
-      await sleep(8000);
     }
     // Pregunta a la placa hasta que dice que ha terminado (o pasa el tiempo máximo).
     async waitFree(maxMs) {
