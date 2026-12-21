@@ -1,0 +1,16 @@
+PACK DE NAVIDAD PARA K40 STUDIO (22-12-2026) — diseños propios, libres para vender lo que grabes.
+
+Cómo usarlos: en K40 Studio, Archivo > abrir el SVG. Se cargan ya a su tamaño real en mm.
+  ROJO = corte · AZUL = línea grabada · NEGRO = grabado de imagen.
+
+00-hoja-completa-300x200  Todas las piezas juntas para aprovechar una plancha de 300x200 mm.
+01-bola-copos-nombre      Bola de 72 mm con copos. Escribe el nombre con la herramienta de texto entre las dos líneas azules.
+02-arbol-colgante         Árbol con bolitas y guirnaldas.
+03-estrella               Estrella de 5 puntas con estrella interior.
+04-copo-calado            Copo de nieve solo de corte (queda muy bien en metacrilato o DM de 3 mm).
+05-posavasos-copo         Posavasos de 94 mm (DM o contrachapado de 3-4 mm).
+06-etiqueta-regalo        Etiqueta con acebo; escribe el nombre sobre la línea.
+07-casita-jengibre        Casita con ventanas y puerta caladas.
+
+Antes de la tanda buena, haz una prueba en un retal del mismo material para ajustar potencia y velocidad.
+Orden recomendado: primero grabados (negro y azul) y al final el corte (rojo), para que la pieza no se mueva.
