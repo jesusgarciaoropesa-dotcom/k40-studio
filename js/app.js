@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.30.0";
+  const VERSION = "2.31.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -518,6 +518,145 @@
     o.fixed = true; placeNew(o);
     toast("Mapa en la mesa");
   }
+  // --- plantilla para piezas compradas: huecos para encajar piezas en blanco y grabarlas todas alineadas ---
+  async function jigDialog() {
+    const so = selObj(), c = LS.get("jig", { shape: "circle", d: 50, w: 60, h: 30, r: 4, gap: 6, cols: 0, rows: 0, clear: 0.4, margin: 8, copies: true });
+    const v = await dialog("Plantilla para piezas compradas", `<p class="muted" style="margin:0 0 8px;font-size:13px">Cortas una plancha con huecos del tamaño de tus piezas en blanco. Sin moverla, encajas las piezas y grabas todas a la vez.</p>
+      <label class="f"><span>Forma de la pieza en blanco</span><select id="jgS"><option value="circle">Redonda</option><option value="rect">Rectangular</option>${so ? `<option value="sel">Como «${esc(so.name)}» (su contorno)</option>` : ""}</select></label>
+      <div class="g3">${num("jgD", "Diámetro (mm)", c.d, 'min="5" max="190"')}${num("jgW", "Ancho (mm)", c.w, 'min="5" max="290"')}${num("jgH", "Alto (mm)", c.h, 'min="5" max="190"')}</div>
+      <div class="g3">${num("jgR", "Radio de las esquinas (mm)", c.r, 'min="0" max="40"')}${num("jgC", "Holgura del hueco (mm)", c.clear, 'step="0.1" min="0" max="3"')}${num("jgG", "Separación (mm)", c.gap, 'min="2" max="40"')}</div>
+      <div class="g3">${num("jgX", "Columnas (0 = las que quepan)", c.cols, 'min="0" max="30"')}${num("jgY", "Filas (0 = las que quepan)", c.rows, 'min="0" max="30"')}${num("jgM", "Margen de la plancha (mm)", c.margin, 'min="3" max="30"')}</div>
+      ${so ? `<label class="chk"><input type="checkbox" id="jgK" ${c.copies ? "checked" : ""}> Poner una copia de «${esc(so.name)}» centrada en cada hueco</label>` : ""}`,
+      [{ label: "Cancelar", value: null }, { label: "Crear", cls: "primary", value: () => ({ shape: $("jgS").value, d: +$("jgD").value || 50, w: +$("jgW").value || 60, h: +$("jgH").value || 30, r: Math.max(0, +$("jgR").value || 0), clear: Math.max(0, +$("jgC").value || 0), gap: Math.max(2, +$("jgG").value || 6), cols: Math.max(0, Math.round(+$("jgX").value || 0)), rows: Math.max(0, Math.round(+$("jgY").value || 0)), margin: Math.max(3, +$("jgM").value || 8), copies: !!($("jgK") && $("jgK").checked) }) }],
+      b => { b.querySelector("#jgS").value = c.shape === "sel" && !so ? "circle" : c.shape; });
+    if (!v) return; LS.set("jig", v);
+    // contorno de un hueco (centrado en 0,0)
+    let hole;
+    const C = ClipperLib, S = 1000, toC = ps => ps.map(p => p.map(q => ({ X: Math.round(q[0] * S), Y: Math.round(q[1] * S) }))), fromC = ps => ps.map(p => { const r = p.map(q => [q.X / S, q.Y / S]); r.push(r[0].slice()); return r; });
+    if (v.shape === "circle") hole = frEll(0, 0, v.d / 2 + v.clear, v.d / 2 + v.clear);
+    else if (v.shape === "rect") hole = frRect(-v.w / 2 - v.clear, -v.h / 2 - v.clear, v.w / 2 + v.clear, v.h / 2 + v.clear, v.r ? v.r + v.clear : 0);
+    else {
+      const cp = so.parts.find(pt => pt.cls === "cut" && pt.paths.length) || so.parts.find(pt => pt.paths && pt.paths.length);
+      if (!cp) { toast("Ese diseño no tiene contorno; elige redonda o rectangular", true); return; }
+      const g = KG.applyPaths(KG.matrix(so), cp.paths), outer = g.reduce((a, b2) => Math.abs(KG.area(b2)) > Math.abs(KG.area(a)) ? b2 : a), bb = KG.bbox([outer]);
+      const co = new C.ClipperOffset(2, 0.25 * S), out = new C.Paths(); co.AddPaths(toC([outer.map(q => [q[0] - bb.x - bb.w / 2, q[1] - bb.y - bb.h / 2])]), C.JoinType.jtRound, C.EndType.etClosedPolygon); co.Execute(out, v.clear * S);
+      hole = fromC(out)[0];
+    }
+    const hb = KG.bbox([hole]), cw = hb.w + v.gap, chh = hb.h + v.gap;
+    const maxC = Math.floor((bedW() - 2 * v.margin + v.gap) / cw), maxR = Math.floor((bedH() - 2 * v.margin + v.gap) / chh);
+    const cols = Math.min(v.cols || maxC, maxC), rows = Math.min(v.rows || maxR, maxR);
+    if (cols < 1 || rows < 1) { toast("No cabe ningún hueco en la mesa", true); return; }
+    const PW = cols * cw - v.gap + 2 * v.margin, PH = rows * chh - v.gap + 2 * v.margin, cut = [[[0, 0], [PW, 0], [PW, PH], [0, PH], [0, 0]]], centers = [];
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const x = v.margin + i * cw + hb.w / 2, y = v.margin + j * chh + hb.h / 2; centers.push([x, y]); cut.push(hole.map(q => [q[0] + x, q[1] + y])); }
+    let L = P.layers.find(l => l.mode === "cut" && l.jig); if (!L) { L = addLayer("cut"); L.name = "Corte de la plantilla"; L.jig = true; }
+    const o = baseObj("path", `Plantilla ${cols}×${rows}`, PW, PH); o.parts.push({ layer: L.id, kind: "paths", paths: cut, cls: "cut" }); o.fixed = true; o.x = 0; o.y = 0; o.jigCenters = centers;
+    P.objects.push(o);
+    if (so && v.copies) {
+      const sb = KG.objBox(so), base = JSON.stringify(so, replacer), x0 = so.x, y0 = so.y;
+      centers.forEach(([x, y], k) => { const cpo = k === 0 ? so : Object.assign(JSON.parse(base), { id: uid() }); cpo.x = x0 + x - (sb.x + sb.w / 2); cpo.y = y0 + y - (sb.y + sb.h / 2); if (k) P.objects.push(cpo); });
+    }
+    sel = o.id; commit(); renderPanel(); draw();
+    await dialog("Cómo usar la plantilla", `<ol style="margin:0;padding-left:20px;font-size:14px"><li>Pon una plancha de DM o cartón en la esquina de la mesa.</li><li>En Capas, corta <b>solo</b> la capa «Corte de la plantilla» (▶ Solo esta capa).</li><li><b>No muevas la plancha.</b> Saca los recortes, encaja tus piezas en blanco en los huecos.</li><li>Apaga la capa «Corte de la plantilla» y pulsa Iniciar para grabar todas.</li></ol>`, [{ label: "Entendido", cls: "primary", value: null }]);
+  }
+  // --- alinear y repartir varios diseños ---
+  async function alignDialog() {
+    const objs = P.objects.filter(o => !o.hidden);
+    if (objs.length < 2) { toast("Necesitas al menos dos diseños en la mesa", true); return; }
+    const v = await dialog("Alinear y repartir", `<p class="muted" style="margin:0 0 6px;font-size:13px">Marca los diseños que quieres mover.</p>
+      <div class="catlist">${objs.map((o, i) => `<label class="catrow"><input type="checkbox" data-al="${i}" ${o.id === sel || !sel ? "checked" : "checked"}><span class="grow">${esc(o.name)}</span><small class="muted">${r1(o.w)}×${r1(o.h)}</small></label>`).join("")}</div>
+      <div class="seg" style="margin-top:8px" id="alH"><button data-v="">—</button><button data-v="l">⇤ Izquierda</button><button data-v="c">↔ Centro</button><button data-v="r">Derecha ⇥</button></div>
+      <div class="seg" style="margin-top:6px" id="alV"><button data-v="">—</button><button data-v="t">⤒ Arriba</button><button data-v="m">↕ Medio</button><button data-v="b">Abajo ⤓</button></div>
+      <div class="seg" style="margin-top:6px" id="alD"><button data-v="">Sin repartir</button><button data-v="h">Repartir a lo ancho</button><button data-v="v">Repartir a lo alto</button></div>
+      <div class="g2" style="margin-top:6px">${num("alG", "Separación al repartir (mm, vacío = igual entre extremos)", "", 'step="0.5" min="0"')}<label class="f"><span>Respecto a</span><select id="alR"><option value="sel">Los diseños marcados</option><option value="bed">La mesa</option></select></label></div>`,
+      [{ label: "Cancelar", value: null }, { label: "Aplicar", cls: "primary", value: () => ({ pick: [...document.querySelectorAll("[data-al]")].map(x => x.checked), h: (document.querySelector("#alH .on") || {}).dataset?.v || "", vv: (document.querySelector("#alV .on") || {}).dataset?.v || "", d: (document.querySelector("#alD .on") || {}).dataset?.v || "", gap: $("alG").value === "" ? null : Math.max(0, +$("alG").value), rel: $("alR").value }) }],
+      b => b.querySelectorAll(".seg").forEach(g => { const bs = g.querySelectorAll("button"); bs[0].classList.add("on"); bs.forEach(x => x.onclick = e => { e.preventDefault(); bs.forEach(y => y.classList.toggle("on", y === x)); }); }));
+    if (!v) return;
+    const sel2 = objs.filter((o, i) => v.pick[i]); if (sel2.length < 1) return;
+    let ref = null; for (const o of sel2) ref = KG.unionBox(ref, KG.objBox(o));
+    if (v.rel === "bed") ref = { x: 0, y: 0, w: bedW(), h: bedH() };
+    const mv = (o, dx, dy) => { o.x += dx; o.y += dy; };
+    for (const o of sel2) {
+      const b = KG.objBox(o);
+      if (v.h === "l") mv(o, ref.x - b.x, 0); if (v.h === "c") mv(o, ref.x + ref.w / 2 - (b.x + b.w / 2), 0); if (v.h === "r") mv(o, ref.x + ref.w - (b.x + b.w), 0);
+      if (v.vv === "t") mv(o, 0, ref.y - b.y); if (v.vv === "m") mv(o, 0, ref.y + ref.h / 2 - (b.y + b.h / 2)); if (v.vv === "b") mv(o, 0, ref.y + ref.h - (b.y + b.h));
+    }
+    if (v.d && sel2.length > 1) {
+      const H = v.d === "h", arr = sel2.map(o => ({ o, b: KG.objBox(o) })).sort((a, b2) => H ? a.b.x - b2.b.x : a.b.y - b2.b.y);
+      const total = arr.reduce((s2, it) => s2 + (H ? it.b.w : it.b.h), 0);
+      let gap = v.gap, start = H ? arr[0].b.x : arr[0].b.y;
+      if (gap === null) { const span = H ? (arr[arr.length - 1].b.x + arr[arr.length - 1].b.w - start) : (arr[arr.length - 1].b.y + arr[arr.length - 1].b.h - start); gap = (span - total) / (arr.length - 1); }
+      if (v.rel === "bed" && v.gap === null) { gap = ((H ? bedW() : bedH()) - total) / (arr.length + 1); start = gap; }
+      let pos = start;
+      for (const it of arr) { if (H) mv(it.o, pos - it.b.x, 0); else mv(it.o, 0, pos - it.b.y); pos += (H ? it.b.w : it.b.h) + gap; }
+    }
+    commit(); renderPanel(); draw(); toast("Hecho");
+  }
+  // --- ver el láser trabajando: animación del orden real de grabado y corte, a cámara rápida ---
+  async function simulateDialog() {
+    const steps = []; let pos = [0, 0], total = 0;
+    for (const L of P.layers) {
+      if (!L.on) continue;
+      if (L.mode === "raster") {
+        let b = null; for (const o of P.objects) if (!o.hidden && o.type !== "test") for (const p of o.parts) if (p.layer === L.id) b = KG.unionBox(b, p.kind === "img" ? KG.objBox(o) : KG.bbox(KG.applyPaths(KG.matrix(o), p.paths)));
+        if (!b) continue; const t = L.passes * (b.h / ((L.step || 4) * 0.0254)) * (b.w / L.speed + 0.04);
+        const shapes = [], imgs = [];
+        for (const o of P.objects) if (!o.hidden && o.type !== "test") for (const p of o.parts) if (p.layer === L.id) { if (p.kind === "img") { const sr = SRC[p.src]; if (sr && sr.canvas) imgs.push({ c: sr.canvas, w: sr.w, h: sr.h, cs: KG.corners(o) }); } else shapes.push(...KG.applyPaths(KG.matrix(o), p.paths)); }
+        steps.push({ kind: "raster", L, box: b, t, shapes, imgs }); total += t;
+      } else {
+        const paths = KJ.vectorPaths(P, L, null, pos); if (!paths.length) continue;
+        let len = 0; for (const p of paths) len += KG.length(p); const t = len * L.passes / L.speed;
+        steps.push({ kind: "vec", L, paths, len, t }); total += t; pos = paths[paths.length - 1][paths[paths.length - 1].length - 1];
+      }
+    }
+    if (!steps.length) { toast("No hay nada que hacer (¿capas apagadas?)", true); return; }
+    let raf = 0;
+    await dialog("Así lo va a hacer el láser", `<canvas id="smC" class="simcv"></canvas>
+      <div class="row" style="align-items:center;margin-top:6px"><button id="smP" type="button" class="primary">Pausa</button><div class="seg" id="smS"><button data-k="20">x20</button><button data-k="60" class="on">x60</button><button data-k="200">x200</button></div><span class="muted grow" id="smT" style="text-align:right;font-size:13px"></span></div>
+      <p class="muted" style="margin:6px 0 0;font-size:13px">Tiempo real aproximado: ${KJ.fmt(total)}. Primero lo de dentro y después los contornos, como lo hará el láser.</p>`, [{ label: "Cerrar", value: null }], b => {
+      const cv2 = b.querySelector("#smC"), W = Math.min(b.clientWidth - 4 || 600, 900), H = Math.round(W * bedH() / bedW());
+      const dpr = Math.min(2, window.devicePixelRatio || 1); cv2.width = W * dpr; cv2.height = H * dpr; cv2.style.aspectRatio = bedW() + " / " + bedH();
+      const g = cv2.getContext("2d"), k = W / bedW() * dpr;
+      let tSim = 0, speed = 60, playing = true, last = performance.now();
+      const drawAll = () => {
+        g.fillStyle = "#c9a06a"; g.fillRect(0, 0, cv2.width, cv2.height);
+        g.save(); g.scale(k, k); g.lineWidth = 0.35;
+        // lo que falta, muy suave
+        for (const st of steps) if (st.kind === "vec") { g.strokeStyle = "rgba(60,40,20,.18)"; g.beginPath(); for (const p of st.paths) p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); }
+        let acc = 0, head = null;
+        for (const st of steps) {
+          const done = Math.max(0, Math.min(1, (tSim - acc) / st.t)); acc += st.t;
+          if (done <= 0) continue;
+          if (st.kind === "raster") {
+            const y = st.box.y + st.box.h * done;
+            g.save(); g.beginPath(); g.rect(st.box.x - 1, st.box.y - 1, st.box.w + 2, y - st.box.y + 1); g.clip();
+            g.fillStyle = "rgba(40,25,10,.8)"; g.beginPath(); for (const p of st.shapes) p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.fill("nonzero");
+            g.globalCompositeOperation = "multiply";
+            for (const im of st.imgs) { const cs = im.cs; g.save(); g.transform((cs[1][0] - cs[0][0]) / im.w, (cs[1][1] - cs[0][1]) / im.w, (cs[3][0] - cs[0][0]) / im.h, (cs[3][1] - cs[0][1]) / im.h, cs[0][0], cs[0][1]); g.drawImage(im.c, 0, 0); g.restore(); }
+            g.globalCompositeOperation = "source-over";
+            g.restore();
+            if (done < 1) { head = [st.box.x + st.box.w * ((tSim * 3) % 1), y]; }
+          } else {
+            let target = st.len * done, drawn = 0; g.strokeStyle = st.L.mode === "cut" ? "#2a1606" : "#3d2a14"; g.lineWidth = st.L.mode === "cut" ? 0.6 : 0.4; g.beginPath();
+            outer: for (const p of st.paths) {
+              g.moveTo(p[0][0], p[0][1]);
+              for (let i = 1; i < p.length; i++) { const seg = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (drawn + seg >= target) { const f = (target - drawn) / seg, q = [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * f, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * f]; g.lineTo(q[0], q[1]); head = q; break outer; } g.lineTo(p[i][0], p[i][1]); drawn += seg; }
+            }
+            g.stroke();
+          }
+          if (done < 1) break;
+        }
+        if (head) { g.fillStyle = "#ff3b30"; g.beginPath(); g.arc(head[0], head[1], 1.6, 0, 7); g.fill(); g.fillStyle = "rgba(255,80,40,.35)"; g.beginPath(); g.arc(head[0], head[1], 4, 0, 7); g.fill(); }
+        g.restore();
+        let acc2 = 0, curSt = steps[steps.length - 1]; for (const st of steps) { if (tSim < acc2 + st.t) { curSt = st; break; } acc2 += st.t; }
+        b.querySelector("#smT").textContent = `${tSim >= total ? "Terminado" : esc(curSt.L.name)} · ${KJ.fmt(Math.min(tSim, total))} de ${KJ.fmt(total)}`;
+      };
+      const tick = now => { const dt = (now - last) / 1000; last = now; if (playing) tSim = Math.min(total, tSim + dt * speed); drawAll(); if (tSim >= total) playing = false; raf = requestAnimationFrame(tick); };
+      raf = requestAnimationFrame(tick);
+      b.querySelector("#smP").onclick = () => { if (tSim >= total) { tSim = 0; playing = true; } else playing = !playing; b.querySelector("#smP").textContent = playing ? "Pausa" : (tSim >= total ? "Otra vez" : "Seguir"); };
+      b.querySelectorAll("#smS button").forEach(x => x.onclick = () => { speed = +x.dataset.k; b.querySelectorAll("#smS button").forEach(y => y.classList.toggle("on", y === x)); });
+    });
+    cancelAnimationFrame(raf);
+  }
   // --- bisagra flexible: líneas de corte al tresbolillo que dejan doblar la madera ---
   async function hingeDialog() {
     const d = LS.get("hinge", { w: 80, h: 60, gap: 1.6, len: 18, bridge: 3, frame: true });
@@ -879,12 +1018,13 @@
       ${btn("series", "Llaveros en serie", '<rect x="4" y="6" width="22" height="10" rx="3"/><rect x="30" y="6" width="22" height="10" rx="3"/><rect x="4" y="20" width="22" height="10" rx="3"/><rect x="30" y="20" width="22" height="10" rx="3"/><circle cx="8" cy="11" r="1.5"/><circle cx="34" cy="11" r="1.5"/><circle cx="8" cy="25" r="1.5"/><circle cx="34" cy="25" r="1.5"/>')}
       ${btn("pattern", "Mandalas y patrones", '<circle cx="28" cy="18" r="14"/><circle cx="28" cy="18" r="4"/><path d="M28 4v28M14 18h28M18 8l20 20M38 8L18 28"/>')}
       ${btn("map", "Mapa de calles", '<path d="M6 30l10-22 10 14 8-8 16 16"/><path d="M4 18h48M20 4v28"/>')}
+      ${btn("jig", "Plantilla para piezas compradas", '<rect x="4" y="4" width="48" height="28" rx="2"/><circle cx="14" cy="13" r="5"/><circle cx="28" cy="13" r="5"/><circle cx="42" cy="13" r="5"/><circle cx="14" cy="25" r="5"/><circle cx="28" cy="25" r="5"/><circle cx="42" cy="25" r="5"/>')}
       ${btn("frame", "Marco de fotos", '<rect x="8" y="3" width="40" height="30" rx="3"/><rect x="15" y="9" width="26" height="18"/><path d="M15 27l8-8 6 6 4-4 8 6"/>')}
       ${btn("hinge", "Bisagra flexible", '<path d="M10 6v10M10 20v10M16 4v8M16 16v12M16 32v0M22 6v10M22 20v10M28 4v8M28 16v12M34 6v10M34 20v10M40 4v8M40 16v12M46 6v10M46 20v10"/>')}
       ${btn("focus", "Prueba de enfoque", '<path d="M6 30L50 8"/><path d="M6 30h44"/><path d="M14 26v4M24 21v9M34 16v14M44 11v19"/>')}
       ${btn("qr", "Código QR", '<rect x="16" y="4" width="10" height="10"/><rect x="30" y="4" width="10" height="10"/><rect x="16" y="20" width="10" height="10"/><path d="M31 21h3v3h-3zM37 27h3v3h-3zM31 27h3"/>')}</div>
       <p class="muted" style="margin:0;font-size:13px">Son puntos de partida: en el panel cambias la forma, los agujeros, el marco, el icono, el texto y las medidas. Y si quieres, editas los puntos del contorno o la separas en piezas.</p>`, [], (b, fin) => {
-      b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.t; if (t === "box") boxDialog(null); else if (t === "hinge") hingeDialog(); else if (t === "frame") frameDialog(null); else if (t === "series") seriesDialog(); else if (t === "pattern") patternDialog(null); else if (t === "map") mapDialog(); else if (t === "focus") focusDialog(); else if (t === "qr") addQR(); else addTemplate(t); });
+      b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.t; if (t === "box") boxDialog(null); else if (t === "hinge") hingeDialog(); else if (t === "frame") frameDialog(null); else if (t === "series") seriesDialog(); else if (t === "pattern") patternDialog(null); else if (t === "map") mapDialog(); else if (t === "jig") jigDialog(); else if (t === "focus") focusDialog(); else if (t === "qr") addQR(); else addTemplate(t); });
     });
   }
 
@@ -2001,7 +2141,7 @@
     if (!o) {
       const list = P.objects.slice().reverse().map(x => `<button class="ghost" data-pick="${x.id}" style="justify-content:flex-start;width:100%"><span class="sw" style="background:${(layerById((x.parts[0] || {}).layer) || {}).color || "#888"}"></span>${esc(x.name)}<span class="muted" style="margin-left:auto;font-size:12px">${x.fixed ? "bloqueado · " : ""}${r1(x.w)}×${r1(x.h)}</span></button>`).join("");
       return `<div class="empty">Toca un diseño en la mesa para moverlo, girarlo o cambiar su tamaño.</div>
-        ${P.objects.length ? `<div class="card"><h4>En la mesa (${P.objects.length})</h4>${list}<div class="row" style="margin-top:6px"><button class="grow" data-fixall="1">Bloquear el tamaño de todo</button><button class="grow" data-fixall="0">Desbloquear todo</button></div><div class="row" style="margin-top:6px"><button class="grow" data-nest>Colocar piezas solo…</button><button class="grow" data-price>Calcular precio…</button></div>${LS.get("seriesLeft", null) ? `<button class="primary" style="width:100%;margin-top:6px" data-snext>Siguiente tanda de nombres (${LS.get("seriesLeft").list.length})</button>` : ""}<button style="width:100%;margin-top:6px" data-mineall>★ Guardar toda la mesa en Mis diseños…</button></div>` : ""}
+        ${P.objects.length ? `<div class="card"><h4>En la mesa (${P.objects.length})</h4>${list}<div class="row" style="margin-top:6px"><button class="grow" data-fixall="1">Bloquear el tamaño de todo</button><button class="grow" data-fixall="0">Desbloquear todo</button></div><div class="row" style="margin-top:6px"><button class="grow" data-align>Alinear y repartir…</button><button class="grow" data-sim>Ver el láser trabajando</button></div><div class="row" style="margin-top:6px"><button class="grow" data-nest>Colocar piezas solo…</button><button class="grow" data-price>Calcular precio…</button></div>${LS.get("seriesLeft", null) ? `<button class="primary" style="width:100%;margin-top:6px" data-snext>Siguiente tanda de nombres (${LS.get("seriesLeft").list.length})</button>` : ""}<button style="width:100%;margin-top:6px" data-mineall>★ Guardar toda la mesa en Mis diseños…</button></div>` : ""}
         <div class="card"><h4>Añadir</h4><div class="g2"><button data-act="open">Archivo</button><button data-act="text">Texto</button><button data-act="shape">Forma</button><button data-act="test">Prueba</button><button data-act="dis">Diseños</button></div></div>`;
     }
     const L0 = layerById((o.parts[0] || {}).layer);
@@ -2071,7 +2211,7 @@
       if (hasPaths && ["path", "shape", "svg", "dxf", "image"].includes(o.type) && !editing) tools.push(`<button class="grow" data-o="nodes">✎ Editar puntos</button>`);
       if (o.frameCfg) tools.unshift(`<button class="grow primary" data-o="frameedit">Cambiar marco…</button>`);
       if (o.patCfg) tools.unshift(`<button class="grow primary" data-o="patedit">Cambiar patrón…</button>`);
-      tools.unshift(`<button class="grow" data-o="array">Repetir en filas…</button>`, `<button class="grow" data-o="mine">★ Guardar en Mis diseños…</button>`, `<button class="grow" data-o="nest">Colocar / llenar la plancha…</button>`, `<button class="grow" data-o="price">Calcular precio…</button>`);
+      tools.unshift(`<button class="grow" data-o="array">Repetir en filas…</button>`, `<button class="grow" data-o="mine">★ Guardar en Mis diseños…</button>`, `<button class="grow" data-o="nest">Colocar / llenar la plancha…</button>`, `<button class="grow" data-o="jig">Plantilla para piezas compradas…</button>`, `<button class="grow" data-o="price">Calcular precio…</button>`);
       const imgI = o.parts.findIndex(p => p.kind === "img");
       if (imgI >= 0) { tools.push(`<button class="grow" data-bg="${imgI}">✂ Quitar fondo…</button>`, `<button class="grow" data-trace="${imgI}">⬡ Vectorizar…</button>`, `<button class="grow" data-o="puzzle">Puzle sobre la foto…</button>`); }
       if (hasPaths && !["tpl", "box", "qr", "marks", "text"].includes(o.type)) tools.push(`<button class="grow" data-o="stand">Que se tenga de pie…</button>`);
@@ -2145,6 +2285,8 @@
     const $ = id => document.getElementById(id) || document.createElement("input");
     const b = $("pbody");
     b.querySelectorAll("[data-pick]").forEach(x => x.onclick = () => { sel = x.dataset.pick; renderPanel(); draw(); });
+    const al = b.querySelector("[data-align]"); if (al) al.onclick = alignDialog;
+    const sm = b.querySelector("[data-sim]"); if (sm) sm.onclick = simulateDialog;
     const sn = b.querySelector("[data-snext]"); if (sn) sn.onclick = seriesNext;
     const ns = b.querySelector("[data-nest]"); if (ns) ns.onclick = nestDialog;
     const pc = b.querySelector("[data-price]"); if (pc) pc.onclick = priceDialog;
@@ -2249,6 +2391,7 @@
     else if (a === "array") { await arrayDialog(o); return; }
     else if (a === "mine") { await saveMine([o]); return; }
     else if (a === "nest") { await nestDialog(); return; }
+    else if (a === "jig") { await jigDialog(); return; }
     else if (a === "puzzle") { await puzzleDialog(o); return; }
     else if (a === "frameedit") { await frameDialog(o); return; }
     else if (a === "patedit") { await patternDialog(o); return; }
@@ -2293,9 +2436,11 @@
         <div class="lrow"><label class="f"><span>Velocidad mm/s</span>${stepper("ls_" + L.id, L.speed, lim[0], lim[1], L.mode === "cut" ? 0.5 : 5)}</label><label class="f"><span>Pasadas</span>${stepper("lp_" + L.id, L.passes, 1, L.mode === "raster" ? 10 : 20, 1)}</label>
           ${L.mode === "raster" ? `<label class="f"><span>Líneas</span><select data-l="step" data-id="${L.id}">${STEPS.map(s => `<option value="${s[0]}" ${+L.step === s[0] ? "selected" : ""}>${s[1]}</option>`).join("")}</select></label>` : ""}</div>
         ${used(L.id) ? `<div class="row lrun"><button class="grow primary" data-lgo="${L.id}">▶ Solo esta capa${doneLayers.has(L.id) ? " ✓" : ""}</button><button data-lframe="${L.id}">Marco</button></div>` : ""}
-        <details class="lmore" data-det="lmore_${L.id}" ${LS.get("lmore_" + L.id, false) ? "open" : ""}><summary>Más opciones${L.mode === "cut" && (L.kerf || L.tabsN) ? ` · kerf ${L.kerf || 0} · puentes ${L.tabsN || 0}` : ""}</summary>
+        <details class="lmore" data-det="lmore_${L.id}" ${LS.get("lmore_" + L.id, false) ? "open" : ""}><summary>Más opciones${L.mode === "cut" && (L.kerf || L.tabsN) ? ` · kerf ${L.kerf || 0} · puentes ${L.tabsN || 0}` : ""}${L.mode === "cut" && L.perfCut > 0 && L.perfGap > 0 ? " · troquelado" : ""}</summary>
           <div class="lmore-b">
           ${L.mode === "cut" && fitActive() && !L.fitTest && (L.kerf || 0) !== fitActive().kerf ? `<button data-lfit="${L.id}" style="width:100%">Usar el ajuste «${esc(fitActive().name)}» (kerf ${fitActive().kerf} mm)</button>` : ""}
+          ${L.mode === "cut" ? `<div class="g2"><label class="f"><span>Troquelado: corte (mm)</span>${stepper("lpc_" + L.id, L.perfCut || 0, 0, 50, 0.5)}</label><label class="f"><span>Troquelado: puente (mm)</span>${stepper("lpg_" + L.id, L.perfGap || 0, 0, 20, 0.5)}</label></div>
+          <p class="muted" style="margin:-4px 0 6px;font-size:12px">Con los dos a más de 0, esta capa corta a trozos: para líneas de doblez en cartón o piezas que se separan con la mano. Mejor en una capa de corte aparte («+ Corte»).</p>` : ""}
           ${L.mode === "cut" ? `<div class="g3"><label class="f"><span>Kerf (mm)</span>${stepper("lk_" + L.id, L.kerf || 0, 0, 1, 0.02)}</label><label class="f"><span>Puentes</span>${stepper("lt_" + L.id, L.tabsN || 0, 0, 12, 1)}</label><label class="f"><span>Ancho puente</span>${stepper("lw_" + L.id, L.tabsW || 0.6, 0.2, 5, 0.1)}</label></div>
           <label class="chk"><input type="checkbox" data-l="tabsOuter" data-id="${L.id}" ${L.tabsOuter !== false ? "checked" : ""}> Puentes solo en el contorno exterior</label>
           <label class="chk"><input type="checkbox" data-l="inside" data-id="${L.id}" ${L.inside !== false ? "checked" : ""}> Cortar primero lo de dentro</label>` : ""}
@@ -2315,7 +2460,7 @@
       x[ev] = () => { ly[k] = x.type === "checkbox" ? x.checked : k === "step" ? +x.value : x.value; for (const o of P.objects) for (const p of o.parts) p._pv = null; planCache.v = -1; draw(); if (k === "on" || k === "step") { commit(); renderPanel(); } };
       if (ev === "oninput") x.onchange = () => commit();
     });
-    const nums = [["ls_", "speed"], ["lp_", "passes"], ["lk_", "kerf"], ["lt_", "tabsN"], ["lw_", "tabsW"]];
+    const nums = [["ls_", "speed"], ["lp_", "passes"], ["lk_", "kerf"], ["lt_", "tabsN"], ["lw_", "tabsW"], ["lpc_", "perfCut"], ["lpg_", "perfGap"]];
     for (const ly of P.layers) for (const [pre, k] of nums) {
       const i = $(pre + ly.id); if (!i) continue;
       i.oninput = () => { const v = parseFloat(i.value); if (isFinite(v)) { ly[k] = clamp(v, +i.min, +i.max); planCache.v = -1; dirtyEst(); draw(); } };

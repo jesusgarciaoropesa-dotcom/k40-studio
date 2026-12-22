@@ -28,6 +28,7 @@
       if (layer.kerf) paths = KG.kerf(paths, layer.kerf);
       paths = KG.orderPaths(paths, start, layer.inside !== false);
       if (layer.tabsN && layer.tabsW) paths = KG.tabs(paths, layer.tabsN, layer.tabsW, layer.tabsOuter !== false);
+      if (layer.perfCut > 0 && layer.perfGap > 0) paths = J.dashes(paths, layer.perfCut, layer.perfGap);
     } else paths = KG.orderPaths(paths, start, false);
     return paths;
   };
@@ -173,6 +174,24 @@
         warnings.push(`«${j.label}» se sale de la mesa (${W} × ${H} mm). Muévelo o hazlo más pequeño.`);
     }
     return { jobs, warnings };
+  };
+  // corte discontinuo (troquelado / línea de doblez): trozos de «cut» mm separados por puentes de «gap» mm
+  J.dashes = function (paths, cut, gap) {
+    const out = [];
+    for (const p of paths) {
+      let on = true, left = cut, cur = [p[0].slice()];
+      for (let i = 1; i < p.length; i++) {
+        let a = p[i - 1], b = p[i], seg = Math.hypot(b[0] - a[0], b[1] - a[1]), t0 = 0;
+        while (seg - t0 > 1e-9) {
+          const step = Math.min(left, seg - t0), t1 = t0 + step, q = [a[0] + (b[0] - a[0]) * t1 / seg, a[1] + (b[1] - a[1]) * t1 / seg];
+          if (on) cur.push(q);
+          left -= step; t0 = t1;
+          if (left <= 1e-9) { if (on && cur.length > 1) out.push(cur); on = !on; left = on ? cut : gap; cur = [q.slice()]; }
+        }
+      }
+      if (on && cur.length > 1) out.push(cur);
+    }
+    return out;
   };
   J.totalBox = jobs => jobs.reduce((b, j) => KG.unionBox(b, j.box), null);
   J.fmt = function (s) { s = Math.max(0, Math.round(s)); return s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min` : s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : s + " s"; };
