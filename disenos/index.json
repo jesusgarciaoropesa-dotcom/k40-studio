@@ -381,6 +381,98 @@
     }
    ],
    "cover": "04-laberinto.svg"
+  },
+  {
+   "id": "animales-montar",
+   "n": "Animales para montar",
+   "cat": "Figuras para montar",
+   "d": "Dinosaurio, elefante, jirafa y caballo de pie sobre su peana",
+   "info": "Cada animal lleva pestañas en las patas que se clavan en los agujeros de la peana.",
+   "items": [
+    {
+     "f": "01-dinosaurio.svg",
+     "fig": "01-dinosaurio.json",
+     "n": "Dinosaurio",
+     "d": "Tiranosaurio de 19 cm con su peana",
+     "info": "Clava las pestañas de las patas en los agujeros de la peana.",
+     "w": 203.1,
+     "h": 189.9
+    },
+    {
+     "f": "02-elefante.svg",
+     "fig": "02-elefante.json",
+     "n": "Elefante",
+     "d": "Elefante de 15 cm con su peana",
+     "info": "Clava las pestañas de las patas en los agujeros de la peana.",
+     "w": 156.8,
+     "h": 170.0
+    },
+    {
+     "f": "03-jirafa.svg",
+     "fig": "03-jirafa.json",
+     "n": "Jirafa",
+     "d": "Jirafa de 19 cm con su peana",
+     "info": "Clava las pestañas de las patas en los agujeros de la peana.",
+     "w": 165.1,
+     "h": 253.0
+    },
+    {
+     "f": "04-caballo.svg",
+     "fig": "04-caballo.json",
+     "n": "Caballo",
+     "d": "Caballo de 17 cm con su peana",
+     "info": "Clava las pestañas de las patas en los agujeros de la peana.",
+     "w": 179.1,
+     "h": 194.8
+    }
+   ],
+   "cover": "01-dinosaurio.svg"
+  },
+  {
+   "id": "vehiculos-montar",
+   "n": "Vehículos para montar",
+   "cat": "Figuras para montar",
+   "d": "Avión, coche clásico, tractor y velero",
+   "info": "Sin pegamento: todo encaja por ranuras.",
+   "items": [
+    {
+     "f": "01-avion.svg",
+     "fig": "01-avion.json",
+     "n": "Avión",
+     "d": "Avión de 18 cm: el ala y el estabilizador atraviesan el fuselaje por sus agujeros",
+     "info": "Mete el ala por el agujero grande del fuselaje hasta la línea del centro, y el estabilizador por el de la cola.",
+     "w": 238.0,
+     "h": 118.8
+    },
+    {
+     "f": "02-coche.svg",
+     "fig": "02-coche.json",
+     "n": "Coche clásico",
+     "d": "Coche clásico de 16 cm que se sostiene con dos soportes cruzados bajo las ruedas",
+     "info": "Encaja cada soporte por debajo de una rueda.",
+     "w": 167.9,
+     "h": 88.0
+    },
+    {
+     "f": "03-tractor.svg",
+     "fig": "03-tractor.json",
+     "n": "Tractor",
+     "d": "Tractor de 13 cm con rueda grande detrás y dos soportes cruzados",
+     "info": "Encaja cada soporte por debajo de una rueda.",
+     "w": 128.0,
+     "h": 110.0
+    },
+    {
+     "f": "04-velero.svg",
+     "fig": "04-velero.json",
+     "n": "Velero",
+     "d": "Velero de 15 cm con dos soportes cruzados que hacen de base",
+     "info": "Encaja cada soporte en una de las dos patas del casco.",
+     "w": 153.1,
+     "h": 175.6
+    }
+   ],
+   "cover": "01-avion.svg"
   }
  ]
 }

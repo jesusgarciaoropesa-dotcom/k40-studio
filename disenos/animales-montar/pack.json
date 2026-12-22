@@ -1,0 +1,46 @@
+{
+ "id": "animales-montar",
+ "n": "Animales para montar",
+ "cat": "Figuras para montar",
+ "d": "Dinosaurio, elefante, jirafa y caballo de pie sobre su peana",
+ "info": "Cada animal lleva pestañas en las patas que se clavan en los agujeros de la peana.",
+ "items": [
+  {
+   "f": "01-dinosaurio.svg",
+   "fig": "01-dinosaurio.json",
+   "n": "Dinosaurio",
+   "d": "Tiranosaurio de 19 cm con su peana",
+   "info": "Clava las pestañas de las patas en los agujeros de la peana.",
+   "w": 203.1,
+   "h": 189.9
+  },
+  {
+   "f": "02-elefante.svg",
+   "fig": "02-elefante.json",
+   "n": "Elefante",
+   "d": "Elefante de 15 cm con su peana",
+   "info": "Clava las pestañas de las patas en los agujeros de la peana.",
+   "w": 156.8,
+   "h": 170.0
+  },
+  {
+   "f": "03-jirafa.svg",
+   "fig": "03-jirafa.json",
+   "n": "Jirafa",
+   "d": "Jirafa de 19 cm con su peana",
+   "info": "Clava las pestañas de las patas en los agujeros de la peana.",
+   "w": 165.1,
+   "h": 253.0
+  },
+  {
+   "f": "04-caballo.svg",
+   "fig": "04-caballo.json",
+   "n": "Caballo",
+   "d": "Caballo de 17 cm con su peana",
+   "info": "Clava las pestañas de las patas en los agujeros de la peana.",
+   "w": 179.1,
+   "h": 194.8
+  }
+ ],
+ "cover": "01-dinosaurio.svg"
+}
