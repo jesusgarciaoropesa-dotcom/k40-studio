@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.21.0";
+  const VERSION = "2.22.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -564,6 +564,79 @@
       P.objects.push(o);
     }
     sel = objs.length === 1 ? objs[0].id : null; commit(); setTab("obj"); renderPanel(); draw(); toast("«" + it.n + "» en la mesa");
+  }
+  // --- puzle sobre una foto: piezas con pestañas del tamaño de la imagen, en una capa de corte encima ---
+  function jigsawPaths(W, H, cols, rows, seed) {
+    let r = seed || 7; const rnd = () => { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+    const prof = [[0, 0], [.35, 0], [.37, .05], [.34, .14], [.33, .22], [.38, .30], [.5, .32], [.62, .30], [.67, .22], [.66, .14], [.63, .05], [.65, 0], [1, 0]];
+    const edge = (x0, y0, x1, y1, sg) => { const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy), nx = -dy / L * sg, ny = dx / L * sg; return prof.map(([t, h]) => [x0 + dx * t + nx * h * L, y0 + dy * t + ny * h * L]); };
+    const cw = W / cols, ch = H / rows, out = [[[0, 0], [W, 0], [W, H], [0, H], [0, 0]]];
+    for (let j = 1; j < rows; j++) { let pts = []; for (let i = 0; i < cols; i++) { const e = edge(i * cw, j * ch, (i + 1) * cw, j * ch, rnd() < .5 ? 1 : -1); pts = pts.concat(i ? e.slice(1) : e); } out.push(pts); }
+    for (let i = 1; i < cols; i++) { let pts = []; for (let j = 0; j < rows; j++) { const e = edge(i * cw, j * ch, i * cw, (j + 1) * ch, rnd() < .5 ? 1 : -1); pts = pts.concat(j ? e.slice(1) : e); } out.push(pts); }
+    return out;
+  }
+  async function puzzleDialog(o) {
+    const c = LS.get("puzzle", { cols: 4, rows: 3 });
+    const v = await dialog("Puzle sobre la foto", `<p class="muted" style="margin:0 0 8px;font-size:13px">Se graba la foto y después se cortan encima las piezas, del mismo tamaño que la imagen (${r1(o.w)} × ${r1(o.h)} mm).</p>
+      <div class="g2">${num("pzC", "Piezas a lo ancho", c.cols, 'min="2" max="20"')}${num("pzR", "Piezas a lo alto", c.rows, 'min="2" max="20"')}</div>
+      <p class="muted" style="margin:0;font-size:13px">Consejo: piezas de 25 mm o más para que no se rompan. Usa DM o contrachapado de 3 mm y graba antes de cortar (el orden de capas ya lo hace así).</p>`,
+      [{ label: "Cancelar", value: null }, { label: "Hacer el puzle", cls: "primary", value: () => ({ cols: clamp(Math.round(+$("pzC").value || 4), 2, 20), rows: clamp(Math.round(+$("pzR").value || 3), 2, 20) }) }]);
+    if (!v) return; LS.set("puzzle", v);
+    const paths = jigsawPaths(o.w0, o.h0, v.cols, v.rows, Math.floor(Math.random() * 9999) + 1);
+    const pz = baseObj("path", `Puzle ${v.cols}×${v.rows} · ${o.name}`, o.w0, o.h0);
+    Object.assign(pz, { x: o.x, y: o.y, w: o.w, h: o.h, rot: o.rot, flipX: o.flipX, flipY: o.flipY, lock: true, fixed: true });
+    pz.parts.push({ layer: layerFor("cut").id, kind: "paths", paths, cls: "cut" });
+    P.objects.push(pz); o.fixed = true; sel = pz.id; commit(); renderPanel(); draw();
+    toast(`Puzle de ${v.cols * v.rows} piezas encima de la foto. Se moverán juntos si mueves los dos.`);
+  }
+  // --- hacer que una silueta se tenga de pie: pestañas + peana, o ranuras + soportes cruzados ---
+  async function standDialog(o) {
+    const cut = o.parts.find(pt => pt.kind === "paths" && pt.cls === "cut" && pt.paths.length) || o.parts.find(pt => pt.kind === "paths" && pt.paths.length);
+    if (!cut) { toast("Este diseño no tiene contorno. Si es una foto, primero «Vectorizar» o «Contorno de corte».", true); return; }
+    const f = fitActive();
+    const v = await dialog("Que se tenga de pie", `<p class="muted" style="margin:0 0 8px;font-size:13px">Se usa la parte de abajo de la silueta (como está ahora en la mesa, sin girar).</p>
+      <div class="seg" id="stK"><button data-k="peana" class="on">Con peana</button><button data-k="sop">Con soportes cruzados</button></div>
+      <div class="g2" style="margin-top:8px">${num("stT", "Grosor (mm)", f ? f.t : LS.get("figT", 3), 'step="0.1" min="0.5" max="12"')}${num("stG", "Holgura (mm)", f ? f.holgura : LS.get("figG", 0.1), 'step="0.05" min="-0.5" max="1"')}</div>`,
+      [{ label: "Cancelar", value: null }, { label: "Hacerlo", cls: "primary", value: () => ({ k: document.querySelector("#stK .on").dataset.k, t: clamp(+$("stT").value || 3, .5, 12), g: clamp(+$("stG").value || 0, -.5, 1) }) }],
+      b => b.querySelectorAll("#stK button").forEach(x => x.onclick = e => { e.preventDefault(); b.querySelectorAll("#stK button").forEach(y => y.classList.toggle("on", y === x)); }));
+    if (!v) return;
+    const sx = o.w / o.w0, sy = o.h / o.h0, w = v.t + v.g;
+    // puntos de apoyo: zonas del contorno a menos de 2 mm del fondo
+    const all = cut.paths.flat(), maxY = Math.max(...all.map(q => q[1])), near = all.filter(q => (maxY - q[1]) * sy < 2).map(q => q[0]).sort((a, b) => a - b);
+    const groups = []; for (const x of near) { const g = groups[groups.length - 1]; if (g && (x - g[1]) * sx < 4) g[1] = x; else groups.push([x, x]); }
+    let feet;
+    if (groups.length >= 2) feet = [groups[0], groups[groups.length - 1]].map(g => ({ x: (g[0] + g[1]) / 2, w: Math.max(4, Math.min(12, (g[1] - g[0]) * sx * .7)) }));
+    else { const g = groups[0], span = g[1] - g[0]; feet = (span * sx > 30 ? [g[0] + span * .25, g[0] + span * .75] : [(g[0] + g[1]) / 2]).map(x => ({ x, w: Math.min(12, Math.max(4, span * sx * .3)) })); }
+    const C = ClipperLib, S = 1000, toC = ps => ps.map(p => p.map(q => ({ X: Math.round(q[0] * S), Y: Math.round(q[1] * S) })));
+    const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    let clip, ct;
+    if (v.k === "peana") { clip = feet.map(ft => rect(ft.x - ft.w / 2 / sx, maxY - 1 / sy, ft.x + ft.w / 2 / sx, maxY + 6 / sy)); ct = C.ClipType.ctUnion; }
+    else { clip = feet.map(ft => rect(ft.x - w / 2 / sx, maxY - 8 / sy, ft.x + w / 2 / sx, maxY + 2 / sy)); ct = C.ClipType.ctDifference; }
+    const cl = new C.Clipper(), out = new C.Paths();
+    cl.AddPaths(toC(cut.paths.filter(p => p.length > 2)), C.PolyType.ptSubject, true); cl.AddPaths(toC(clip), C.PolyType.ptClip, true);
+    cl.Execute(ct, out, C.PolyFillType.pftEvenOdd, C.PolyFillType.pftNonZero);
+    const newPaths = out.map(p => { const r = p.map(q => [q.X / S, q.Y / S]); r.push(r[0].slice()); return r; });
+    if (o.parts.some(pt => pt.kind === "img")) {
+      // con imagen dentro, el contorno pasa a ser un diseño aparte en el mismo sitio (para no deformar la imagen)
+      o.parts = o.parts.filter(pt => pt !== cut);
+      const co = pathObjFrom(o, o.name + " · contorno", cut.layer, "cut", newPaths); co.fixed = true; P.objects.push(co);
+    } else {
+      cut.paths = newPaths;
+      if (v.k === "peana") { o.h0 += 6 / sy; o.h += 6; }
+    }
+    o.fixed = true; o._prev = null;
+    // la pieza que la sostiene, al lado
+    const fx = feet.map(ft => (ft.x * sx)), W0 = o.w;
+    let paths = [];
+    if (v.k === "peana") {
+      const PW = W0 + 16, PD = 40; paths.push([[0, 0], [PW, 0], [PW, PD], [0, PD], [0, 0]]);
+      feet.forEach((ft, i) => { const cx = 8 + fx[i], L = ft.w + .6; paths.push([[cx - L / 2, PD / 2 - w / 2], [cx + L / 2, PD / 2 - w / 2], [cx + L / 2, PD / 2 + w / 2], [cx - L / 2, PD / 2 + w / 2], [cx - L / 2, PD / 2 - w / 2]]); });
+    } else {
+      feet.forEach((ft, i) => { const x0 = i * 66; paths.push([[x0, 0], [x0 + 28 - w / 2, 0], [x0 + 28 - w / 2, 8], [x0 + 28 + w / 2, 8], [x0 + 28 + w / 2, 0], [x0 + 56, 0], [x0 + 56, 16], [x0, 16], [x0, 0]]); });
+    }
+    const sup = addPathsObj((v.k === "peana" ? "Peana de " : "Soportes de ") + o.name, paths, [], true);
+    sel = o.id; commit(); renderPanel(); draw();
+    toast(v.k === "peana" ? "Pestañas añadidas y peana en la mesa" : "Ranuras hechas y soportes en la mesa");
   }
   // --- figuras para montar: piezas con ranuras que se hacen a la medida del material ---
   // fig = {t0, pieces:[{cut:[[x,y]...]..., line:[...], slots:[{x, y, a, d}]}]}: cada ranura sale del borde en (x, y),
@@ -1492,7 +1565,8 @@
       if (hasPaths && ["path", "shape", "svg", "dxf", "image"].includes(o.type) && !editing) tools.push(`<button class="grow" data-o="nodes">✎ Editar puntos</button>`);
       tools.unshift(`<button class="grow" data-o="array">Repetir en filas…</button>`, `<button class="grow" data-o="mine">★ Guardar en Mis diseños…</button>`, `<button class="grow" data-o="nest">Colocar / llenar la plancha…</button>`, `<button class="grow" data-o="price">Calcular precio…</button>`);
       const imgI = o.parts.findIndex(p => p.kind === "img");
-      if (imgI >= 0) { tools.push(`<button class="grow" data-bg="${imgI}">✂ Quitar fondo…</button>`, `<button class="grow" data-trace="${imgI}">⬡ Vectorizar…</button>`); }
+      if (imgI >= 0) { tools.push(`<button class="grow" data-bg="${imgI}">✂ Quitar fondo…</button>`, `<button class="grow" data-trace="${imgI}">⬡ Vectorizar…</button>`, `<button class="grow" data-o="puzzle">Puzle sobre la foto…</button>`); }
+      if (hasPaths && !["tpl", "box", "qr", "marks", "text"].includes(o.type)) tools.push(`<button class="grow" data-o="stand">Que se tenga de pie…</button>`);
       if (o.type === "tpl") tools.push(...(o.tpl.shape !== "text" ? [`<button class="grow" data-o="nodes">✎ Editar puntos del contorno</button>`] : []), `<button class="grow" data-o="explode">Separar en piezas</button>`);
       secTools = `<div class="card"><h4>Herramientas</h4><div class="obtns2">${tools.join("")}</div></div>`;
     }
@@ -1666,6 +1740,8 @@
     else if (a === "array") { await arrayDialog(o); return; }
     else if (a === "mine") { await saveMine([o]); return; }
     else if (a === "nest") { await nestDialog(); return; }
+    else if (a === "puzzle") { await puzzleDialog(o); return; }
+    else if (a === "stand") { await standDialog(o); return; }
     else if (a === "price") { await priceDialog(); return; }
     else if (a === "names") { await namesDialog(o); return; }
     else if (a === "contour") { await contourDialog(o); return; }
