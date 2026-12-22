@@ -84,7 +84,20 @@
    "w": 214.0,
    "h": 184.0,
    "m3d": 1
+  },
+  {
+   "f": "x01-marco-florituras.svg",
+   "n": "Marco con florituras 10×15",
+   "d": "Marco para foto 10×15 con florituras de hojas grabadas en las esquinas",
+   "w": 144.0,
+   "h": 194.0
+  },
+  {
+   "f": "x02-marco-encaje.svg",
+   "n": "Marco de encaje 10×15",
+   "d": "Marco para foto 10×15 con borde de encaje calado",
+   "w": 144.0,
+   "h": 194.0
   }
- ],
- "cover": "02-marco-corazones-10x15.svg"
+ ]
 }

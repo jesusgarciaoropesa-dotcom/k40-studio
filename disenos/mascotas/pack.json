@@ -34,7 +34,20 @@
    "d": "Marco para foto de 10x15 con huellas y hueso grabados",
    "w": 134.0,
    "h": 184.2
+  },
+  {
+   "f": "x01-chapa-festoneada.svg",
+   "n": "Chapa festoneada",
+   "d": "Chapa de 36 mm con borde de ondas y huella; nombre o teléfono por detrás con Texto",
+   "w": 39.9,
+   "h": 40.9
+  },
+  {
+   "f": "x02-camino-huellas.svg",
+   "n": "Cartel con huellas",
+   "d": "Cartel de 180×60 mm con un camino de huellas grabado",
+   "w": 184.0,
+   "h": 64.0
   }
- ],
- "cover": "02-cartel-caseta.svg"
+ ]
 }

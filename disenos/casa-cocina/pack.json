@@ -40,7 +40,20 @@
    "d": "12 etiquetas redondas de 4 cm para botes de especias o conservas; escribe el nombre en K40 Studio",
    "w": 176.0,
    "h": 132.0
+  },
+  {
+   "f": "x01-salvamanteles.svg",
+   "n": "Salvamanteles de encaje",
+   "d": "Salvamanteles hexagonal de 100 mm con encaje orgánico",
+   "w": 89.7,
+   "h": 102.0
+  },
+  {
+   "f": "x02-letrero-cocina.svg",
+   "n": "Letrero «Cocina»",
+   "d": "Letrero de 160×50 mm para la cocina con ramitas",
+   "w": 164.0,
+   "h": 59.0
   }
- ],
- "cover": "02-posavasos-con-caja.svg"
+ ]
 }

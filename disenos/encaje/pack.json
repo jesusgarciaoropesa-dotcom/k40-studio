@@ -1,0 +1,80 @@
+{
+ "id": "encaje",
+ "n": "Encaje y mandalas",
+ "cat": "Decoración",
+ "d": "Piezas caladas finas que parecen de encaje",
+ "info": "Quedan mejor en DM de 3 mm o contrachapado fino. Son muchos cortes pequeños: corta con aire y algo más de velocidad para que no se queme el borde.",
+ "items": [
+  {
+   "f": "01-bola-encaje.svg",
+   "n": "Bola de encaje",
+   "d": "Adorno redondo calado como un encaje, 72 mm",
+   "w": 76.0,
+   "h": 80.5
+  },
+  {
+   "f": "02-corazon-encaje.svg",
+   "n": "Corazón de encaje",
+   "d": "Corazón calado tipo encaje para colgar",
+   "w": 80.0,
+   "h": 72.7
+  },
+  {
+   "f": "03-estrella-encaje.svg",
+   "n": "Estrella de encaje",
+   "d": "Estrella de 5 puntas calada",
+   "w": 78.7,
+   "h": 78.4
+  },
+  {
+   "f": "04-mandala-calado.svg",
+   "n": "Mandala calado",
+   "d": "Mandala de pétalos calado, 76 mm, para colgar en la ventana",
+   "w": 70.6,
+   "h": 79.8
+  },
+  {
+   "f": "05-tapete-redondo.svg",
+   "n": "Salvamanteles de tapete",
+   "d": "Salvamanteles redondo de 156 mm calado como un tapete",
+   "w": 160.0,
+   "h": 160.0
+  },
+  {
+   "f": "06-salvamanteles-hexagono.svg",
+   "n": "Salvamanteles hexagonal",
+   "d": "Salvamanteles hexagonal de 150 mm con encaje orgánico",
+   "w": 154.0,
+   "h": 134.7
+  },
+  {
+   "f": "07-atrapasuenos.svg",
+   "n": "Atrapasueños",
+   "d": "Atrapasueños de 80 mm con red calada y tres plumas para colgar con hilo",
+   "w": 150.0,
+   "h": 87.5
+  },
+  {
+   "f": "08-punto-libro.svg",
+   "n": "Punto de libro de encaje",
+   "d": "Punto de libro de 40×150 mm calado",
+   "w": 44.0,
+   "h": 154.0
+  },
+  {
+   "f": "09-luna-encaje.svg",
+   "n": "Luna de encaje",
+   "d": "Luna creciente calada para colgar",
+   "w": 72.4,
+   "h": 77.5
+  },
+  {
+   "f": "10-copo-grande.svg",
+   "n": "Copo fractal",
+   "d": "Copo de nieve de 84 mm con ramas en tres niveles",
+   "w": 78.5,
+   "h": 89.8
+  }
+ ],
+ "cover": "04-mandala-calado.svg"
+}

@@ -1,0 +1,52 @@
+{
+ "id": "cuadros-capas",
+ "n": "Cuadros por capas",
+ "cat": "Decoración",
+ "d": "Paisajes de 6 capas que dan efecto de profundidad",
+ "info": "Corta las 6 piezas en DM o contrachapado de 3 mm y pégalas en orden: 1 es el fondo y 6 el frente. Puedes pintar cada capa de un tono para más profundidad. El número va grabado en el borde, por detrás no se ve.",
+ "items": [
+  {
+   "f": "01-montanas-luna.svg",
+   "n": "Montañas y luna",
+   "d": "Cuadro de 6 capas: montañas, pinos y luna llena",
+   "w": 284.0,
+   "h": 189.0
+  },
+  {
+   "f": "02-bosque.svg",
+   "n": "Bosque de pinos",
+   "d": "Cuadro de 6 capas: filas de pinos cada vez más cerca",
+   "w": 284.0,
+   "h": 189.0
+  },
+  {
+   "f": "03-mar-velero.svg",
+   "n": "Mar y velero",
+   "d": "Cuadro de 6 capas: sol, olas y un velero, con ventana redonda",
+   "w": 284.0,
+   "h": 189.0
+  },
+  {
+   "f": "04-corazon-bosque.svg",
+   "n": "Corazón de bosque",
+   "d": "Cuadro de 6 capas con ventana de corazón: luna, montañas y pinos",
+   "w": 284.0,
+   "h": 189.0
+  },
+  {
+   "f": "05-ciudad.svg",
+   "n": "Ciudad de noche",
+   "d": "Cuadro de 6 capas: edificios con ventanas iluminadas y luna",
+   "w": 284.0,
+   "h": 189.0
+  },
+  {
+   "f": "06-ciervo.svg",
+   "n": "Ciervo en el bosque",
+   "d": "Cuadro de 6 capas: un ciervo entre pinos bajo la luna",
+   "w": 284.0,
+   "h": 189.0
+  }
+ ],
+ "cover": "01-montanas-luna.svg"
+}

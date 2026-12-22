@@ -39,7 +39,27 @@
    "d": "Tres huevos de Pascua colgantes de 6 cm con decoraciones distintas",
    "w": 160.0,
    "h": 65.2
+  },
+  {
+   "f": "x01-telarana.svg",
+   "n": "Telaraña con araña",
+   "d": "Telaraña calada de 96 mm con una araña colgando",
+   "w": 101.6,
+   "h": 101.6
+  },
+  {
+   "f": "x02-calabaza-encaje.svg",
+   "n": "Calabaza de encaje",
+   "d": "Calabaza calada con encaje, 85 mm",
+   "w": 74.0,
+   "h": 71.0
+  },
+  {
+   "f": "x03-huevo-mandala.svg",
+   "n": "Huevo con mandala",
+   "d": "Huevo de Pascua con mandala grabado",
+   "w": 45.6,
+   "h": 62.8
   }
- ],
- "cover": "01-calabaza.svg"
+ ]
 }

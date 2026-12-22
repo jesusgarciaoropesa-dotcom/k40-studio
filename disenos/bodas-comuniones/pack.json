@@ -42,7 +42,27 @@
    "d": "8 llaveros corazón para los invitados; escribe los nombres o la fecha sobre la línea",
    "w": 208.0,
    "h": 102.4
+  },
+  {
+   "f": "x01-topper-corona.svg",
+   "n": "Topper con corona de laurel",
+   "d": "Topper de boda con corona de laurel encima",
+   "w": 123.6,
+   "h": 121.4
+  },
+  {
+   "f": "x02-marcasitios-rama.svg",
+   "n": "Marcasitios con rama",
+   "d": "Tarjeta de 90×50 mm con rama grabada; pon el nombre encima con Texto",
+   "w": 94.0,
+   "h": 54.0
+  },
+  {
+   "f": "x03-monograma.svg",
+   "n": "Corona para iniciales",
+   "d": "Placa de 96 mm con corona y «&»: pon las dos iniciales a los lados con Texto",
+   "w": 100.0,
+   "h": 100.0
   }
- ],
- "cover": "01-topper-si-quiero.svg"
+ ]
 }

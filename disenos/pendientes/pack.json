@@ -46,7 +46,27 @@
    "d": "Pendientes de corazón calado de 2,8 cm",
    "w": 66.0,
    "h": 29.3
+  },
+  {
+   "f": "x01-gota-encaje.svg",
+   "n": "Gota de encaje",
+   "d": "Par de pendientes de gota calada de 50 mm",
+   "w": 68.0,
+   "h": 56.0
+  },
+  {
+   "f": "x02-mandala.svg",
+   "n": "Mandala",
+   "d": "Par de pendientes redondos de mandala calado, 30 mm",
+   "w": 64.5,
+   "h": 33.6
+  },
+  {
+   "f": "x03-hoja-ramas.svg",
+   "n": "Hoja de ramas",
+   "d": "Par de pendientes de hoja calada con nervios, 48 mm",
+   "w": 50.0,
+   "h": 52.5
   }
- ],
- "cover": "02-hoja.svg"
+ ]
 }

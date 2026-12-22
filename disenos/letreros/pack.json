@@ -1,0 +1,73 @@
+{
+ "id": "letreros",
+ "n": "Letreros decorativos",
+ "cat": "Decoración",
+ "d": "Carteles, palabras recortadas y coronas de hojas",
+ "info": "Las palabras recortadas llevan una barra por debajo que une las letras y los puntos. Donde hay un hueco libre, pon tu nombre o inicial con la herramienta Texto.",
+ "items": [
+  {
+   "f": "01-hogar-dulce-hogar.svg",
+   "n": "Hogar dulce hogar",
+   "d": "Cartel de 200×80 mm con letra caligráfica, casita y ramas grabadas",
+   "w": 204.0,
+   "h": 84.0
+  },
+  {
+   "f": "02-corona-monograma.svg",
+   "n": "Corona para inicial",
+   "d": "Placa redonda de 116 mm con corona de laurel; pon tu inicial en el centro con Texto",
+   "w": 120.0,
+   "h": 120.0
+  },
+  {
+   "f": "03-bienvenidos.svg",
+   "n": "Bienvenidos",
+   "d": "Cartel de puerta de 170×70 mm con borde de ondas y flores grabadas",
+   "w": 181.0,
+   "h": 81.0
+  },
+  {
+   "f": "04-familia.svg",
+   "n": "«Familia» recortada",
+   "d": "Palabra «Familia» en letra caligráfica para recortar y colgar en la pared o poner en una caja",
+   "w": 158.4,
+   "h": 49.4
+  },
+  {
+   "f": "05-home.svg",
+   "n": "«Home» recortada",
+   "d": "Palabra «Home» en letra caligráfica para recortar y colgar en la pared o poner en una caja",
+   "w": 147.4,
+   "h": 48.7
+  },
+  {
+   "f": "06-amor.svg",
+   "n": "«Amor» recortada",
+   "d": "Palabra «Amor» en letra caligráfica para recortar y colgar en la pared o poner en una caja",
+   "w": 114.4,
+   "h": 53.7
+  },
+  {
+   "f": "07-gracias.svg",
+   "n": "«Gracias» recortada",
+   "d": "Palabra «Gracias» en letra caligráfica para recortar y colgar en la pared o poner en una caja",
+   "w": 188.2,
+   "h": 67.0
+  },
+  {
+   "f": "08-corona-puerta.svg",
+   "n": "Corona de hojas",
+   "d": "Corona de hojas de 180 mm con lazo, toda de una pieza, para la puerta",
+   "w": 170.8,
+   "h": 190.4
+  },
+  {
+   "f": "09-nube-bebe.svg",
+   "n": "Nube para bebé",
+   "d": "Placa de nube de 140 mm para el nombre del bebé, con estrellas sueltas",
+   "w": 128.8,
+   "h": 85.8
+  }
+ ],
+ "cover": "01-hogar-dulce-hogar.svg"
+}

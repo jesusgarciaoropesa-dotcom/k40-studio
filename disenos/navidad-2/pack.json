@@ -46,7 +46,27 @@
    "d": "Letrero colgante «Feliz Navidad» con dos agujeros para la cuerda",
    "w": 163.7,
    "h": 34.0
+  },
+  {
+   "f": "x01-campana-encaje.svg",
+   "n": "Campana de encaje",
+   "d": "Campana calada para colgar",
+   "w": 70.0,
+   "h": 79.5
+  },
+  {
+   "f": "x02-reno.svg",
+   "n": "Cabeza de reno",
+   "d": "Cabeza de reno con cuernos de ramas y nariz grabada",
+   "w": 60.0,
+   "h": 78.0
+  },
+  {
+   "f": "x03-calendario-adviento.svg",
+   "n": "Calendario de adviento",
+   "d": "Tablero de 200×140 mm con 24 casillas numeradas (para pegar sobres o cajitas)",
+   "w": 204.0,
+   "h": 144.0
   }
- ],
- "cover": "01-muneco-nieve.svg"
+ ]
 }

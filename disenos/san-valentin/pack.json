@@ -1,6 +1,9 @@
 {
  "id": "san-valentin",
  "n": "San Valentín",
+ "cat": "Fiestas y regalos",
+ "d": "Corazones, llaveros de pareja, marco y tarjeta",
+ "info": "",
  "items": [
   {
    "f": "00-hoja-completa-300x200.svg",
@@ -50,9 +53,27 @@
    "d": "Tarjeta con corazón calado y marco grabado (cartulina, chapa fina o DM de 1,5 mm)",
    "w": 108.0,
    "h": 78.0
+  },
+  {
+   "f": "x01-corazon-mandala.svg",
+   "n": "Corazón con mandala",
+   "d": "Corazón con mandala grabado y borde fino",
+   "w": 80.0,
+   "h": 72.7
+  },
+  {
+   "f": "x02-corazon-ramas.svg",
+   "n": "Corazón de ramas",
+   "d": "Corazón calado hecho de dos ramas con hojas",
+   "w": 80.0,
+   "h": 72.7
+  },
+  {
+   "f": "x03-corona-corazones.svg",
+   "n": "Corona de corazones",
+   "d": "Corona de 9 corazones unidos, 90 mm",
+   "w": 84.3,
+   "h": 85.4
   }
- ],
- "cat": "Fiestas y regalos",
- "d": "Corazones, llaveros de pareja, marco y tarjeta",
- "cover": "00-hoja-completa-300x200.svg"
+ ]
 }

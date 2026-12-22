@@ -46,7 +46,20 @@
    "d": "4 posavasos cuadrados de 9 cm con rayas y cuadrados grabados",
    "w": 194.0,
    "h": 194.0
+  },
+  {
+   "f": "x01-posavasos-encaje.svg",
+   "n": "Posavasos de encaje",
+   "d": "4 posavasos de 90 mm calados como tapetes, cada uno distinto",
+   "w": 190.0,
+   "h": 190.0
+  },
+  {
+   "f": "x02-tabla-mandalas.svg",
+   "n": "Tabla con mandalas",
+   "d": "Tabla de 290×160 mm con mandala y «Buen provecho»",
+   "w": 294.0,
+   "h": 164.0
   }
- ],
- "cover": "04-posavasos-mandala.svg"
+ ]
 }

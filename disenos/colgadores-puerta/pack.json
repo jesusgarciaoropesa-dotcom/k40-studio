@@ -32,7 +32,13 @@
    "d": "Colgador de puerta «Feliz Navidad»",
    "w": 94.0,
    "h": 204.0
+  },
+  {
+   "f": "x01-colgador-flor.svg",
+   "n": "Colgador con mandala",
+   "d": "Colgador de puerta con mandala y ramas; añade un texto debajo si quieres",
+   "w": 94.0,
+   "h": 234.0
   }
- ],
- "cover": "01-no-molestar.svg"
+ ]
 }

@@ -35,7 +35,20 @@
    "w": 164.0,
    "h": 62.0,
    "m3d": 1
+  },
+  {
+   "f": "x01-topper-estrellas.svg",
+   "n": "Topper «Feliz cumpleaños» con estrellas",
+   "d": "Topper para tarta con estrellas sobre la palabra",
+   "w": 155.2,
+   "h": 119.0
+  },
+  {
+   "f": "x02-globo-encaje.svg",
+   "n": "Globo de encaje",
+   "d": "Globo calado con cuerda, 95 mm (para colgar o pegar a un palito)",
+   "w": 52.0,
+   "h": 93.9
   }
- ],
- "cover": "01-topper-feliz-cumple.svg"
+ ]
 }

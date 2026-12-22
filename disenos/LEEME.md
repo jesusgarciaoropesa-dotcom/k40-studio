@@ -8,4 +8,6 @@ La app los muestra en **Diseños**, agrupados por tipo (Fiestas y regalos, Cosas
   material y la holgura y hace las ranuras (y mortajas) a esa medida.
 - Para añadir o cambiar un pack: edita su `generar.py`, ejecútalo y luego `python3 indice.py`
   (rehace `index.json` y la lista de archivos que se guardan para usar la app sin internet en `sw.js`).
+- Adornos para diseños más elaborados en `_orn.py` (encaje, mandalas, copos, hojas y ramas, festones, paisajes por capas).
+- `mejoras.py` añade a los packs antiguos sus diseños más elaborados (los archivos que empiezan por «x»); se puede repetir.
 - Utilidades comunes en `_lib.py` (formas, ranuras, números de un trazo y texto con las fuentes de la app) y `_fiestas.py`.

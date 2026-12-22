@@ -26,6 +26,7 @@ def lclip(pts, shape):
     r = LineString(pts).intersection(shape)
     return "".join(line(list(x.coords)) for x in getattr(r, "geoms", [r]) if x.length > 1)
 def svg(w, h, body, title):
+    import html; title = html.escape(title)
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{h}mm" viewBox="0 0 {w} {h}"><title>{title}</title>{body}</svg>'
 def biggest(g, min_hole=3):
     p = max(getattr(g, "geoms", [g]), key=lambda p: p.area)
@@ -109,6 +110,7 @@ class Pack:
         self.items.append({"f": f"{fid}.svg", "fig": f"{fid}.json", "n": nombre, "d": titulo, "info": info, "w": w, "h": h, **({"m3d": 1} if montaje else {})})
     def guardar(self, cover=None):
         meta = {"id": self.dir.name, "n": self.n, "cat": self.cat, "d": self.d, "info": self.info, "items": self.items}
+        cover = cover or getattr(self, "_cover", None)
         if cover: meta["cover"] = cover
         (self.dir / "pack.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
         print("ok", self.dir.name, len(self.items))
@@ -179,3 +181,13 @@ def M_raw(ops, p, pt=(0, 0, 0)): return {"ops": ops, "p": list(p), "pt": list(pt
 def M_ref(m, ag):
     """Desplaza un montaje para que el suelo (y máx. ag de la pieza de referencia) quede en y = 0."""
     return m
+
+def ampliar(carpeta):
+    """Abre un pack ya hecho para añadirle diseños nuevos (los añadidos llevan nombres que empiezan por «x»; al repetir se rehacen)."""
+    p = pathlib.Path(carpeta); m = json.loads((p / "pack.json").read_text())
+    for it in m["items"]:
+        if it["f"].startswith("x"):
+            for k in ("f", "fig"):
+                if it.get(k) and (p / it[k]).exists(): (p / it[k]).unlink()
+    pk = Pack(p, m["n"], m["cat"], m["d"], m.get("info", "")); pk.items = [it for it in m["items"] if not it["f"].startswith("x")]
+    pk._cover = m.get("cover"); return pk

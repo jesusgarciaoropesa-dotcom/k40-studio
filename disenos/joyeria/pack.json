@@ -31,7 +31,13 @@
    "d": "Bandeja de 12x6 cm con 5 ranuras para anillos (pégala sobre otra base lisa del mismo tamaño)",
    "w": 124.0,
    "h": 64.0
+  },
+  {
+   "f": "x01-plato-mandala.svg",
+   "n": "Plato de anillos con mandala",
+   "d": "Platito de 110 mm para anillos con mandala y borde de ondas",
+   "w": 114.0,
+   "h": 114.0
   }
- ],
- "cover": "01-arbol-joyas.svg"
+ ]
 }

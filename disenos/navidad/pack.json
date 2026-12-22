@@ -1,6 +1,9 @@
 {
  "id": "navidad",
  "n": "Navidad",
+ "cat": "Fiestas y regalos",
+ "d": "Adornos para el árbol, posavasos y etiquetas de regalo",
+ "info": "",
  "items": [
   {
    "f": "00-hoja-completa-300x200.svg",
@@ -57,9 +60,52 @@
    "d": "Casita de jengibre con ventanas y puerta caladas",
    "w": 80.0,
    "h": 80.0
+  },
+  {
+   "f": "x01-bola-mandala.svg",
+   "n": "Bola con mandala",
+   "d": "Bola de 72 mm con mandala de pétalos grabado",
+   "w": 76.0,
+   "h": 82.5
+  },
+  {
+   "f": "x02-copo-fractal.svg",
+   "n": "Copo de ramas",
+   "d": "Copo de nieve calado con ramas en tres niveles, 80 mm",
+   "w": 75.1,
+   "h": 89.9
+  },
+  {
+   "f": "x03-arbol-encaje.svg",
+   "n": "Árbol de encaje",
+   "d": "Árbol de Navidad calado como un encaje, con estrella y agujero para colgar",
+   "w": 74.0,
+   "h": 94.0
+  },
+  {
+   "f": "x04-corona-feliz-navidad.svg",
+   "n": "Corona «Feliz Navidad»",
+   "d": "Placa redonda de 116 mm con corona de laurel y «Feliz Navidad»",
+   "w": 120.0,
+   "h": 120.0
+  },
+  {
+   "f": "x05-bola-festoneada.svg",
+   "n": "Bola festoneada para nombre",
+   "d": "Bola con borde de ondas, copos grabados y franja para el nombre",
+   "w": 78.0,
+   "h": 82.5
+  },
+  {
+   "f": "x06-arbol-3d-encaje.svg",
+   "fig": "x06-arbol-3d-encaje.json",
+   "n": "Árbol 3D de encaje",
+   "d": "Árbol de 14 cm de dos piezas caladas que se cruzan y se tienen de pie",
+   "info": "",
+   "w": 214.0,
+   "h": 144.0,
+   "m3d": 1
   }
  ],
- "cat": "Fiestas y regalos",
- "d": "Adornos para el árbol, posavasos y etiquetas de regalo",
- "cover": "00-hoja-completa-300x200.svg"
+ "cover": "x04-corona-feliz-navidad.svg"
 }

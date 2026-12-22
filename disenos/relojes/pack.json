@@ -25,7 +25,20 @@
    "d": "Reloj de 18 cm con aro de números romanos y centro calado",
    "w": 184.0,
    "h": 184.0
+  },
+  {
+   "f": "x01-reloj-mandala.svg",
+   "n": "Reloj mandala calado",
+   "d": "Reloj de 196 mm calado con mandala (agujero de 8,4 mm para la máquina)",
+   "w": 200.0,
+   "h": 200.0
+  },
+  {
+   "f": "x02-reloj-ramas.svg",
+   "n": "Reloj con corona de hojas",
+   "d": "Reloj de 190 mm con corona de hojas grabada y números",
+   "w": 194.0,
+   "h": 194.0
   }
- ],
- "cover": "01-reloj-clasico.svg"
+ ]
 }
