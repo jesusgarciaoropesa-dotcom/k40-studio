@@ -60,7 +60,10 @@
      "w": 80.0,
      "h": 80.0
     }
-   ]
+   ],
+   "cat": "Fiestas y regalos",
+   "d": "Adornos para el árbol, posavasos y etiquetas de regalo",
+   "cover": "00-hoja-completa-300x200.svg"
   },
   {
    "id": "san-valentin",
@@ -115,7 +118,15 @@
      "w": 108.0,
      "h": 78.0
     }
-   ]
+   ],
+   "cat": "Fiestas y regalos",
+   "d": "Corazones, llaveros de pareja, marco y tarjeta",
+   "cover": "00-hoja-completa-300x200.svg"
   }
+ ],
+ "cats": [
+  "Fiestas y regalos",
+  "Cosas útiles",
+  "Figuras para montar"
  ]
 }

@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.14.0";
+  const VERSION = "2.14.1";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -374,19 +374,32 @@
   async function designsDialog() {
     let idx;
     try { idx = await (await fetch("disenos/index.json")).json(); } catch (e) { toast("No se pudo abrir la biblioteca de diseños. Conéctate a internet una vez para guardarla.", true); return; }
-    const packs = idx.packs || []; let cur = LS.get("disPack", (packs[0] || {}).id);
-    if (!packs.some(p => p.id === cur)) cur = (packs[0] || {}).id;
-    const grid = id => { const pk = packs.find(p => p.id === id); return pk.items.map(it => `<button data-f="${esc(pk.id + "/" + it.f)}" data-n="${esc(it.n)}" title="${esc(it.d)}"><img src="disenos/${esc(pk.id)}/${esc(it.f)}" alt="" loading="lazy"><b>${esc(it.n)}</b><span class="muted">${r1(it.w)}×${r1(it.h)} mm</span></button>`).join(""); };
-    await dialog("Diseños listos", `<div class="row distabs">${packs.map(p => `<button data-pk="${esc(p.id)}" class="${p.id === cur ? "on" : ""}">${esc(p.n)}</button>`).join("")}</div>
-      <div class="disgrid" id="disGrid">${grid(cur)}</div>
-      <p class="muted" style="margin:0;font-size:13px">Rojo = corte · azul = línea · negro = grabado. Se ponen a su tamaño real; luego lo cambias, añades texto o los repites como cualquier diseño.</p>`, [], (b, fin) => {
-      const bind = () => b.querySelectorAll("[data-f]").forEach(x => x.onclick = async () => {
-        fin(null);
-        try { const r = await KG.importSVG(await (await fetch("disenos/" + x.dataset.f)).text()); await addVectorImport(x.dataset.n, r, "SVG"); }
-        catch (e) { toast("No se pudo cargar el diseño: " + e.message, true); }
-      });
-      b.querySelectorAll("[data-pk]").forEach(x => x.onclick = () => { cur = x.dataset.pk; LS.set("disPack", cur); b.querySelectorAll("[data-pk]").forEach(y => y.classList.toggle("on", y === x)); b.querySelector("#disGrid").innerHTML = grid(cur); bind(); });
-      bind();
+    const packs = idx.packs || [], cats = (idx.cats || []).filter(c => packs.some(p => p.cat === c));
+    packs.forEach(p => { if (!cats.includes(p.cat)) cats.push(p.cat); });
+    const img = (pk, f) => `<img src="disenos/${esc(pk.id)}/${esc(f)}" alt="" loading="lazy">`;
+    // pantalla 1: los packs, agrupados por tipo
+    const home = () => cats.map(c => `<h4 class="discat">${esc(c)}</h4><div class="disgrid">${packs.filter(p => p.cat === c).map(p => `<button data-pk="${esc(p.id)}">${img(p, p.cover || p.items[0].f)}<b>${esc(p.n)}</b><span class="muted">${p.items.length} diseños${p.d ? " · " + esc(p.d) : ""}</span></button>`).join("")}</div>`).join("")
+      + `<p class="muted" style="margin:8px 0 0;font-size:13px">Toca un pack para ver lo que trae. Rojo = corte · azul = línea · negro = grabado.</p>`;
+    // pantalla 2: lo que hay dentro de un pack
+    const inside = pk => `<div class="row" style="margin-bottom:8px;align-items:center"><button data-back>← Packs</button><b style="margin-left:6px">${esc(pk.n)}</b></div>
+      ${pk.info ? `<p class="muted" style="margin:0 0 8px;font-size:13px">${esc(pk.info)}</p>` : ""}
+      <div class="disgrid">${pk.items.map(it => `<button data-f="${esc(pk.id + "/" + it.f)}" data-n="${esc(it.n)}" title="${esc(it.d)}">${img(pk, it.f)}<b>${esc(it.n)}</b><span class="muted">${r1(it.w)}×${r1(it.h)} mm</span></button>`).join("")}</div>
+      <p class="muted" style="margin:8px 0 0;font-size:13px">Se ponen a su tamaño real; luego lo cambias, añades texto o los repites como cualquier diseño.</p>`;
+    await dialog("Diseños listos", `<div id="disBox"></div>`, [], (b, fin) => {
+      const box = b.querySelector("#disBox");
+      const show = id => {
+        const pk = packs.find(p => p.id === id);
+        LS.set("disPack", pk ? id : null);
+        box.innerHTML = pk ? inside(pk) : home(); box.scrollTop = 0;
+        box.querySelectorAll("[data-pk]").forEach(x => x.onclick = () => show(x.dataset.pk));
+        const bk = box.querySelector("[data-back]"); if (bk) bk.onclick = () => show(null);
+        box.querySelectorAll("[data-f]").forEach(x => x.onclick = async () => {
+          fin(null);
+          try { const r = await KG.importSVG(await (await fetch("disenos/" + x.dataset.f)).text()); await addVectorImport(x.dataset.n, r, "SVG"); }
+          catch (e) { toast("No se pudo cargar el diseño: " + e.message, true); }
+        });
+      };
+      show(null);
     });
   }
 
