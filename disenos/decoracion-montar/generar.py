@@ -66,4 +66,4 @@ pk.add_fig("04-reno", "Reno de pie", [
     (body, [slot(37, yb, -90, 19), slot(91, yb, -90, 19)], ojo),
     (sop1, [slot(180, 40, 90, 19)], []), (sop2, [slot(180, 90, 90, 19)], [])],
     "Reno que se sostiene de pie con dos soportes cruzados (13 cm)", "Cada soporte se encaja de arriba abajo en un par de patas.")
-pk.guardar()
+pk.guardar("01-arbol-cruzado.svg")

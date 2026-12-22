@@ -77,4 +77,4 @@ body = cut(rrect(0, 0, n * ce + 18, n * ce + 18, 6)) + fill(marco)
 body += fill(estrella(x0 + ce / 2, y0 - 4.5, 3, 1.3)) + fill(corazon(x0 + (n - .5) * ce, y0 + n * ce + 4.5, 3))
 pk.add("04-laberinto", "Laberinto", body, "Laberinto grabado de 12x12 casillas: de la estrella al corazón (12 cm)")
 
-pk.guardar()
+pk.guardar("04-laberinto.svg")

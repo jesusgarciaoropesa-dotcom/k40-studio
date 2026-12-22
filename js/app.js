@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.15.0";
+  const VERSION = "2.16.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -380,8 +380,14 @@
     const cut = [], line = [];
     for (const pc of fig.pieces) {
       let outer = [toC(pc.cut[0])];
-      if (pc.slots && pc.slots.length) {
-        const rects = pc.slots.map(sl => {
+      const holes = (pc.slots || []).filter(sl => sl.h), edge = (pc.slots || []).filter(sl => !sl.h);
+      // agujeros pasantes (mortajas): rectángulo centrado en (x, y), largo d en la dirección a y ancho = grosor + holgura
+      const mort = holes.map(sl => {
+        const a = sl.a * Math.PI / 180, dx = Math.cos(a) * sl.d / 2, dy = Math.sin(a) * sl.d / 2, nx = -Math.sin(a) * w / 2, ny = Math.cos(a) * w / 2;
+        const r = [[sl.x - dx + nx, sl.y - dy + ny], [sl.x + dx + nx, sl.y + dy + ny], [sl.x + dx - nx, sl.y + dy - ny], [sl.x - dx - nx, sl.y - dy - ny]]; r.push(r[0].slice()); return r;
+      });
+      if (edge.length) {
+        const rects = edge.map(sl => {
           const a = sl.a * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a), nx = -dy * w / 2, ny = dx * w / 2;
           const x0 = sl.x - dx * 2, y0 = sl.y - dy * 2, x1 = sl.x + dx * sl.d, y1 = sl.y + dy * sl.d;
           return toC([[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]]);
@@ -393,6 +399,7 @@
       }
       for (const o of outer) { const r = o.map(q => [q.X / S, q.Y / S]); r.push(r[0].slice()); cut.push(r); }
       for (const h of pc.cut.slice(1)) cut.push(h);
+      for (const m of mort) cut.push(m);
       for (const l of pc.line || []) line.push(l);
     }
     const bb = KG.bbox(cut.concat(line)), sh = p => p.map(q => [q[0] - bb.x, q[1] - bb.y]);

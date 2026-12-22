@@ -1,0 +1,45 @@
+{
+ "id": "taller",
+ "n": "Taller",
+ "cat": "Cosas útiles",
+ "d": "Regla, plantilla de brocas, escuadra, galga y etiquetas para cajones",
+ "info": "Las marcas de medida salen exactas si no cambias el tamaño del diseño en la mesa.",
+ "items": [
+  {
+   "f": "01-regla-20cm.svg",
+   "n": "Regla de 20 cm",
+   "d": "Regla de 20 cm grabada al milímetro, con agujero para colgar",
+   "w": 218.0,
+   "h": 36.0
+  },
+  {
+   "f": "02-plantilla-brocas.svg",
+   "n": "Plantilla de brocas",
+   "d": "Plantilla para comprobar brocas y tornillos de 1 a 10 mm (ajusta el kerf de corte para que los agujeros salgan exactos)",
+   "w": 164.0,
+   "h": 52.0
+  },
+  {
+   "f": "03-escuadra.svg",
+   "n": "Escuadra 45°",
+   "d": "Escuadra de 12 cm a 90° y 45° con marcas cada 5 mm",
+   "w": 124.0,
+   "h": 124.0
+  },
+  {
+   "f": "04-galga-espesores.svg",
+   "n": "Galga de espesores",
+   "d": "Galga con ranuras de 2 a 6 mm para saber el grosor real de un tablero",
+   "w": 154.0,
+   "h": 44.0
+  },
+  {
+   "f": "05-etiquetas-cajones.svg",
+   "n": "Etiquetas para cajones",
+   "d": "6 etiquetas de 7x2,8 cm para cajones; escribe el contenido en K40 Studio",
+   "w": 150.0,
+   "h": 100.0
+  }
+ ],
+ "cover": "02-plantilla-brocas.svg"
+}

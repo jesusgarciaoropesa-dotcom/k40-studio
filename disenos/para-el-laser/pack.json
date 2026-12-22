@@ -1,0 +1,37 @@
+{
+ "id": "para-el-laser",
+ "n": "Para el láser",
+ "cat": "Cosas útiles",
+ "d": "Prueba de kerf, topes de colocación, plantilla de posavasos y reglas de la mesa",
+ "info": "",
+ "items": [
+  {
+   "f": "01-prueba-ajuste.svg",
+   "n": "Prueba de ajuste de ranuras",
+   "d": "Peine de ranuras de 2,6 a 3,6 mm: córtalo en tu tablero y mira en cuál encaja otro trozo del mismo; ese es el grosor a poner en las figuras",
+   "w": 134.0,
+   "h": 38.0
+  },
+  {
+   "f": "02-topes-L.svg",
+   "n": "Topes en L",
+   "d": "Dos topes en L de 7 cm para apoyar las piezas siempre en la misma esquina (con agujeros para fijarlos)",
+   "w": 149.0,
+   "h": 74.0
+  },
+  {
+   "f": "03-plantilla-posavasos.svg",
+   "n": "Plantilla para posavasos",
+   "d": "Marco de 13 cm con hueco de 90 mm: fíjalo en la mesa y cada posavasos redondo cae siempre en el mismo sitio",
+   "w": 134.0,
+   "h": 134.0
+  },
+  {
+   "f": "04-reglas-mesa.svg",
+   "n": "Reglas de la mesa",
+   "d": "Dos reglas (28 y 19 cm) para pegar en los bordes de la mesa del K40 y colocar las piezas a ojo",
+   "w": 294.0,
+   "h": 54.0
+  }
+ ]
+}

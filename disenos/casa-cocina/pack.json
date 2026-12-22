@@ -1,0 +1,44 @@
+{
+ "id": "casa-cocina",
+ "n": "Casa y cocina",
+ "cat": "Cosas útiles",
+ "d": "Soporte de móvil, posavasos con caja, colgador de llaves y etiquetas",
+ "info": "",
+ "items": [
+  {
+   "f": "01-soporte-movil.svg",
+   "fig": "01-soporte-movil.json",
+   "n": "Soporte de móvil o tablet",
+   "d": "Soporte para móvil o tablet: dos perfiles y un travesaño que se encajan (inclinación de unos 70°)",
+   "info": "Encaja el travesaño por debajo en los dos perfiles; el móvil se apoya en el gancho delantero.",
+   "w": 294.0,
+   "h": 72.0
+  },
+  {
+   "f": "02-posavasos-con-caja.svg",
+   "fig": "02-posavasos-con-caja.json",
+   "n": "Posavasos con soporte",
+   "d": "4 posavasos hexagonales de 9 cm y un soporte para guardarlos de pie",
+   "info": "Las dos paredes se meten en los agujeros de la base por su pestaña; los posavasos se apilan entre ellas.",
+   "w": 281.0,
+   "h": 189.0
+  },
+  {
+   "f": "03-colgador-llaves.svg",
+   "fig": "03-colgador-llaves.json",
+   "n": "Colgador de llaves",
+   "d": "Colgador de llaves de 18 cm con 4 ganchos que se encajan; escribe el texto sobre la línea",
+   "info": "Mete cada gancho por su agujero desde delante; si queda flojo, una gota de cola.",
+   "w": 356.0,
+   "h": 74.0
+  },
+  {
+   "f": "04-etiquetas-botes.svg",
+   "n": "Etiquetas para botes",
+   "d": "12 etiquetas redondas de 4 cm para botes de especias o conservas; escribe el nombre en K40 Studio",
+   "w": 176.0,
+   "h": 132.0
+  }
+ ],
+ "cover": "02-posavasos-con-caja.svg"
+}

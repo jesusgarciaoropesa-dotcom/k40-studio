@@ -1,0 +1,44 @@
+{
+ "id": "escritorio",
+ "n": "Escritorio",
+ "cat": "Cosas útiles",
+ "d": "Portalápices, soporte de auriculares, organizador y separadores de libros",
+ "info": "",
+ "items": [
+  {
+   "f": "01-portalapices.svg",
+   "fig": "01-portalapices.json",
+   "n": "Portalápices",
+   "d": "Portalápices de 9x6 cm con 6 huecos: tapa, base y dos laterales que encajan por sus pestañas",
+   "info": "Las pestañas de los laterales entran en los agujeros de la tapa y de la base.",
+   "w": 194.0,
+   "h": 156.0
+  },
+  {
+   "f": "02-soporte-auriculares.svg",
+   "fig": "02-soporte-auriculares.json",
+   "n": "Soporte de auriculares",
+   "d": "Soporte de auriculares de 20 cm: columna con brazo y un pie que se cruza para que no vuelque",
+   "info": "",
+   "w": 210.0,
+   "h": 204.0
+  },
+  {
+   "f": "03-organizador-cartas.svg",
+   "fig": "03-organizador-cartas.json",
+   "n": "Organizador de cartas",
+   "d": "Organizador de cartas y sobres de tres alturas (14 cm)",
+   "info": "Cada tabique se mete por su pestaña en un agujero de la base, del más bajo al más alto.",
+   "w": 354.0,
+   "h": 106.0
+  },
+  {
+   "f": "04-separadores-libros.svg",
+   "n": "Separadores de libros",
+   "d": "Tres separadores de libros de 14 cm con agujero para cinta: círculos, estrellas y rayas",
+   "w": 132.0,
+   "h": 144.0
+  }
+ ],
+ "cover": "04-separadores-libros.svg"
+}

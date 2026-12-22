@@ -53,14 +53,34 @@ def agujero(x, y, d): return Point(x, y).buffer(d / 2, 40)
 
 # ------------------------------------------------------------------ figuras con ranuras ----
 def ranuras(poly, slots, w):
-    """Resta a un polígono las ranuras (x, y, ángulo, profundidad) con ancho w (para la miniatura)."""
+    """Resta a un polígono las ranuras (x, y, ángulo, profundidad) con ancho w (para la miniatura).
+    Con h=1 es una mortaja: agujero rectangular centrado en (x, y), de largo d en la dirección del ángulo."""
     g = poly
     for s in slots:
+        if s.get("h"):
+            a = math.radians(s["a"]); dx, dy = math.cos(a) * s["d"] / 2, math.sin(a) * s["d"] / 2; nx, ny = -math.sin(a) * w / 2, math.cos(a) * w / 2
+            g = g.difference(Polygon([(s["x"] - dx + nx, s["y"] - dy + ny), (s["x"] + dx + nx, s["y"] + dy + ny), (s["x"] + dx - nx, s["y"] + dy - ny), (s["x"] - dx - nx, s["y"] - dy - ny)]))
+            continue
         a = math.radians(s["a"]); dx, dy = math.cos(a), math.sin(a); nx, ny = -dy * w / 2, dx * w / 2
         x0, y0 = s["x"] - dx * 2, s["y"] - dy * 2; x1, y1 = s["x"] + dx * s["d"], s["y"] + dy * s["d"]
         g = g.difference(Polygon([(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)]))
     return g
 def slot(x, y, a, d): return {"x": round(x, 3), "y": round(y, 3), "a": a, "d": round(d, 3)}
+def mortaja(x, y, a, d): return {"x": round(x, 3), "y": round(y, 3), "a": a, "d": round(d, 3), "h": 1}
+
+# números de un solo trazo (para reglas y plantillas): cada dígito en una caja de 0.6 x 1 (alto h)
+_DIG = {"0": [[(0, 0), (.6, 0), (.6, 1), (0, 1), (0, 0)]], "1": [[(.15, .2), (.35, 0), (.35, 1)], [(.1, 1), (.6, 1)]],
+        "2": [[(0, .15), (.15, 0), (.5, 0), (.6, .15), (.6, .4), (0, 1), (.6, 1)]], "3": [[(0, 0), (.6, 0), (.25, .45), (.6, .6), (.6, .9), (.5, 1), (0, 1)]],
+        "4": [[(.45, 1), (.45, 0), (0, .7), (.6, .7)]], "5": [[(.6, 0), (0, 0), (0, .45), (.5, .45), (.6, .6), (.6, .9), (.5, 1), (0, 1)]],
+        "6": [[(.55, 0), (.1, 0), (0, .15), (0, 1), (.6, 1), (.6, .5), (0, .5)]], "7": [[(0, 0), (.6, 0), (.2, 1)]],
+        "8": [[(0, 0), (.6, 0), (.6, .45), (0, .45), (0, 0)], [(0, .45), (0, 1), (.6, 1), (.6, .45)]], "9": [[(.6, .5), (0, .5), (0, 0), (.6, 0), (.6, .85), (.45, 1), (.05, 1)]],
+        ".": [[(.25, .95), (.35, .95), (.35, 1), (.25, 1), (.25, .95)]], ",": [[(.3, .9), (.3, 1.1)]], "-": [[(.1, .5), (.5, .5)]]}
+def numero(txt, x, y, h, centrado=True):
+    """Texto de números como líneas grabadas (lista de polilíneas)."""
+    ancho = len(txt) * h * .85 - h * .25; x0 = x - ancho / 2 if centrado else x; out = []
+    for k, c in enumerate(txt):
+        for pl in _DIG.get(c, []): out.append([(x0 + k * h * .85 + px * h, y + py * h) for px, py in pl])
+    return out
 
 class Pack:
     def __init__(self, carpeta, nombre, cat, desc, info=""):

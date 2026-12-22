@@ -129,6 +129,176 @@
    "cover": "00-hoja-completa-300x200.svg"
   },
   {
+   "id": "casa-cocina",
+   "n": "Casa y cocina",
+   "cat": "Cosas útiles",
+   "d": "Soporte de móvil, posavasos con caja, colgador de llaves y etiquetas",
+   "info": "",
+   "items": [
+    {
+     "f": "01-soporte-movil.svg",
+     "fig": "01-soporte-movil.json",
+     "n": "Soporte de móvil o tablet",
+     "d": "Soporte para móvil o tablet: dos perfiles y un travesaño que se encajan (inclinación de unos 70°)",
+     "info": "Encaja el travesaño por debajo en los dos perfiles; el móvil se apoya en el gancho delantero.",
+     "w": 294.0,
+     "h": 72.0
+    },
+    {
+     "f": "02-posavasos-con-caja.svg",
+     "fig": "02-posavasos-con-caja.json",
+     "n": "Posavasos con soporte",
+     "d": "4 posavasos hexagonales de 9 cm y un soporte para guardarlos de pie",
+     "info": "Las dos paredes se meten en los agujeros de la base por su pestaña; los posavasos se apilan entre ellas.",
+     "w": 281.0,
+     "h": 189.0
+    },
+    {
+     "f": "03-colgador-llaves.svg",
+     "fig": "03-colgador-llaves.json",
+     "n": "Colgador de llaves",
+     "d": "Colgador de llaves de 18 cm con 4 ganchos que se encajan; escribe el texto sobre la línea",
+     "info": "Mete cada gancho por su agujero desde delante; si queda flojo, una gota de cola.",
+     "w": 356.0,
+     "h": 74.0
+    },
+    {
+     "f": "04-etiquetas-botes.svg",
+     "n": "Etiquetas para botes",
+     "d": "12 etiquetas redondas de 4 cm para botes de especias o conservas; escribe el nombre en K40 Studio",
+     "w": 176.0,
+     "h": 132.0
+    }
+   ],
+   "cover": "02-posavasos-con-caja.svg"
+  },
+  {
+   "id": "taller",
+   "n": "Taller",
+   "cat": "Cosas útiles",
+   "d": "Regla, plantilla de brocas, escuadra, galga y etiquetas para cajones",
+   "info": "Las marcas de medida salen exactas si no cambias el tamaño del diseño en la mesa.",
+   "items": [
+    {
+     "f": "01-regla-20cm.svg",
+     "n": "Regla de 20 cm",
+     "d": "Regla de 20 cm grabada al milímetro, con agujero para colgar",
+     "w": 218.0,
+     "h": 36.0
+    },
+    {
+     "f": "02-plantilla-brocas.svg",
+     "n": "Plantilla de brocas",
+     "d": "Plantilla para comprobar brocas y tornillos de 1 a 10 mm (ajusta el kerf de corte para que los agujeros salgan exactos)",
+     "w": 164.0,
+     "h": 52.0
+    },
+    {
+     "f": "03-escuadra.svg",
+     "n": "Escuadra 45°",
+     "d": "Escuadra de 12 cm a 90° y 45° con marcas cada 5 mm",
+     "w": 124.0,
+     "h": 124.0
+    },
+    {
+     "f": "04-galga-espesores.svg",
+     "n": "Galga de espesores",
+     "d": "Galga con ranuras de 2 a 6 mm para saber el grosor real de un tablero",
+     "w": 154.0,
+     "h": 44.0
+    },
+    {
+     "f": "05-etiquetas-cajones.svg",
+     "n": "Etiquetas para cajones",
+     "d": "6 etiquetas de 7x2,8 cm para cajones; escribe el contenido en K40 Studio",
+     "w": 150.0,
+     "h": 100.0
+    }
+   ],
+   "cover": "02-plantilla-brocas.svg"
+  },
+  {
+   "id": "escritorio",
+   "n": "Escritorio",
+   "cat": "Cosas útiles",
+   "d": "Portalápices, soporte de auriculares, organizador y separadores de libros",
+   "info": "",
+   "items": [
+    {
+     "f": "01-portalapices.svg",
+     "fig": "01-portalapices.json",
+     "n": "Portalápices",
+     "d": "Portalápices de 9x6 cm con 6 huecos: tapa, base y dos laterales que encajan por sus pestañas",
+     "info": "Las pestañas de los laterales entran en los agujeros de la tapa y de la base.",
+     "w": 194.0,
+     "h": 156.0
+    },
+    {
+     "f": "02-soporte-auriculares.svg",
+     "fig": "02-soporte-auriculares.json",
+     "n": "Soporte de auriculares",
+     "d": "Soporte de auriculares de 20 cm: columna con brazo y un pie que se cruza para que no vuelque",
+     "info": "",
+     "w": 210.0,
+     "h": 204.0
+    },
+    {
+     "f": "03-organizador-cartas.svg",
+     "fig": "03-organizador-cartas.json",
+     "n": "Organizador de cartas",
+     "d": "Organizador de cartas y sobres de tres alturas (14 cm)",
+     "info": "Cada tabique se mete por su pestaña en un agujero de la base, del más bajo al más alto.",
+     "w": 354.0,
+     "h": 106.0
+    },
+    {
+     "f": "04-separadores-libros.svg",
+     "n": "Separadores de libros",
+     "d": "Tres separadores de libros de 14 cm con agujero para cinta: círculos, estrellas y rayas",
+     "w": 132.0,
+     "h": 144.0
+    }
+   ],
+   "cover": "04-separadores-libros.svg"
+  },
+  {
+   "id": "para-el-laser",
+   "n": "Para el láser",
+   "cat": "Cosas útiles",
+   "d": "Prueba de kerf, topes de colocación, plantilla de posavasos y reglas de la mesa",
+   "info": "",
+   "items": [
+    {
+     "f": "01-prueba-ajuste.svg",
+     "n": "Prueba de ajuste de ranuras",
+     "d": "Peine de ranuras de 2,6 a 3,6 mm: córtalo en tu tablero y mira en cuál encaja otro trozo del mismo; ese es el grosor a poner en las figuras",
+     "w": 134.0,
+     "h": 38.0
+    },
+    {
+     "f": "02-topes-L.svg",
+     "n": "Topes en L",
+     "d": "Dos topes en L de 7 cm para apoyar las piezas siempre en la misma esquina (con agujeros para fijarlos)",
+     "w": 149.0,
+     "h": 74.0
+    },
+    {
+     "f": "03-plantilla-posavasos.svg",
+     "n": "Plantilla para posavasos",
+     "d": "Marco de 13 cm con hueco de 90 mm: fíjalo en la mesa y cada posavasos redondo cae siempre en el mismo sitio",
+     "w": 134.0,
+     "h": 134.0
+    },
+    {
+     "f": "04-reglas-mesa.svg",
+     "n": "Reglas de la mesa",
+     "d": "Dos reglas (28 y 19 cm) para pegar en los bordes de la mesa del K40 y colocar las piezas a ojo",
+     "w": 294.0,
+     "h": 54.0
+    }
+   ]
+  },
+  {
    "id": "decoracion-montar",
    "n": "Decoración para montar",
    "cat": "Figuras para montar",
@@ -171,7 +341,8 @@
      "w": 208.0,
      "h": 132.0
     }
-   ]
+   ],
+   "cover": "01-arbol-cruzado.svg"
   },
   {
    "id": "puzles-juegos",
@@ -208,7 +379,8 @@
      "w": 124.0,
      "h": 124.0
     }
-   ]
+   ],
+   "cover": "04-laberinto.svg"
   }
  ]
 }
