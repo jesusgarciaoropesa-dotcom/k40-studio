@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.20.0";
+  const VERSION = "2.21.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -1423,7 +1423,7 @@
     if (!o) {
       const list = P.objects.slice().reverse().map(x => `<button class="ghost" data-pick="${x.id}" style="justify-content:flex-start;width:100%"><span class="sw" style="background:${(layerById((x.parts[0] || {}).layer) || {}).color || "#888"}"></span>${esc(x.name)}<span class="muted" style="margin-left:auto;font-size:12px">${x.fixed ? "bloqueado · " : ""}${r1(x.w)}×${r1(x.h)}</span></button>`).join("");
       return `<div class="empty">Toca un diseño en la mesa para moverlo, girarlo o cambiar su tamaño.</div>
-        ${P.objects.length ? `<div class="card"><h4>En la mesa (${P.objects.length})</h4>${list}<div class="row" style="margin-top:6px"><button class="grow" data-fixall="1">Bloquear el tamaño de todo</button><button class="grow" data-fixall="0">Desbloquear todo</button></div><button style="width:100%;margin-top:6px" data-mineall>★ Guardar toda la mesa en Mis diseños…</button></div>` : ""}
+        ${P.objects.length ? `<div class="card"><h4>En la mesa (${P.objects.length})</h4>${list}<div class="row" style="margin-top:6px"><button class="grow" data-fixall="1">Bloquear el tamaño de todo</button><button class="grow" data-fixall="0">Desbloquear todo</button></div><div class="row" style="margin-top:6px"><button class="grow" data-nest>Colocar piezas solo…</button><button class="grow" data-price>Calcular precio…</button></div><button style="width:100%;margin-top:6px" data-mineall>★ Guardar toda la mesa en Mis diseños…</button></div>` : ""}
         <div class="card"><h4>Añadir</h4><div class="g2"><button data-act="open">Archivo</button><button data-act="text">Texto</button><button data-act="shape">Forma</button><button data-act="test">Prueba</button><button data-act="dis">Diseños</button></div></div>`;
     }
     const L0 = layerById((o.parts[0] || {}).layer);
@@ -1490,7 +1490,7 @@
       const hasImg = o.parts.some(p => p.kind === "img");
       if ((hasPaths || hasImg) && !["tpl", "box", "qr", "marks"].includes(o.type)) tools.push(`<button class="grow" data-o="contour">${o.contour ? "Cambiar contorno…" : "Contorno de corte…"}</button>`);
       if (hasPaths && ["path", "shape", "svg", "dxf", "image"].includes(o.type) && !editing) tools.push(`<button class="grow" data-o="nodes">✎ Editar puntos</button>`);
-      tools.unshift(`<button class="grow" data-o="array">Repetir en filas…</button>`, `<button class="grow" data-o="mine">★ Guardar en Mis diseños…</button>`);
+      tools.unshift(`<button class="grow" data-o="array">Repetir en filas…</button>`, `<button class="grow" data-o="mine">★ Guardar en Mis diseños…</button>`, `<button class="grow" data-o="nest">Colocar / llenar la plancha…</button>`, `<button class="grow" data-o="price">Calcular precio…</button>`);
       const imgI = o.parts.findIndex(p => p.kind === "img");
       if (imgI >= 0) { tools.push(`<button class="grow" data-bg="${imgI}">✂ Quitar fondo…</button>`, `<button class="grow" data-trace="${imgI}">⬡ Vectorizar…</button>`); }
       if (o.type === "tpl") tools.push(...(o.tpl.shape !== "text" ? [`<button class="grow" data-o="nodes">✎ Editar puntos del contorno</button>`] : []), `<button class="grow" data-o="explode">Separar en piezas</button>`);
@@ -1563,6 +1563,8 @@
     const $ = id => document.getElementById(id) || document.createElement("input");
     const b = $("pbody");
     b.querySelectorAll("[data-pick]").forEach(x => x.onclick = () => { sel = x.dataset.pick; renderPanel(); draw(); });
+    const ns = b.querySelector("[data-nest]"); if (ns) ns.onclick = nestDialog;
+    const pc = b.querySelector("[data-price]"); if (pc) pc.onclick = priceDialog;
     const ma = b.querySelector("[data-mineall]"); if (ma) ma.onclick = () => saveMine(P.objects.filter(q => !q.hidden));
     b.querySelectorAll("[data-fixall]").forEach(x => x.onclick = () => { const v = x.dataset.fixall === "1"; P.objects.forEach(q => { q.fixed = v; }); commit(); renderPanel(); draw(); toast(v ? "Tamaño bloqueado en todos los diseños" : "Tamaños desbloqueados"); });
     b.querySelectorAll("[data-act]").forEach(x => x.onclick = () => ACT[x.dataset.act]());
@@ -1663,6 +1665,8 @@
     else if (a === "testedit") { await testDialog(o); return; }
     else if (a === "array") { await arrayDialog(o); return; }
     else if (a === "mine") { await saveMine([o]); return; }
+    else if (a === "nest") { await nestDialog(); return; }
+    else if (a === "price") { await priceDialog(); return; }
     else if (a === "names") { await namesDialog(o); return; }
     else if (a === "contour") { await contourDialog(o); return; }
     else if (a === "boxedit") { await boxDialog(o); return; }
@@ -1842,6 +1846,7 @@
           <button data-pt="edit" data-id="${q.id}" title="Cambiar">✎</button><button data-pt="del" data-id="${q.id}" class="danger" title="Borrar">✕</button></div>`).join("")}
         <button data-pt="new">+ Guardar un soporte</button>
         <p class="muted" style="margin:0;font-size:12px">Pulsa ⌂, lleva el cabezal al soporte y guárdalo. Se ven como cruces azules en la mesa.</p></details>
+      <div class="card"><div class="row"><button class="grow" data-hist>Historial de trabajos</button><button class="grow" data-price>Calcular precio</button></div></div>
       <details class="card mdet" ${LS.get("detFit", true) ? "open" : ""} data-det="detFit"><summary><h4>Ajuste de corte y encaje${fitActive() ? " · " + esc(fitActive().name) : ""}</h4></summary>
         ${fitAll().length ? fitAll().map(f => `<div class="ptrow"><div class="grow"><b>${esc(f.name)}</b> <small class="muted">${r1(f.t)} mm · kerf ${f.kerf} · holgura ${f.holgura}</small></div>
           ${f.id === LS.get("fitOn", null) ? `<span class="muted" style="font-size:12px">En uso</span>` : `<button data-fit="use" data-id="${f.id}">Usar</button>`}<button data-fit="del" data-id="${f.id}" class="danger" title="Borrar">✕</button></div>`).join("") : `<p class="muted" style="margin:0;font-size:13px">Aún no hay ajustes guardados.</p>`}
@@ -1857,6 +1862,8 @@
   function updateMachineLive() { const p = $("mPos"); if (p) p.textContent = S.state === "disconnected" ? "Sin conectar" : S.lost ? "Posición sin fijar" : `X ${S.x_mm.toFixed(1)}   Y ${S.y_mm.toFixed(1)}`; const m = $("mMsg"); if (m) m.textContent = (LABEL[S.state] || "") + (S.message && S.state !== "idle" ? " · " + S.message : "") + (S.progress && S.state === "running" ? " · " + S.progress : ""); }
   function bindMachine() {
     const b = $("pbody"); updateMachineLive();
+    const hb = b.querySelector("[data-hist]"); if (hb) hb.onclick = historyDialog;
+    const pb = b.querySelector("[data-price]"); if (pb) pb.onclick = priceDialog;
     b.querySelectorAll("[data-fit]").forEach(x => x.onclick = async () => {
       const a = x.dataset.fit, id = x.dataset.id;
       if (a === "test") return fitTest();
@@ -2075,6 +2082,7 @@
       toast(r.stopped ? "Trabajo parado" : `${nm} en ${KJ.fmt((Date.now() - t0) / 1000)}`, r.stopped);
     } catch (e) { toast("Se detuvo: " + e.message, true); }
     running = null; $("prog").style.width = "0"; document.body.classList.remove("busy"); updEstimate();
+    try { await addHistory({ ok, secs: (Date.now() - t0) / 1000, onlyLayer: opt.onlyLayer || null }); } catch (e) { console.warn("historial", e); }
     if (ok) {
       lastRun = { onlyLayer: opt.onlyLayer || null };
       // vuelve al punto donde estaba el cabezal antes de empezar (como K40 Whisperer)
@@ -2095,6 +2103,114 @@
     startJobs(lastRun.onlyLayer ? { onlyLayer: lastRun.onlyLayer } : {});
   };
   // Aviso al terminar: unos pitidos y vibración (se puede quitar en Ajustes)
+  // --- historial de trabajos (últimos 40, en este aparato) ---
+  async function getHistory() { try { return (await DB.get("history")) || []; } catch (e) { return []; } }
+  async function addHistory(r) {
+    const h = await getHistory();
+    const lay = P.layers.filter(l => l.on !== false && (!r.onlyLayer || l.id === r.onlyLayer) && P.objects.some(o => !o.hidden && o.parts.some(pt => pt.layer === l.id)))
+      .map(l => ({ n: l.name, mode: l.mode, speed: l.speed, passes: l.passes, kerf: l.kerf || 0 }));
+    h.unshift({ id: uid(), date: Date.now(), name: P.name, ok: r.ok, secs: Math.round(r.secs), layers: lay, fit: (fitActive() || {}).name || "", snap: serialize() });
+    h.length = Math.min(h.length, 40);
+    await DB.set("history", h);
+  }
+  async function historyDialog() {
+    const h = await getHistory();
+    const when = d => new Date(d).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    await dialog("Historial de trabajos", h.length ? `<div class="histlist">${h.map(x => `<div class="histrow">
+        <img src="${x.snap && x.snap.thumb || ""}" alt=""><div class="grow"><b>${esc(x.name)}</b> <small class="${x.ok ? "muted" : "warn"}">${x.ok ? "terminado" : "parado a medias"}</small>
+        <div class="muted" style="font-size:12px">${when(x.date)} · ${KJ.fmt(x.secs)}${x.fit ? " · ajuste " + esc(x.fit) : ""}</div>
+        <div class="muted" style="font-size:12px">${x.layers.map(l => `${esc(l.n)}: ${l.speed} mm/s × ${l.passes}${l.mode === "cut" && l.kerf ? " · kerf " + l.kerf : ""}`).join(" · ")}</div></div>
+        <button data-hopen="${x.id}">Abrir</button></div>`).join("")}</div>
+        <p class="muted" style="margin:8px 0 0;font-size:13px">«Abrir» lo pone en la mesa como un proyecto nuevo, con las mismas capas y ajustes; luego solo tienes que pulsar Iniciar.</p>`
+      : `<p class="muted" style="margin:0">Todavía no has hecho ningún trabajo con esta tablet. Aquí irán apareciendo.</p>`, [], (b, fin) => {
+      b.querySelectorAll("[data-hopen]").forEach(x => x.onclick = async () => {
+        const it = h.find(z => z.id === x.dataset.hopen); if (!it || !it.snap) return; fin(null);
+        const d = JSON.parse(JSON.stringify(it.snap)); d.id = uid(); d.name = it.name + " (repetición)"; d.created = Date.now();
+        try { await saveNow(); } catch (e) {}
+        await loadProject(d); commit(); toast("Abierto «" + d.name + "»: revisa y pulsa Iniciar");
+      });
+    });
+  }
+  // --- calculadora de precio de lo que hay en la mesa ---
+  async function priceDialog() {
+    const q = quickPlan();
+    if (!q.n) { toast("Pon algo en la mesa primero", true); return; }
+    const c = LS.get("price", { sheet: 0, sw: 300, sh: 200, watts: 0, kwh: 0, tube: 0, hour: 0, extra: 0, margin: 50, units: 1 });
+    const body = `<p class="muted" style="margin:0 0 8px;font-size:13px">Tiempo de láser calculado: <b>${KJ.fmt(q.total)}</b> · zona usada ${r1(q.box.w)} × ${r1(q.box.h)} mm. Pon tus precios; se guardan para la próxima vez.</p>
+      <div class="g3">${num("pcS", "Precio de la plancha (€)", c.sheet, 'step="0.1" min="0"')}${num("pcW", "Ancho plancha (mm)", c.sw, 'min="10"')}${num("pcH", "Alto plancha (mm)", c.sh, 'min="10"')}</div>
+      <div class="g3">${num("pcP", "Consumo del láser (W)", c.watts, 'min="0"')}${num("pcK", "Luz (€/kWh)", c.kwh, 'step="0.01" min="0"')}${num("pcT", "Desgaste del tubo (€/hora)", c.tube, 'step="0.1" min="0"')}</div>
+      <div class="g3">${num("pcM", "Tu trabajo (€/hora)", c.hour, 'step="0.5" min="0"')}${num("pcE", "Otros por pieza (€)", c.extra, 'step="0.1" min="0"')}${num("pcG", "Margen (%)", c.margin, 'min="0" max="500"')}</div>
+      ${num("pcU", "Piezas que salen de lo que hay en la mesa", c.units, 'min="1"')}
+      <div id="pcOut" class="pcout"></div>`;
+    await dialog("Calculadora de precio", body, [{ label: "Cerrar", value: null }], b => {
+      const calc = () => {
+        const v = { sheet: +$("pcS").value || 0, sw: +$("pcW").value || 300, sh: +$("pcH").value || 200, watts: +$("pcP").value || 0, kwh: +$("pcK").value || 0, tube: +$("pcT").value || 0, hour: +$("pcM").value || 0, extra: +$("pcE").value || 0, margin: +$("pcG").value || 0, units: Math.max(1, Math.round(+$("pcU").value || 1)) };
+        LS.set("price", v);
+        const h = q.total / 3600, mat = v.sheet * (q.box.w * q.box.h) / (v.sw * v.sh), luz = v.watts / 1000 * h * v.kwh, tubo = v.tube * h, mano = v.hour * h, otros = v.extra * v.units;
+        const coste = mat + luz + tubo + mano + otros, precio = coste * (1 + v.margin / 100), e = x => x.toFixed(2).replace(".", ",") + " €";
+        const rows = [["Material (la parte de plancha que ocupa)", mat], ["Luz", luz], ["Tubo", tubo], ["Tu trabajo", mano], ["Otros", otros]];
+        b.querySelector("#pcOut").innerHTML = `<table class="pct">${rows.map(r => `<tr><td>${r[0]}</td><td>${e(r[1])}</td></tr>`).join("")}
+          <tr class="sum"><td>Coste total</td><td>${e(coste)}</td></tr><tr class="sum"><td>Precio con margen</td><td>${e(precio)}</td></tr>
+          ${v.units > 1 ? `<tr class="sum"><td>Por pieza (${v.units})</td><td>${e(coste / v.units)} coste · ${e(precio / v.units)} precio</td></tr>` : ""}</table>
+          <p class="muted" style="margin:6px 0 0;font-size:12px">El material se calcula por la zona rectangular que ocupa lo de la mesa; si aprovechas los huecos, sale algo menos.</p>`;
+      };
+      b.querySelectorAll("input").forEach(i => i.oninput = calc); calc();
+    });
+  }
+  // --- colocar piezas solo: llena la plancha juntando las piezas (por su caja), girando 90° si cabe mejor ---
+  async function nestDialog() {
+    const so = selObj(), c = LS.get("nest", { gap: 3, rot: true, w: bedW(), h: bedH(), x0: 0, y0: 0, fill: false });
+    const v = await dialog("Colocar piezas solo", `<p class="muted" style="margin:0 0 8px;font-size:13px">Junta todo lo de la mesa en la zona de la plancha para gastar menos material. No cambia el tamaño de nada.</p>
+      <div class="g2">${num("nsW", "Ancho de la plancha (mm)", Math.min(c.w, bedW()), 'min="10"')}${num("nsH", "Alto de la plancha (mm)", Math.min(c.h, bedH()), 'min="10"')}</div>
+      <div class="g3">${num("nsX", "Desde X (mm)", c.x0, 'min="0"')}${num("nsY", "Desde Y (mm)", c.y0, 'min="0"')}${num("nsG", "Espacio entre piezas (mm)", c.gap, 'step="0.5" min="0" max="20"')}</div>
+      <label class="chk"><input type="checkbox" id="nsR" ${c.rot ? "checked" : ""}> Girar 90° las piezas si así caben mejor</label>
+      ${so ? `<label class="chk"><input type="checkbox" id="nsF"> Llenar la plancha con copias de «${esc(so.name)}»</label>` : ""}`,
+      [{ label: "Cancelar", value: null }, { label: "Colocar", cls: "primary", value: () => ({ w: clamp(+$("nsW").value || bedW(), 10, bedW()), h: clamp(+$("nsH").value || bedH(), 10, bedH()), x0: Math.max(0, +$("nsX").value || 0), y0: Math.max(0, +$("nsY").value || 0), gap: clamp(+$("nsG").value || 0, 0, 20), rot: $("nsR").checked, fill: !!($("nsF") && $("nsF").checked) }) }]);
+    if (!v) return; LS.set("nest", v);
+    let items = P.objects.filter(o => !o.hidden && o.type !== "marks");
+    if (v.fill && so) {
+      // rejilla de copias del seleccionado, con el giro que más quepa
+      const rot0 = so.rot; let best = null;
+      for (const dr of v.rot ? [0, 90] : [0]) {
+        so.rot = ((rot0 + dr + 540) % 360) - 180; const bb = KG.objBox(so);
+        const cols = Math.floor((v.w + v.gap) / (bb.w + v.gap)), rows = Math.floor((v.h + v.gap) / (bb.h + v.gap));
+        if (!best || cols * rows > best.n) best = { dr, cols, rows, n: cols * rows, bb };
+      }
+      so.rot = ((rot0 + best.dr + 540) % 360) - 180;
+      if (!best.n) { so.rot = rot0; toast("No cabe ninguna en esa plancha", true); return; }
+      let k = 0;
+      for (let r = 0; r < best.rows; r++) for (let c = 0; c < best.cols; c++) {
+        const o = k === 0 ? so : Object.assign(JSON.parse(JSON.stringify(so, replacer)), { id: uid(), name: so.name + " " + (k + 1) });
+        const bb = KG.objBox(o); o.x += v.x0 + c * (best.bb.w + v.gap) - bb.x; o.y += v.y0 + r * (best.bb.h + v.gap) - bb.y;
+        if (k) P.objects.push(o); k++;
+      }
+      commit(); renderPanel(); draw(); toast(`${best.n} en la plancha (${best.cols} × ${best.rows})`); return;
+    }
+    const placed = [], X1 = v.x0 + v.w, Y1 = v.y0 + v.h, step = 1;
+    const fits = (x, y, w, h) => x + w <= X1 + 1e-6 && y + h <= Y1 + 1e-6 && !placed.some(b => x < b.x + b.w + v.gap && x + w + v.gap > b.x && y < b.y + b.h + v.gap && y + h + v.gap > b.y);
+    const order = items.slice().sort((a, b) => { const A = KG.objBox(a), B = KG.objBox(b); return B.w * B.h - A.w * A.h; });
+    if (v.fill) order.sort(() => 0);
+    let n = 0, left = [];
+    for (const o of v.fill ? items : order) {
+      const rot0 = o.rot, opts = [];
+      for (const dr of v.rot ? [0, 90] : [0]) {
+        o.rot = ((rot0 + dr + 540) % 360) - 180; const bb = KG.objBox(o);
+        let found = null;
+        for (let y = v.y0; y + bb.h <= Y1 + 1e-6 && !found; y += step) for (let x = v.x0; x + bb.w <= X1 + 1e-6; x += step) if (fits(x, y, bb.w, bb.h)) { found = [x, y]; break; }
+        if (found) opts.push({ dr, x: found[0], y: found[1], bb });
+      }
+      o.rot = rot0;
+      if (!opts.length) { left.push(o); if (v.fill) break; continue; }
+      opts.sort((a, b) => (a.y + a.bb.h) - (b.y + b.bb.h) || a.x - b.x);
+      const best = opts[0];
+      o.rot = ((rot0 + best.dr + 540) % 360) - 180; const bb = KG.objBox(o);
+      o.x += best.x - bb.x; o.y += best.y - bb.y;
+      placed.push({ x: best.x, y: best.y, w: bb.w, h: bb.h }); n++;
+      if (v.fill && o !== so) P.objects.push(o);
+    }
+    commit(); renderPanel(); draw();
+    toast(v.fill ? `${n} copias en la plancha` : left.length ? `Colocadas ${n}; no caben ${left.length} (se quedan donde estaban)` : `Colocadas ${n} piezas`);
+  }
   function notifyDone() {
     if (!LS.get("endNotice", true)) return;
     try { navigator.vibrate && navigator.vibrate([250, 120, 250, 120, 400]); } catch (e) {}
