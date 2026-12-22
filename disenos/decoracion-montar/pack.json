@@ -1,0 +1,45 @@
+{
+ "id": "decoracion-montar",
+ "n": "Decoración para montar",
+ "cat": "Figuras para montar",
+ "d": "Árbol, estrella, reno y bola que se montan cruzando piezas",
+ "info": "Corta las piezas y encájalas por las ranuras, sin pegamento.",
+ "items": [
+  {
+   "f": "01-arbol-cruzado.svg",
+   "fig": "01-arbol-cruzado.json",
+   "n": "Árbol de Navidad",
+   "d": "Árbol de Navidad de dos piezas que se cruzan (unos 15 cm de alto)",
+   "info": "",
+   "w": 239.0,
+   "h": 162.0
+  },
+  {
+   "f": "02-estrella-3d.svg",
+   "fig": "02-estrella-3d.json",
+   "n": "Estrella 3D",
+   "d": "Estrella de seis puntas en 3D, de dos piezas cruzadas (11 cm)",
+   "info": "",
+   "w": 239.0,
+   "h": 99.3
+  },
+  {
+   "f": "03-bola-3d.svg",
+   "fig": "03-bola-3d.json",
+   "n": "Bola 3D",
+   "d": "Bola de Navidad 3D de dos discos calados; cuelga del aro de arriba (9 cm)",
+   "info": "",
+   "w": 204.0,
+   "h": 103.0
+  },
+  {
+   "f": "04-reno.svg",
+   "fig": "04-reno.json",
+   "n": "Reno de pie",
+   "d": "Reno que se sostiene de pie con dos soportes cruzados (13 cm)",
+   "info": "Cada soporte se encaja de arriba abajo en un par de patas.",
+   "w": 208.0,
+   "h": 132.0
+  }
+ ]
+}

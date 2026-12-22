@@ -1,0 +1,92 @@
+"""Utilidades comunes para generar los packs de diseños de K40 Studio.
+Convención: trazo ROJO = corte, AZUL = línea grabada, relleno NEGRO = grabado de imagen. Todo en mm.
+Cada pack es una carpeta con generar.py que llama a guardar_pack(); al final, indice.py rehace disenos/index.json."""
+import json, math, pathlib, re
+from shapely.geometry import Polygon, Point, LineString, box, MultiPolygon
+from shapely.ops import unary_union
+from shapely import affinity
+
+R, B, K = "#ff0000", "#0000ff", "#000000"
+
+def _rings(g):
+    for p in getattr(g, "geoms", [g]):
+        if p.is_empty: continue
+        yield list(p.exterior.coords)
+        for r in p.interiors: yield list(r.coords)
+def d_poly(g): return "".join("M" + " L".join(f"{x:.2f},{y:.2f}" for x, y in c) + "Z " for c in _rings(g))
+def cut(g): return f'<path d="{d_poly(g)}" fill="none" stroke="{R}" stroke-width="0.25"/>'
+def fill(g): return f'<path d="{d_poly(g)}" fill="{K}" fill-rule="evenodd" stroke="none"/>'
+def line(pts, closed=False):
+    pts = list(pts)
+    return f'<path d="M{" L".join(f"{x:.2f},{y:.2f}" for x, y in pts)}{"Z" if closed else ""}" fill="none" stroke="{B}" stroke-width="0.25"/>'
+def lines_of(g):
+    """Contornos de una geometría como líneas grabadas (azul)."""
+    return "".join(line(c) for c in _rings(g))
+def lclip(pts, shape):
+    r = LineString(pts).intersection(shape)
+    return "".join(line(list(x.coords)) for x in getattr(r, "geoms", [r]) if x.length > 1)
+def svg(w, h, body, title):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}mm" height="{h}mm" viewBox="0 0 {w} {h}"><title>{title}</title>{body}</svg>'
+def biggest(g, min_hole=3):
+    p = max(getattr(g, "geoms", [g]), key=lambda p: p.area)
+    return Polygon(p.exterior, [r for r in p.interiors if Polygon(r).area > min_hole])
+def ajustar(body, m=2):
+    nums = [tuple(map(float, x)) for x in re.findall(r"(-?[\d.]+),(-?[\d.]+)", body)]
+    x0 = min(a for a, b in nums) - m; y0 = min(b for a, b in nums) - m; x1 = max(a for a, b in nums) + m; y1 = max(b for a, b in nums) + m
+    return round(x1 - x0, 1), round(y1 - y0, 1), f'<g transform="translate({-x0:.2f} {-y0:.2f})">{body}</g>'
+
+# formas
+def estrella(cx, cy, ro, ri, n=5, rot=-90):
+    return Polygon([(cx + (ro if i % 2 == 0 else ri) * math.cos(math.radians(rot + i * 180 / n)),
+                     cy + (ro if i % 2 == 0 else ri) * math.sin(math.radians(rot + i * 180 / n))) for i in range(2 * n)])
+def corazon(cx, cy, s, n=160):
+    pts = []
+    for i in range(n):
+        t = 2 * math.pi * i / n
+        x = 16 * math.sin(t) ** 3; y = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
+        pts.append((cx + x * s / 16, cy - y * s / 16 - s * 0.1))
+    g = Polygon(pts).buffer(0); g = max(getattr(g, "geoms", [g]), key=lambda p: p.area)
+    return Polygon(g.exterior)
+def rrect(x0, y0, x1, y1, r):
+    return box(x0 + r, y0 + r, x1 - r, y1 - r).buffer(r, 16) if r > 0 else box(x0, y0, x1, y1)
+def agujero(x, y, d): return Point(x, y).buffer(d / 2, 40)
+
+# ------------------------------------------------------------------ figuras con ranuras ----
+def ranuras(poly, slots, w):
+    """Resta a un polígono las ranuras (x, y, ángulo, profundidad) con ancho w (para la miniatura)."""
+    g = poly
+    for s in slots:
+        a = math.radians(s["a"]); dx, dy = math.cos(a), math.sin(a); nx, ny = -dy * w / 2, dx * w / 2
+        x0, y0 = s["x"] - dx * 2, s["y"] - dy * 2; x1, y1 = s["x"] + dx * s["d"], s["y"] + dy * s["d"]
+        g = g.difference(Polygon([(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)]))
+    return g
+def slot(x, y, a, d): return {"x": round(x, 3), "y": round(y, 3), "a": a, "d": round(d, 3)}
+
+class Pack:
+    def __init__(self, carpeta, nombre, cat, desc, info=""):
+        self.dir = pathlib.Path(carpeta); self.n = nombre; self.cat = cat; self.d = desc; self.info = info; self.items = []
+    def add(self, fid, nombre, body, titulo, margen=2):
+        """Diseño normal: un SVG."""
+        w, h, b = ajustar(body, margen)
+        (self.dir / f"{fid}.svg").write_text(svg(w, h, b, titulo))
+        self.items.append({"f": f"{fid}.svg", "n": nombre, "d": titulo, "w": w, "h": h})
+        return b, w, h
+    def add_fig(self, fid, nombre, piezas, titulo, info="", t0=3.0):
+        """Figura para montar. piezas = [(poligono, [ranuras], [líneas grabadas como listas de puntos])].
+        Guarda el JSON que usa la app (ranuras a la medida del material) y un SVG de miniatura a 3 mm."""
+        body, js = "", []
+        for poly, sl, lns in piezas:
+            poly = biggest(poly, 0.5)
+            body += cut(ranuras(poly, sl, t0)) + "".join(line(l) for l in lns)
+            rings = list(_rings(poly))
+            js.append({"cut": [[[round(x, 3), round(y, 3)] for x, y in r] for r in rings],
+                       "line": [[[round(x, 3), round(y, 3)] for x, y in l] for l in lns], "slots": sl})
+        w, h, b = ajustar(body, 2)
+        (self.dir / f"{fid}.svg").write_text(svg(w, h, b, titulo))
+        (self.dir / f"{fid}.json").write_text(json.dumps({"t0": t0, "pieces": js}, separators=(",", ":")))
+        self.items.append({"f": f"{fid}.svg", "fig": f"{fid}.json", "n": nombre, "d": titulo, "info": info, "w": w, "h": h})
+    def guardar(self, cover=None):
+        meta = {"id": self.dir.name, "n": self.n, "cat": self.cat, "d": self.d, "info": self.info, "items": self.items}
+        if cover: meta["cover"] = cover
+        (self.dir / "pack.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
+        print("ok", self.dir.name, len(self.items))

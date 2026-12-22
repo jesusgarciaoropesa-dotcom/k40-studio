@@ -1,0 +1,65 @@
+{
+ "id": "navidad",
+ "n": "Navidad",
+ "items": [
+  {
+   "f": "00-hoja-completa-300x200.svg",
+   "n": "Hoja completa 300×200",
+   "d": "Pack de Navidad: todas las piezas en una hoja de 300x200 mm",
+   "w": 300.0,
+   "h": 200.0
+  },
+  {
+   "f": "01-bola-copos-nombre.svg",
+   "n": "Bola con copos",
+   "d": "Bola con copos y franja para el nombre (añadir texto en K40 Studio entre las dos líneas)",
+   "w": 80.0,
+   "h": 84.0
+  },
+  {
+   "f": "02-arbol-colgante.svg",
+   "n": "Árbol colgante",
+   "d": "Árbol de Navidad colgante con bolitas y guirnaldas grabadas",
+   "w": 80.0,
+   "h": 84.0
+  },
+  {
+   "f": "03-estrella.svg",
+   "n": "Estrella",
+   "d": "Estrella de cinco puntas con estrella interior",
+   "w": 80.0,
+   "h": 80.0
+  },
+  {
+   "f": "04-copo-calado.svg",
+   "n": "Copo calado",
+   "d": "Copo de nieve calado (solo corte); en DM de 3 mm o metacrilato",
+   "w": 80.0,
+   "h": 82.0
+  },
+  {
+   "f": "05-posavasos-copo.svg",
+   "n": "Posavasos copo",
+   "d": "Posavasos de 94 mm con copo grabado y borde de puntos",
+   "w": 100.0,
+   "h": 100.0
+  },
+  {
+   "f": "06-etiqueta-regalo.svg",
+   "n": "Etiqueta de regalo",
+   "d": "Etiqueta de regalo con acebo; escribe el nombre sobre la línea en K40 Studio",
+   "w": 74.0,
+   "h": 44.0
+  },
+  {
+   "f": "07-casita-jengibre.svg",
+   "n": "Casita de jengibre",
+   "d": "Casita de jengibre con ventanas y puerta caladas",
+   "w": 80.0,
+   "h": 80.0
+  }
+ ],
+ "cat": "Fiestas y regalos",
+ "d": "Adornos para el árbol, posavasos y etiquetas de regalo",
+ "cover": "00-hoja-completa-300x200.svg"
+}

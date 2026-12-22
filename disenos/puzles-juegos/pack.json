@@ -1,0 +1,37 @@
+{
+ "id": "puzles-juegos",
+ "n": "Puzles y juegos",
+ "cat": "Figuras para montar",
+ "d": "Tres en raya, tangram, puzle de piezas y laberintos",
+ "info": "En DM o contrachapado de 3 mm.",
+ "items": [
+  {
+   "f": "01-tres-en-raya.svg",
+   "n": "Tres en raya",
+   "d": "Tres en raya: tablero de 11 cm con 5 cruces y 5 círculos",
+   "w": 218.5,
+   "h": 130.0
+  },
+  {
+   "f": "02-tangram.svg",
+   "n": "Tangram",
+   "d": "Tangram de 7 piezas (10 cm) y su marco para guardarlo",
+   "w": 230.0,
+   "h": 120.0
+  },
+  {
+   "f": "03-puzle-12-piezas.svg",
+   "n": "Puzle de 12 piezas",
+   "d": "Puzle de 12 piezas (15x10 cm). Graba antes una foto encima con la misma medida y luego corta",
+   "w": 154.0,
+   "h": 103.9
+  },
+  {
+   "f": "04-laberinto.svg",
+   "n": "Laberinto",
+   "d": "Laberinto grabado de 12x12 casillas: de la estrella al corazón (12 cm)",
+   "w": 124.0,
+   "h": 124.0
+  }
+ ]
+}

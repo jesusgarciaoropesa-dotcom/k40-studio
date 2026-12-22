@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.14.1";
+  const VERSION = "2.15.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -371,6 +371,43 @@
   }
 
   // --- biblioteca de diseños listos (disenos/index.json): se ven en miniatura y se ponen en la mesa a su tamaño real ---
+  // --- figuras para montar: piezas con ranuras que se hacen a la medida del material ---
+  // fig = {t0, pieces:[{cut:[[x,y]...]..., line:[...], slots:[{x, y, a, d}]}]}: cada ranura sale del borde en (x, y),
+  // entra hacia el ángulo a (grados, 0 = derecha, 90 = abajo) una profundidad d, y su ancho es el grosor + holgura.
+  function buildFig(fig, t, gap) {
+    const C = ClipperLib, S = 1000, w = t + gap;
+    const toC = p => p.map(q => ({ X: Math.round(q[0] * S), Y: Math.round(q[1] * S) }));
+    const cut = [], line = [];
+    for (const pc of fig.pieces) {
+      let outer = [toC(pc.cut[0])];
+      if (pc.slots && pc.slots.length) {
+        const rects = pc.slots.map(sl => {
+          const a = sl.a * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a), nx = -dy * w / 2, ny = dx * w / 2;
+          const x0 = sl.x - dx * 2, y0 = sl.y - dy * 2, x1 = sl.x + dx * sl.d, y1 = sl.y + dy * sl.d;
+          return toC([[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]]);
+        });
+        const cl = new C.Clipper(), out = new C.Paths();
+        cl.AddPaths(outer, C.PolyType.ptSubject, true); cl.AddPaths(rects, C.PolyType.ptClip, true);
+        cl.Execute(C.ClipType.ctDifference, out, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
+        outer = out;
+      }
+      for (const o of outer) { const r = o.map(q => [q.X / S, q.Y / S]); r.push(r[0].slice()); cut.push(r); }
+      for (const h of pc.cut.slice(1)) cut.push(h);
+      for (const l of pc.line || []) line.push(l);
+    }
+    const bb = KG.bbox(cut.concat(line)), sh = p => p.map(q => [q[0] - bb.x, q[1] - bb.y]);
+    return { w0: Math.max(bb.w, 0.1), h0: Math.max(bb.h, 0.1), cut: cut.map(sh), line: line.map(sh), raster: null, nCut: cut.length, nLine: line.length };
+  }
+  async function addFig(path, name, info) {
+    const fig = await (await fetch("disenos/" + path)).json();
+    const v = await dialog("Grosor del material", `<p class="muted" style="margin:0 0 8px;font-size:13px">Las ranuras se hacen a esta medida para que las piezas encajen. Mide tu tablero con un calibre si puedes.</p>
+      <div class="g2">${num("figT", "Grosor (mm)", LS.get("figT", fig.t0 || 3), 'step="0.1" min="0.5" max="12"')}${num("figG", "Holgura (mm)", LS.get("figG", 0.1), 'step="0.05" min="-0.5" max="1"')}</div>
+      <p class="muted" style="margin:8px 0 0;font-size:13px">Si entran muy duras, sube la holgura; si bailan, bájala (puede ser negativa). No le cambies el tamaño en la mesa: las ranuras dejarían de medir lo mismo que el material.${info ? "<br>" + esc(info) : ""}</p>`,
+      [{ label: "Cancelar", value: null }, { label: "Poner en la mesa", cls: "primary", value: () => ({ t: clamp(+$("figT").value || 3, 0.5, 12), g: clamp(+$("figG").value || 0, -0.5, 1) }) }]);
+    if (!v) return;
+    LS.set("figT", v.t); LS.set("figG", v.g);
+    await addVectorImport(name + " · " + r1(v.t) + " mm", buildFig(fig, v.t, v.g), "SVG");
+  }
   async function designsDialog() {
     let idx;
     try { idx = await (await fetch("disenos/index.json")).json(); } catch (e) { toast("No se pudo abrir la biblioteca de diseños. Conéctate a internet una vez para guardarla.", true); return; }
@@ -383,7 +420,7 @@
     // pantalla 2: lo que hay dentro de un pack
     const inside = pk => `<div class="row" style="margin-bottom:8px;align-items:center"><button data-back>← Packs</button><b style="margin-left:6px">${esc(pk.n)}</b></div>
       ${pk.info ? `<p class="muted" style="margin:0 0 8px;font-size:13px">${esc(pk.info)}</p>` : ""}
-      <div class="disgrid">${pk.items.map(it => `<button data-f="${esc(pk.id + "/" + it.f)}" data-n="${esc(it.n)}" title="${esc(it.d)}">${img(pk, it.f)}<b>${esc(it.n)}</b><span class="muted">${r1(it.w)}×${r1(it.h)} mm</span></button>`).join("")}</div>
+      <div class="disgrid">${pk.items.map(it => `<button data-f="${esc(pk.id + "/" + it.f)}" data-n="${esc(it.n)}" title="${esc(it.d)}"${it.fig ? ` data-fig="${esc(pk.id + "/" + it.fig)}" data-info="${esc(it.info || "")}"` : ""}>${img(pk, it.f)}<b>${esc(it.n)}</b><span class="muted">${it.fig ? "Ranuras a tu medida" : r1(it.w) + "×" + r1(it.h) + " mm"}</span></button>`).join("")}</div>
       <p class="muted" style="margin:8px 0 0;font-size:13px">Se ponen a su tamaño real; luego lo cambias, añades texto o los repites como cualquier diseño.</p>`;
     await dialog("Diseños listos", `<div id="disBox"></div>`, [], (b, fin) => {
       const box = b.querySelector("#disBox");
@@ -395,7 +432,10 @@
         const bk = box.querySelector("[data-back]"); if (bk) bk.onclick = () => show(null);
         box.querySelectorAll("[data-f]").forEach(x => x.onclick = async () => {
           fin(null);
-          try { const r = await KG.importSVG(await (await fetch("disenos/" + x.dataset.f)).text()); await addVectorImport(x.dataset.n, r, "SVG"); }
+          try {
+            if (x.dataset.fig) await addFig(x.dataset.fig, x.dataset.n, x.dataset.info);
+            else { const r = await KG.importSVG(await (await fetch("disenos/" + x.dataset.f)).text()); await addVectorImport(x.dataset.n, r, "SVG"); }
+          }
           catch (e) { toast("No se pudo cargar el diseño: " + e.message, true); }
         });
       };

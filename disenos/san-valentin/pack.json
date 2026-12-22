@@ -1,0 +1,58 @@
+{
+ "id": "san-valentin",
+ "n": "San Valentín",
+ "items": [
+  {
+   "f": "00-hoja-completa-300x200.svg",
+   "n": "Hoja completa 300×200",
+   "d": "Pack de San Valentín: piezas pequeñas en una hoja de 300x200 mm (el marco va aparte)",
+   "w": 300.0,
+   "h": 200.0
+  },
+  {
+   "f": "01-corazon-nombres.svg",
+   "n": "Corazón con nombres",
+   "d": "Corazón colgante con franja para dos nombres (añade el texto en K40 Studio)",
+   "w": 72.0,
+   "h": 65.5
+  },
+  {
+   "f": "02-llaveros-pareja.svg",
+   "n": "Llaveros de pareja",
+   "d": "Llaveros de pareja: corazón partido en dos piezas que encajan (separadas 6 mm)",
+   "w": 70.0,
+   "h": 55.0
+  },
+  {
+   "f": "03-posavasos-corazon.svg",
+   "n": "Posavasos corazón",
+   "d": "Posavasos en forma de corazón con borde grabado",
+   "w": 96.0,
+   "h": 87.2
+  },
+  {
+   "f": "04-tres-corazones-cartel.svg",
+   "n": "Tres corazones",
+   "d": "Tres corazones unidos para colgar; escribe el mensaje sobre la línea en K40 Studio",
+   "w": 110.0,
+   "h": 53.1
+  },
+  {
+   "f": "05-marco-foto.svg",
+   "n": "Marco de foto 10×15",
+   "d": "Marco para foto de 10x15 (hueco 100x140) con corazones calados; en DM de 3 mm",
+   "w": 142.0,
+   "h": 192.0
+  },
+  {
+   "f": "06-tarjeta-corazon.svg",
+   "n": "Tarjeta con corazón",
+   "d": "Tarjeta con corazón calado y marco grabado (cartulina, chapa fina o DM de 1,5 mm)",
+   "w": 108.0,
+   "h": 78.0
+  }
+ ],
+ "cat": "Fiestas y regalos",
+ "d": "Corazones, llaveros de pareja, marco y tarjeta",
+ "cover": "00-hoja-completa-300x200.svg"
+}
