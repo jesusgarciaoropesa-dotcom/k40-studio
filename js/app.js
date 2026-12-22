@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.22.0";
+  const VERSION = "2.23.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -1922,6 +1922,7 @@
           <button data-pt="edit" data-id="${q.id}" title="Cambiar">✎</button><button data-pt="del" data-id="${q.id}" class="danger" title="Borrar">✕</button></div>`).join("")}
         <button data-pt="new">+ Guardar un soporte</button>
         <p class="muted" style="margin:0;font-size:12px">Pulsa ⌂, lleva el cabezal al soporte y guárdalo. Se ven como cruces azules en la mesa.</p></details>
+      ${resumeInfo() ? `<div class="card" style="border-color:#ff7a1a"><h4>Trabajo a medias</h4><p class="muted" style="margin:0 0 6px;font-size:13px">Se paró en «${esc(resumeInfo().label)}» hacia el ${Math.round(resumeInfo().frac * 100)} %.</p><button class="primary" style="width:100%" data-resume>Seguir desde donde se paró…</button></div>` : ""}
       <div class="card"><div class="row"><button class="grow" data-hist>Historial de trabajos</button><button class="grow" data-price>Calcular precio</button></div></div>
       <details class="card mdet" ${LS.get("detFit", true) ? "open" : ""} data-det="detFit"><summary><h4>Ajuste de corte y encaje${fitActive() ? " · " + esc(fitActive().name) : ""}</h4></summary>
         ${fitAll().length ? fitAll().map(f => `<div class="ptrow"><div class="grow"><b>${esc(f.name)}</b> <small class="muted">${r1(f.t)} mm · kerf ${f.kerf} · holgura ${f.holgura}</small></div>
@@ -1939,6 +1940,7 @@
   function bindMachine() {
     const b = $("pbody"); updateMachineLive();
     const hb = b.querySelector("[data-hist]"); if (hb) hb.onclick = historyDialog;
+    const rb = b.querySelector("[data-resume]"); if (rb) rb.onclick = resumeDialog;
     const pb = b.querySelector("[data-price]"); if (pb) pb.onclick = priceDialog;
     b.querySelectorAll("[data-fit]").forEach(x => x.onclick = async () => {
       const a = x.dataset.fit, id = x.dataset.id;
@@ -2141,18 +2143,40 @@
     try { built = KJ.build(P, SRC, { bed: [bedW(), bedH()], serverMode: MODE !== "usb", onlyLayer: opt.onlyLayer }); } catch (e) { toast(e.message, true); updEstimate(); return; }
     if (built.warnings.length) { await dialog("No se puede empezar", `<div class="warnbox">${built.warnings.map(esc).join("<br>")}</div>`, [{ label: "Entendido", cls: "primary", value: null }]); updEstimate(); return; }
     if (!built.jobs.length) { toast("No hay nada que grabar o cortar (¿capas apagadas?).", true); updEstimate(); return; }
+    // reanudar: se salta lo ya hecho
+    if (opt.resume) {
+      const R = opt.resume, j0 = built.jobs[R.i];
+      if (!j0) { toast("Ese trabajo ya no coincide con lo que hay en la mesa.", true); LS.set("resume", null); updEstimate(); return; }
+      let head = [];
+      if (j0.kind === "raster") head = R.rasterMode === "skip" ? [] : [j0];
+      else { const L = layerById(j0.layer) || { speed: 10, passes: 1 }; head = KJ.resumeVector(j0, Math.max(0, R.frac - 0.03), L.speed, L.passes); }
+      built.jobs = head.concat(built.jobs.slice(R.i + 1));
+      if (!built.jobs.length) { toast("No queda nada por hacer de ese trabajo.", true); LS.set("resume", null); updEstimate(); return; }
+    }
+    const sig = projSig(), baseI = opt.resume ? opt.resume.i : 0, origJobs = opt.resume ? opt.resume.n : built.jobs.length;
+    LS.set("resume", { pid: P.id, name: P.name, sig, opt: { onlyLayer: opt.onlyLayer || null }, i: baseI, frac: 0, n: origJobs, label: built.jobs[0].label, kind: built.jobs[0].kind, ts: Date.now(), partial: !!opt.resume });
+    let lastSave = 0;
     running = { jobs: built.jobs, box: null }; cancelled = false; document.body.classList.add("busy"); updRepeat();
     const t0 = Date.now(), start = [S.x_mm, S.y_mm]; let ok = false;
     try {
       const apiS = (path, body) => api(path, body).then(r => { if (path === "/status") { S = r; showStatus(); } return r; });
       const r = await KJ.run(built.jobs, apiS, pr => {
         running.box = pr.job.box;
+        if (Date.now() - lastSave > 1500 || pr.frac === 0) {
+          lastSave = Date.now();
+          // un trabajo que ya era una reanudación parcial: su índice se cuenta desde el original
+          const head = opt.resume ? (built.jobs.length - (origJobs - opt.resume.i - 1)) : 0;
+          const iOrig = opt.resume ? (pr.i < head ? opt.resume.i : opt.resume.i + 1 + (pr.i - head)) : pr.i;
+          const fr = opt.resume && pr.i < head ? Math.max(opt.resume.frac - 0.03, 0) : pr.frac;   // dentro de la parte reanudada no se afina más
+          const R = LS.get("resume", null); if (R) LS.set("resume", Object.assign(R, { i: iOrig, frac: fr, label: pr.job.label, kind: pr.job.kind, ts: Date.now() }));
+        }
         $("prog").style.width = (100 * (pr.i + pr.frac) / pr.n).toFixed(1) + "%";
         $("estT").textContent = `${pr.i + 1}/${pr.n} · ${Math.round(100 * (pr.i + pr.frac) / pr.n)} %`;
         $("estS").textContent = `${pr.phase}: ${pr.job.label} · quedan ≈ ${KJ.fmt(pr.remaining)}`;
         draw();
       }, () => cancelled);
       ok = !r.stopped;
+      if (ok) LS.set("resume", null);
       if (ok) for (const j of built.jobs) if (j.layer) doneLayers.add(j.layer);
       const nm = opt.onlyLayer ? "Capa «" + layerById(opt.onlyLayer).name + "» terminada" : "Terminado";
       toast(r.stopped ? "Trabajo parado" : `${nm} en ${KJ.fmt((Date.now() - t0) / 1000)}`, r.stopped);
@@ -2167,6 +2191,21 @@
     }
     poll(); draw(); updRepeat();
     if (tab === "layers") renderPanel();
+  }
+  function projSig() { const t = JSON.stringify([P.layers, P.objects], replacer); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return h; }
+  function resumeInfo() { const R = LS.get("resume", null); return R && R.pid === P.id ? R : null; }
+  async function resumeDialog() {
+    const R = resumeInfo(); if (!R) return;
+    if (R.sig !== projSig()) { const go = await dialog("El diseño ha cambiado", `<p style="margin:0">Desde que se paró el trabajo has cambiado algo en la mesa o en las capas. Si sigues, puede que no coincida con lo que ya está hecho.</p>`, [{ label: "Cancelar", value: null }, { label: "Seguir igualmente", cls: "danger", value: true }]); if (!go) return; }
+    const raster = R.kind === "raster";
+    const v = await dialog("Seguir el trabajo", `<p style="margin:0 0 8px">Se paró en <b>${esc(R.label)}</b>, hacia el <b>${Math.round(R.frac * 100)} %</b>${R.n > 1 ? ` (parte ${R.i + 1} de ${R.n})` : ""}.</p>
+      <ol style="margin:0 0 8px;padding-left:20px;font-size:14px"><li>No muevas la pieza de la mesa.</li><li>Si se fue la luz o el cabezal se movió, pulsa ⌂ (casa) en Máquina para que sepa dónde está.</li><li>Pulsa «Seguir».</li></ol>
+      ${raster ? `<label class="f"><span>Esta parte es un grabado de imagen</span><select id="rsR"><option value="redo">Repetirla entera (puede quedar algo más oscura donde ya estaba)</option><option value="skip">Saltarla y seguir con lo siguiente</option></select></label>`
+        : `<p class="muted" style="margin:0;font-size:13px">Empieza un poco antes de donde se paró, para que no quede ningún tramo sin cortar.</p>`}`,
+      [{ label: "Descartar", value: "drop" }, { label: "Cancelar", value: null }, { label: "Seguir", cls: "primary", value: () => ({ rasterMode: raster ? $("rsR").value : null }) }]);
+    if (!v) return;
+    if (v === "drop") { LS.set("resume", null); renderPanel(); toast("Trabajo a medias descartado"); return; }
+    startJobs(Object.assign({}, R.opt, { resume: Object.assign({}, R, v) }));
   }
   let lastRun = null;
   async function waitIdle() { for (let i = 0; i < 100; i++) { const st = await api("/status"); if (st.state === "idle") return st; await sleep(150); } }
@@ -2334,6 +2373,7 @@
   $("btnFrame").onclick = () => { const o = selObj(); frameShape(o ? [o] : P.objects.filter(q => !q.hidden), null, o ? "Marco de «" + o.name + "»" : "Marco de todo el trabajo"); };
 
   // ======================================================== acciones y atajos ====
+  setTimeout(() => { try { if (resumeInfo()) toast("Hay un trabajo a medias de este proyecto: en Máquina puedes seguirlo."); } catch (e) {} }, 2500);
   const ACT = { open: () => $("fileIn").click(), text: addText, shape: chooseShape, test: () => testDialog(null), dis: designsDialog };
   document.querySelectorAll("[data-act]").forEach(x => x.onclick = () => ACT[x.dataset.act]());
   $("rOpen").onclick = ACT.open; $("rText").onclick = ACT.text; $("rShape").onclick = ACT.shape; $("rTest").onclick = ACT.test; $("hintX").onclick = () => { hintClosed = true; draw(); }; $("rTpl").onclick = templatesDialog; $("rDis").onclick = designsDialog;

@@ -93,6 +93,20 @@
   }
   const vecSecs = (paths, feed, passes) => { let L = 0; for (const p of paths) L += KG.length(p); return { L, s: L * passes / feed + 0.3 * paths.length * passes }; };
   const MODE_LABEL = { raster: "Imagen y relleno", line: "Grabado de línea", cut: "Corte" };
+  // Reanudar un trabajo vectorial parado: con la fracción hecha (0-1) devuelve los trabajos que faltan.
+  // Empieza un poco antes (un trazado entero atrás) para no dejar ningún tramo sin cortar.
+  J.resumeVector = function (job, frac, feed, passes) {
+    const paths = job.paths, key = job.kind === "cut" ? "cut" : "engrave";
+    const f = Math.max(0, Math.min(1, frac)) * passes, done = Math.floor(f), inner = f - done, out = [];
+    if (done >= passes) return out;
+    let L = 0; const lens = paths.map(p => { const l = KG.length(p); L += l; return L; });
+    let k = lens.findIndex(c => c > inner * L + 1e-6); if (k < 0) k = paths.length;   // el trazado que se estaba haciendo se repite entero
+    const rest = paths.slice(k);
+    if (rest.length && inner > 0.001) out.push({ label: `${job.label} · desde donde se paró`, layer: job.layer, kind: job.kind, body: vectorBody(rest, key, feed, 1), est: vecSecs(rest, feed, 1).s + 3, box: KG.bbox(rest), paths: rest });
+    const full = passes - done - (inner > 0.001 ? 1 : 0);
+    if (full > 0) out.push({ label: `${job.label} · ${full} pasada${full > 1 ? "s" : ""}`, layer: job.layer, kind: job.kind, body: vectorBody(paths, key, feed, full), est: vecSecs(paths, feed, full).s + 3, box: job.box, paths });
+    return out;
+  };
 
   // ----------------------------------------------------- prueba de material ----
   // Devuelve trabajos de una cuadrícula de prueba (cada celda con su velocidad y pasadas) + rótulos
