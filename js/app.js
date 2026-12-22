@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.31.0";
+  const VERSION = "2.31.1";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -2150,7 +2150,7 @@
       <div class="row"><button class="grow" data-o="nodedel" ${nodeEdit.sel ? "" : "disabled"}>Borrar punto</button><button class="grow primary" data-o="nodesoff">Terminar</button></div></div>` : "";
     let ed = "", secTools = "", secPos = "", secLaser = "";
     secPos += `<div class="card ocard">${`<div class="g4">${num("oX", "X", r1(o.x), 'step="0.5"')}${num("oY", "Y", r1(o.y), 'step="0.5"')}${num("oW", "Ancho", r1(o.w), 'step="0.5" min="1"')}${num("oH", "Alto", r1(o.h), 'step="0.5" min="1"')}</div>
-      <div class="orot"><label class="f grow"><span>Giro <b id="oRotV">${r1(o.rot)}°</b></span><input id="oRot" type="range" min="-180" max="180" step="1" value="${o.rot}"></label>
+      <div class="orot"><label class="f grow"><span>Giro (grados)</span><input id="oRot" type="number" inputmode="decimal" step="any" min="-360" max="360" value="${r1(o.rot)}"></label><button class="rot0" data-o="rot0" title="Dejar recto" ${o.rot ? "" : "disabled"}>0°</button>
         <label class="chk sm" title="Mantener proporción"><input type="checkbox" id="oLock" ${o.lock ? "checked" : ""}> Proporción</label></div>
       ${o.fixed ? `<p class="muted" style="margin:6px 0 0;font-size:13px">Tamaño bloqueado. Para cambiarlo, toca el candado de arriba.</p>` : ""}
       <div class="obtns"><button data-o="rotl" title="Girar a la izquierda">⟲ 90°</button><button data-o="rotr" title="Girar a la derecha">⟳ 90°</button><button class="${o.flipX ? "on" : ""}" data-o="flipx" title="Espejo horizontal">⇋</button><button class="${o.flipY ? "on" : ""}" data-o="flipy" title="Espejo vertical">⇵</button><button data-o="cx" title="Centrar en horizontal">↔</button><button data-o="cy" title="Centrar en vertical">↕</button><button data-o="corner" title="A la esquina">⌜</button></div>`}</div>`;
@@ -2278,7 +2278,7 @@
   function updObjFields() {
     const o = selObj(); if (!o || tab !== "obj") return;
     const set = (id, v) => { const e = $(id); if (e && document.activeElement !== e) e.value = v; };
-    set("oX", r1(o.x)); set("oY", r1(o.y)); set("oW", r1(o.w)); set("oH", r1(o.h)); set("oRot", o.rot); const rv = $("oRotV"); if (rv) rv.textContent = r1(o.rot) + "°";
+    set("oX", r1(o.x)); set("oY", r1(o.y)); set("oW", r1(o.w)); set("oH", r1(o.h)); set("oRot", r1(o.rot));
   }
   function bindObj() {
     // los campos de las pestañas internas que no se ven no existen: se usa un campo vacío de reserva
@@ -2304,7 +2304,7 @@
     if (o.type === "box" || o.fixed) { $("oW").disabled = $("oH").disabled = true; }
     if (o.fixed && $("txtSize")) $("txtSize").disabled = true;
     $("oLock").onchange = e => { o.lock = e.target.checked; commit(); };
-    $("oRot").oninput = e => { o.rot = +e.target.value; $("oRotV").textContent = o.rot + "°"; live(); }; $("oRot").onchange = () => commit();
+    $("oRot").onchange = e => { let v = parseFloat(String(e.target.value).replace(",", ".")); if (!isFinite(v)) v = 0; v = ((v + 180) % 360 + 360) % 360 - 180; if (Math.abs(v) < 0.05) v = 0; o.rot = Math.round(v * 10) / 10; commit(); renderPanel(); };
     b.querySelectorAll("[data-o]").forEach(x => x.onclick = () => objAction(o, x.dataset.o, x));
     o.parts.forEach((p, i) => { const s = $("pl" + i); if (s) s.onchange = () => { p.layer = s.value; p._pv = null; commit(); renderPanel(); draw(); }; });
     // imagen
@@ -2378,7 +2378,8 @@
     });
   }
   async function objAction(o, a) {
-    if (a === "rotl" || a === "rotr") { o.rot = ((o.rot + (a === "rotl" ? -90 : 90) + 540) % 360) - 180; }
+    if (a === "rot0") o.rot = 0;
+    else if (a === "rotl" || a === "rotr") { o.rot = ((o.rot + (a === "rotl" ? -90 : 90) + 540) % 360) - 180; }
     else if (a === "flipx") o.flipX = !o.flipX;
     else if (a === "flipy") o.flipY = !o.flipY;
     else if (a === "cx") { const bb = KG.objBox(o); o.x += bedW() / 2 - (bb.x + bb.w / 2); }
