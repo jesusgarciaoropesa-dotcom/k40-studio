@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.13.0";
+  const VERSION = "2.14.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -367,6 +367,26 @@
       ${btn("qr", "Código QR", '<rect x="16" y="4" width="10" height="10"/><rect x="30" y="4" width="10" height="10"/><rect x="16" y="20" width="10" height="10"/><path d="M31 21h3v3h-3zM37 27h3v3h-3zM31 27h3"/>')}</div>
       <p class="muted" style="margin:0;font-size:13px">Son puntos de partida: en el panel cambias la forma, los agujeros, el marco, el icono, el texto y las medidas. Y si quieres, editas los puntos del contorno o la separas en piezas.</p>`, [], (b, fin) => {
       b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.t; if (t === "box") boxDialog(null); else if (t === "qr") addQR(); else addTemplate(t); });
+    });
+  }
+
+  // --- biblioteca de diseños listos (disenos/index.json): se ven en miniatura y se ponen en la mesa a su tamaño real ---
+  async function designsDialog() {
+    let idx;
+    try { idx = await (await fetch("disenos/index.json")).json(); } catch (e) { toast("No se pudo abrir la biblioteca de diseños. Conéctate a internet una vez para guardarla.", true); return; }
+    const packs = idx.packs || []; let cur = LS.get("disPack", (packs[0] || {}).id);
+    if (!packs.some(p => p.id === cur)) cur = (packs[0] || {}).id;
+    const grid = id => { const pk = packs.find(p => p.id === id); return pk.items.map(it => `<button data-f="${esc(pk.id + "/" + it.f)}" data-n="${esc(it.n)}" title="${esc(it.d)}"><img src="disenos/${esc(pk.id)}/${esc(it.f)}" alt="" loading="lazy"><b>${esc(it.n)}</b><span class="muted">${r1(it.w)}×${r1(it.h)} mm</span></button>`).join(""); };
+    await dialog("Diseños listos", `<div class="row distabs">${packs.map(p => `<button data-pk="${esc(p.id)}" class="${p.id === cur ? "on" : ""}">${esc(p.n)}</button>`).join("")}</div>
+      <div class="disgrid" id="disGrid">${grid(cur)}</div>
+      <p class="muted" style="margin:0;font-size:13px">Rojo = corte · azul = línea · negro = grabado. Se ponen a su tamaño real; luego lo cambias, añades texto o los repites como cualquier diseño.</p>`, [], (b, fin) => {
+      const bind = () => b.querySelectorAll("[data-f]").forEach(x => x.onclick = async () => {
+        fin(null);
+        try { const r = await KG.importSVG(await (await fetch("disenos/" + x.dataset.f)).text()); await addVectorImport(x.dataset.n, r, "SVG"); }
+        catch (e) { toast("No se pudo cargar el diseño: " + e.message, true); }
+      });
+      b.querySelectorAll("[data-pk]").forEach(x => x.onclick = () => { cur = x.dataset.pk; LS.set("disPack", cur); b.querySelectorAll("[data-pk]").forEach(y => y.classList.toggle("on", y === x)); b.querySelector("#disGrid").innerHTML = grid(cur); bind(); });
+      bind();
     });
   }
 
@@ -1127,7 +1147,7 @@
       const list = P.objects.slice().reverse().map(x => `<button class="ghost" data-pick="${x.id}" style="justify-content:flex-start;width:100%"><span class="sw" style="background:${(layerById((x.parts[0] || {}).layer) || {}).color || "#888"}"></span>${esc(x.name)}<span class="muted" style="margin-left:auto;font-size:12px">${r1(x.w)}×${r1(x.h)}</span></button>`).join("");
       return `<div class="empty">Toca un diseño en la mesa para moverlo, girarlo o cambiar su tamaño.</div>
         ${P.objects.length ? `<div class="card"><h4>En la mesa (${P.objects.length})</h4>${list}</div>` : ""}
-        <div class="card"><h4>Añadir</h4><div class="g2"><button data-act="open">Archivo</button><button data-act="text">Texto</button><button data-act="shape">Forma</button><button data-act="test">Prueba</button></div></div>`;
+        <div class="card"><h4>Añadir</h4><div class="g2"><button data-act="open">Archivo</button><button data-act="text">Texto</button><button data-act="shape">Forma</button><button data-act="test">Prueba</button><button data-act="dis">Diseños</button></div></div>`;
     }
     const L0 = layerById((o.parts[0] || {}).layer);
     const editing = nodeEdit && nodeEdit.oid === o.id;
@@ -1821,9 +1841,9 @@
   $("btnFrame").onclick = () => { const o = selObj(); frameShape(o ? [o] : P.objects.filter(q => !q.hidden), null, o ? "Marco de «" + o.name + "»" : "Marco de todo el trabajo"); };
 
   // ======================================================== acciones y atajos ====
-  const ACT = { open: () => $("fileIn").click(), text: addText, shape: chooseShape, test: () => testDialog(null) };
+  const ACT = { open: () => $("fileIn").click(), text: addText, shape: chooseShape, test: () => testDialog(null), dis: designsDialog };
   document.querySelectorAll("[data-act]").forEach(x => x.onclick = () => ACT[x.dataset.act]());
-  $("rOpen").onclick = ACT.open; $("rText").onclick = ACT.text; $("rShape").onclick = ACT.shape; $("rTest").onclick = ACT.test; $("hintX").onclick = () => { hintClosed = true; draw(); }; $("rTpl").onclick = templatesDialog;
+  $("rOpen").onclick = ACT.open; $("rText").onclick = ACT.text; $("rShape").onclick = ACT.shape; $("rTest").onclick = ACT.test; $("hintX").onclick = () => { hintClosed = true; draw(); }; $("rTpl").onclick = templatesDialog; $("rDis").onclick = designsDialog;
   $("rLib").onclick = () => materialsDialog(null); $("rProj").onclick = projectsDialog; $("rCfg").onclick = settingsDialog;
   $("fileIn").onchange = e => { openFiles([...e.target.files]); e.target.value = ""; };
   $("projIn").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { await loadProject(JSON.parse(await f.text())); toast("Proyecto abierto"); } catch (er) { toast(er.message, true); } };

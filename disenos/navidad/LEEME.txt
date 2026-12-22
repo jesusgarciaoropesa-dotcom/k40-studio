@@ -1,6 +1,6 @@
 PACK DE NAVIDAD PARA K40 STUDIO (22-12-2026) — diseños propios, libres para vender lo que grabes.
 
-Cómo usarlos: en K40 Studio, Archivo > abrir el SVG. Se cargan ya a su tamaño real en mm.
+Cómo usarlos: en K40 Studio, botón «Diseños» (o Archivo > abrir el SVG). Se cargan ya a su tamaño real en mm.
   ROJO = corte · AZUL = línea grabada · NEGRO = grabado de imagen.
 
 00-hoja-completa-300x200  Todas las piezas juntas para aprovechar una plancha de 300x200 mm.
