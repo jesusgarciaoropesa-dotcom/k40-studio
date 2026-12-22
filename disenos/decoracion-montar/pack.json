@@ -12,7 +12,8 @@
    "d": "Árbol de Navidad de dos piezas que se cruzan (unos 15 cm de alto)",
    "info": "",
    "w": 239.0,
-   "h": 162.0
+   "h": 162.0,
+   "m3d": 1
   },
   {
    "f": "02-estrella-3d.svg",
@@ -21,7 +22,8 @@
    "d": "Estrella de seis puntas en 3D, de dos piezas cruzadas (11 cm)",
    "info": "",
    "w": 239.0,
-   "h": 99.3
+   "h": 99.3,
+   "m3d": 1
   },
   {
    "f": "03-bola-3d.svg",
@@ -30,7 +32,8 @@
    "d": "Bola de Navidad 3D de dos discos calados; cuelga del aro de arriba (9 cm)",
    "info": "",
    "w": 204.0,
-   "h": 103.0
+   "h": 103.0,
+   "m3d": 1
   },
   {
    "f": "04-reno.svg",
@@ -39,7 +42,8 @@
    "d": "Reno que se sostiene de pie con dos soportes cruzados (13 cm)",
    "info": "Cada soporte se encaja de arriba abajo en un par de patas.",
    "w": 208.0,
-   "h": 132.0
+   "h": 132.0,
+   "m3d": 1
   }
  ],
  "cover": "01-arbol-cruzado.svg"

@@ -16,7 +16,7 @@ col = unary_union([box(0, 20, 16, 200), Polygon([(0, 20), (0, 6), (8, 0), (70, 0
 col = unary_union([col, Polygon([(-30, 200), (46, 200), (40, 186), (16, 170), (0, 170), (-24, 186)])]).buffer(2, 8).buffer(-2, 8)
 pie = Polygon([(100, 200), (176, 200), (170, 186), (146, 176), (130, 176), (106, 186)]).buffer(2, 8).buffer(-2, 8)
 pk.add_fig("02-soporte-auriculares", "Soporte de auriculares", [(col, [slot(8, 200, -90, 12)], []), (pie, [slot(138, 176, 90, 12)], [])],
-           "Soporte de auriculares de 20 cm: columna con brazo y un pie que se cruza para que no vuelque")
+           "Soporte de auriculares de 20 cm: columna con brazo y un pie que se cruza para que no vuelque", montaje=[M_id(), M_cruce(8, 200, 138, 200)])
 # 3. Organizador de cartas: base con 3 mortajas y 3 tabiques
 base = rrect(0, 0, 140, 60, 5); ms = [mortaja(30 + 40 * k, 30, 90, 40.6) for k in range(3)]
 tabs = []

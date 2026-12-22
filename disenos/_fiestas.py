@@ -16,4 +16,5 @@ def marcasitios(pk, fid, nombre, forma, titulo):
     """Marcasitios de pie: placa con ranura abajo + pie cruzado. forma = polígono de la placa (con su base en y=60)."""
     pie = rrect(120, 46, 170, 60, 3)
     pk.add_fig(fid, nombre, [(forma, [slot(forma.centroid.x, 60, -90, 7)], [[(forma.centroid.x - 22, 36), (forma.centroid.x + 22, 36)]]),
-                             (pie, [slot(145, 46, 90, 7)], [])], titulo, "Encaja el pie por debajo; escribe el nombre sobre la línea en K40 Studio.")
+                             (pie, [slot(145, 46, 90, 7)], [])], titulo, "Encaja el pie por debajo; escribe el nombre sobre la línea en K40 Studio.",
+               montaje=[M_id(), M_cruce(forma.centroid.x, 60, 145, 60)])

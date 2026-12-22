@@ -22,7 +22,7 @@ b, cxb = arbol(125, H, top_cut=18)
 yt = 18; base = H; m = (yt + base) / 2
 pa = (a, [slot(cxa, base, -90, base - m)], [])
 pb = (b, [slot(cxb, yt, 90, m - yt)], [])
-pk.add_fig("01-arbol-cruzado", "Árbol de Navidad", [pa, pb], "Árbol de Navidad de dos piezas que se cruzan (unos 15 cm de alto)")
+pk.add_fig("01-arbol-cruzado", "Árbol de Navidad", [pa, pb], "Árbol de Navidad de dos piezas que se cruzan (unos 15 cm de alto)", montaje=[M_id(), M_cruce(cxa, base, cxb, base)])
 
 # 2. Estrella 3D de seis puntas (dos piezas)
 R0, ri = 55, 30
@@ -30,7 +30,7 @@ s1 = estrella(60, 60, R0, ri, 6, -60); s2 = estrella(185, 60, R0, ri, 6, -60)
 top_notch = 60 - ri; bot_notch = 60 + ri
 d1 = list(estrella(60, 60, R0 - 9, ri - 6, 6, -60).exterior.coords)
 pk.add_fig("02-estrella-3d", "Estrella 3D", [(s1, [slot(60, bot_notch, -90, ri)], [d1]), (s2, [slot(185, top_notch, 90, ri)], [list(estrella(185, 60, R0 - 9, ri - 6, 6, -60).exterior.coords)])],
-           "Estrella de seis puntas en 3D, de dos piezas cruzadas (11 cm)")
+           "Estrella de seis puntas en 3D, de dos piezas cruzadas (11 cm)", montaje=[M_id(), M_cruce(60, s1.bounds[3], 185, s2.bounds[3])])
 
 # 3. Bola de Navidad 3D (dos discos cruzados con calados)
 def bola(cx, cy, r, slot_from):
@@ -41,7 +41,7 @@ def bola(cx, cy, r, slot_from):
 c1 = bola(50, 60, 45, "b"); c1 = unary_union([c1, box(44, 6, 56, 18)]).difference(agujero(50, 11, 3.5))
 c2 = bola(160, 60, 45, "t")
 pk.add_fig("03-bola-3d", "Bola 3D", [(c1, [slot(50, 105, -90, 45)], []), (c2, [slot(160, 15, 90, 45)], [])],
-           "Bola de Navidad 3D de dos discos calados; cuelga del aro de arriba (9 cm)")
+           "Bola de Navidad 3D de dos discos calados; cuelga del aro de arriba (9 cm)", montaje=[M_id(), M_cruce(50, 105, 160, 105)])
 
 # 4. Reno de pie: silueta + dos patas cruzadas
 body = unary_union([
@@ -65,5 +65,5 @@ yb = 118
 pk.add_fig("04-reno", "Reno de pie", [
     (body, [slot(37, yb, -90, 19), slot(91, yb, -90, 19)], ojo),
     (sop1, [slot(180, 40, 90, 19)], []), (sop2, [slot(180, 90, 90, 19)], [])],
-    "Reno que se sostiene de pie con dos soportes cruzados (13 cm)", "Cada soporte se encaja de arriba abajo en un par de patas.")
+    "Reno que se sostiene de pie con dos soportes cruzados (13 cm)", "Cada soporte se encaja de arriba abajo en un par de patas.", montaje=[M_id(), M_cruce(37, yb, 180, 78), M_cruce(91, yb, 180, 128)])
 pk.guardar("01-arbol-cruzado.svg")

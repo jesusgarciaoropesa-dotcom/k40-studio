@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.23.0";
+  const VERSION = "2.24.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -644,8 +644,9 @@
   function buildFig(fig, t, gap) {
     const C = ClipperLib, S = 1000, w = t + gap;
     const toC = p => p.map(q => ({ X: Math.round(q[0] * S), Y: Math.round(q[1] * S) }));
-    const cut = [], line = [];
+    const cut = [], line = [], pieces = [];
     for (const pc of fig.pieces) {
+      const pr = { cut: [], line: pc.line || [] }; pieces.push(pr);
       let outer = [toC(pc.cut[0])];
       const holes = (pc.slots || []).filter(sl => sl.h), edge = (pc.slots || []).filter(sl => !sl.h);
       // agujeros pasantes (mortajas): rectángulo centrado en (x, y), largo d en la dirección a y ancho = grosor + holgura
@@ -664,13 +665,57 @@
         cl.Execute(C.ClipType.ctDifference, out, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
         outer = out;
       }
-      for (const o of outer) { const r = o.map(q => [q.X / S, q.Y / S]); r.push(r[0].slice()); cut.push(r); }
-      for (const h of pc.cut.slice(1)) cut.push(h);
-      for (const m of mort) cut.push(m);
+      for (const o of outer) { const r = o.map(q => [q.X / S, q.Y / S]); r.push(r[0].slice()); cut.push(r); pr.cut.push(r); }
+      for (const h of pc.cut.slice(1)) { cut.push(h); pr.cut.push(h); }
+      for (const m of mort) { cut.push(m); pr.cut.push(m); }
       for (const l of pc.line || []) line.push(l);
     }
     const bb = KG.bbox(cut.concat(line)), sh = p => p.map(q => [q[0] - bb.x, q[1] - bb.y]);
-    return { w0: Math.max(bb.w, 0.1), h0: Math.max(bb.h, 0.1), cut: cut.map(sh), line: line.map(sh), raster: null, nCut: cut.length, nLine: line.length };
+    return { w0: Math.max(bb.w, 0.1), h0: Math.max(bb.h, 0.1), cut: cut.map(sh), line: line.map(sh), raster: null, nCut: cut.length, nLine: line.length, pieces };
+  }
+  // --- vista 3D de una figura montada (three.js incluido en la app, se carga solo al usarlo) ---
+  let threeP = null;
+  function loadThree() {
+    if (window.THREE && THREE.OrbitControls) return Promise.resolve();
+    if (!threeP) threeP = ["lib/three/three.min.js", "lib/three/OrbitControls.js"].reduce((pr, src) => pr.then(() => new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error("No se pudo cargar la vista 3D")); document.head.appendChild(sc); })), Promise.resolve()).catch(e => { threeP = null; throw e; });
+    return threeP;
+  }
+  async function view3D(fig, t, gap, name) {
+    if (!fig.montaje) { toast("Esta figura aún no tiene vista 3D", true); return; }
+    try { await loadThree(); } catch (e) { toast(e.message, true); return; }
+    const r = buildFig(fig, t, gap);
+    let renderer, raf = 0, ro = null;
+    await dialog("Así queda montada · " + name, `<div id="v3d" class="v3d"></div><p class="muted" style="margin:6px 0 0;font-size:13px">Gírala con un dedo, acerca con dos. Grosor ${r1(t)} mm. Es una vista aproximada para hacerte una idea.</p>`, [{ label: "Cerrar", value: null }], b => {
+      const host = b.querySelector("#v3d"), W = host.clientWidth || 600, H = host.clientHeight || 420;
+      const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1d1a16);
+      const cam = new THREE.PerspectiveCamera(40, W / H, 1, 5000);
+      try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { host.innerHTML = '<p class="muted" style="padding:16px">Este aparato no puede mostrar 3D.</p>'; return; }
+      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setSize(W, H); host.appendChild(renderer.domElement);
+      scene.add(new THREE.HemisphereLight(0xfff4e0, 0x3a3026, 0.9)); const dl = new THREE.DirectionalLight(0xffffff, 0.7); dl.position.set(200, 400, 300); scene.add(dl);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xc9a06a, roughness: 0.8 }), edge = new THREE.LineBasicMaterial({ color: 0x6b4a22 });
+      const group = new THREE.Group();
+      r.pieces.forEach((pc, i) => {
+        const m = fig.montaje[i]; if (!m || !pc.cut.length) return;
+        // el contorno más grande es la pieza; los demás, huecos
+        const rings = pc.cut.filter(q => q.length > 2).sort((a, b2) => Math.abs(KG.area(b2)) - Math.abs(KG.area(a)));
+        const shape = new THREE.Shape(rings[0].map(q => new THREE.Vector2(q[0], -q[1])));
+        for (const h of rings.slice(1)) shape.holes.push(new THREE.Path(h.map(q => new THREE.Vector2(q[0], -q[1]))));
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false, curveSegments: 4 }); geo.translate(0, 0, -t / 2);
+        const mesh = new THREE.Mesh(geo, mat); mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), edge));
+        const M = new THREE.Matrix4();
+        for (const [ax, deg] of m.ops) { const R = new THREE.Matrix4(); const a = deg * Math.PI / 180; if (ax === "x") R.makeRotationX(a); else if (ax === "y") R.makeRotationY(a); else R.makeRotationZ(a); M.premultiply(R); }
+        M.premultiply(new THREE.Matrix4().makeTranslation(m.p[0] + t * m.pt[0], m.p[1] + t * m.pt[1], m.p[2] + t * m.pt[2]));
+        mesh.applyMatrix4(M); group.add(mesh);
+      });
+      const bb = new THREE.Box3().setFromObject(group), c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
+      group.position.set(-c.x, -bb.min.y, -c.z); scene.add(group);
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(Math.max(sz.x, sz.z) * 1.2, 48), new THREE.MeshStandardMaterial({ color: 0x2a251f })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.2; scene.add(floor);
+      const d = Math.max(sz.x, sz.y, sz.z) * 1.9; cam.position.set(d * .7, d * .55, d * .8);
+      const ctl = new THREE.OrbitControls(cam, renderer.domElement); ctl.target.set(0, sz.y * .4, 0); ctl.enableDamping = true; ctl.update();
+      const tick = () => { raf = requestAnimationFrame(tick); ctl.update(); renderer.render(scene, cam); }; tick();
+      ro = new ResizeObserver(() => { const w = host.clientWidth, h = host.clientHeight; if (w && h) { renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); } }); ro.observe(host);
+    });
+    cancelAnimationFrame(raf); if (ro) ro.disconnect(); if (renderer) { renderer.dispose(); renderer.forceContextLoss && renderer.forceContextLoss(); }
   }
   async function addFig(path, name, info) {
     const fig = await (await fetch("disenos/" + path)).json();
@@ -678,8 +723,9 @@
       <div class="g2">${num("figT", "Grosor (mm)", fitActive() ? fitActive().t : LS.get("figT", fig.t0 || 3), 'step="0.1" min="0.5" max="12"')}${num("figG", "Holgura (mm)", fitActive() ? fitActive().holgura : LS.get("figG", 0.1), 'step="0.05" min="-0.5" max="1"')}</div>
       ${fitActive() ? `<p class="muted" style="margin:8px 0 0;font-size:13px">Valores del ajuste «${esc(fitActive().name)}». El kerf lo pone la capa de corte.</p>` : `<p class="muted" style="margin:8px 0 0;font-size:13px">Consejo: haz la prueba de ajuste (Máquina → Ajuste de corte y encaje) y estos valores saldrán solos.</p>`}
       <p class="muted" style="margin:8px 0 0;font-size:13px">Si entran muy duras, sube la holgura; si bailan, bájala (puede ser negativa). No le cambies el tamaño en la mesa: las ranuras dejarían de medir lo mismo que el material.${info ? "<br>" + esc(info) : ""}</p>`,
-      [{ label: "Cancelar", value: null }, { label: "Poner en la mesa", cls: "primary", value: () => ({ t: clamp(+$("figT").value || 3, 0.5, 12), g: clamp(+$("figG").value || 0, -0.5, 1) }) }]);
+      [{ label: "Cancelar", value: null }, ...(fig.montaje ? [{ label: "Ver montada en 3D", value: () => ({ view: true, t: clamp(+$("figT").value || 3, 0.5, 12), g: clamp(+$("figG").value || 0, -0.5, 1) }) }] : []), { label: "Poner en la mesa", cls: "primary", value: () => ({ t: clamp(+$("figT").value || 3, 0.5, 12), g: clamp(+$("figG").value || 0, -0.5, 1) }) }]);
     if (!v) return;
+    if (v.view) { LS.set("figT", v.t); LS.set("figG", v.g); await view3D(fig, v.t, v.g, name); return addFig(path, name, info); }
     LS.set("figT", v.t); LS.set("figG", v.g);
     await addVectorImport(name + " · " + r1(v.t) + " mm", buildFig(fig, v.t, v.g), "SVG");
     const o = selObj();

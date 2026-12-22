@@ -15,7 +15,9 @@ def animal(fid, nombre, sil, patas, ojo, titulo, y_suelo):
     peana = rrect(x0 - 8, py, x1 + 8, py + 40, 6)
     ms = [mortaja(x, py + 20, 0, w + .6) for x, w in patas]
     ln = [list(Point(*ojo).buffer(2, 20).exterior.coords)]
-    pk.add_fig(fid, nombre, [(g, [], ln), (peana, ms, [])], titulo, "Clava las pestañas de las patas en los agujeros de la peana.")
+    x, w = patas[0]
+    pk.add_fig(fid, nombre, [(g, [], ln), (peana, ms, [])], titulo, "Clava las pestañas de las patas en los agujeros de la peana.",
+               montaje=[M_pie(x, py + 20, 0, x, y_suelo + 6), M_base()])
 
 # Dinosaurio (T-Rex), mirando a la derecha. Suelo en y = 130
 trex = Polygon([(0, 70), (30, 56), (62, 44), (92, 38), (112, 36), (126, 28), (130, 10), (150, 4), (176, 8), (186, 18), (186, 26), (168, 28), (176, 32), (164, 36), (148, 38),
@@ -38,7 +40,9 @@ def animal2(fid, nombre, sil, patas, extra, titulo, y_suelo):
     g = unary_union([sil] + [box(x - w / 2, y_suelo - 1, x + w / 2, y_suelo + 6) for x, w in patas])
     x0, x1 = g.bounds[0], g.bounds[2]; py = y_suelo + 20
     peana = rrect(x0 - 8, py, x1 + 8, py + 40, 6)
-    pk.add_fig(fid, nombre, [(g, [], extra), (peana, [mortaja(x, py + 20, 0, w + .6) for x, w in patas], [])], titulo, "Clava las pestañas de las patas en los agujeros de la peana.")
+    x, w = patas[0]
+    pk.add_fig(fid, nombre, [(g, [], extra), (peana, [mortaja(px, py + 20, 0, pw + .6) for px, pw in patas], [])], titulo, "Clava las pestañas de las patas en los agujeros de la peana.",
+               montaje=[M_pie(x, py + 20, 0, x, y_suelo + 6), M_base()])
 animal2("02-elefante", "Elefante", ele, [(66, 16), (126, 16)], [oreja] + ele_l, "Elefante de 15 cm con su peana", 110)
 
 # Jirafa, mirando a la derecha. Suelo en y = 190

@@ -12,7 +12,8 @@ pk.add_fig("01-soporte-movil", "Soporte de móvil o tablet", [
     (p1, [slot(60, 70, -90, 7)], []), (p2, [slot(150, 70, -90, 7)], []),
     (trav, [slot(200, 46, 90, 17), slot(270, 46, 90, 17)], [])],
     "Soporte para móvil o tablet: dos perfiles y un travesaño que se encajan (inclinación de unos 70°)",
-    "Encaja el travesaño por debajo en los dos perfiles; el móvil se apoya en el gancho delantero.")
+    "Encaja el travesaño por debajo en los dos perfiles; el móvil se apoya en el gancho delantero.",
+    montaje=[M_id(), M_raw([], [60 - 150, 0, -70]), M_cruce(60, 70, 200, 70)])
 
 # 2. Posavasos hexagonales (4) y su soporte con mortajas
 body_hex = []
@@ -30,7 +31,8 @@ pk.add_fig("02-posavasos-con-caja", "Posavasos con soporte", piezas + [
     (base, [mortaja(189, 30, 90, 40.6), mortaja(271, 30, 90, 40.6)], []),
     (lat1, [], []), (lat2, [], [])],
     "4 posavasos hexagonales de 9 cm y un soporte para guardarlos de pie",
-    "Las dos paredes se meten en los agujeros de la base por su pestaña; los posavasos se apilan entre ellas.")
+    "Las dos paredes se meten en los agujeros de la base por su pestaña; los posavasos se apilan entre ellas.",
+    montaje=[M_raw([["x", -90]], [230 - (42 + (k % 2) * 84), 0, 30 - (46 + (k // 2) * 94)], [0, k + 1.5, 0]) for k in range(4)] + [M_base(), M_pie(189, 30, 90, 230, 107), M_pie(271, 30, 90, 230, 151)])
 
 # 3. Colgador de llaves con 4 ganchos (mortajas)
 placa = rrect(0, 0, 180, 70, 8).difference(agujero(12, 12, 4.5)).difference(agujero(168, 12, 4.5))

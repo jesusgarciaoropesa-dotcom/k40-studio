@@ -18,7 +18,8 @@ pk.add_fig("01-avion", "Avión", [
     (fus, [mortaja(80, 29, 0, 32.6), mortaja(158, 16, 0, 20.6)], ventanas),
     (ala, [], [[(80, 60), (80, 92)]]), (estab, [], [])],
     "Avión de 18 cm: el ala y el estabilizador atraviesan el fuselaje por sus agujeros",
-    "Mete el ala por el agujero grande del fuselaje hasta la línea del centro, y el estabilizador por el de la cola.")
+    "Mete el ala por el agujero grande del fuselaje hasta la línea del centro, y el estabilizador por el de la cola.",
+    montaje=[M_id(), M_raw([["x", -90]], [0, -29, -76]), M_raw([["x", -90]], [158 - 207, -16, -70])])
 
 # 2. Coche clásico con ruedas en el perfil y dos soportes cruzados
 G = 70  # suelo
@@ -30,7 +31,7 @@ det = [list(Polygon([(58, 16), (78, 16), (78, 30), (42, 30)]).exterior.coords), 
 s1, s2 = soportes(0, G + 10)
 pk.add_fig("02-coche", "Coche clásico", [(car, [slot(34, G, -90, 8), slot(130, G, -90, 8)], det),
                                           (s1, [slot(28, G + 10, 90, 8)], []), (s2, [slot(92, G + 10, 90, 8)], [])],
-           "Coche clásico de 16 cm que se sostiene con dos soportes cruzados bajo las ruedas", "Encaja cada soporte por debajo de una rueda.")
+           "Coche clásico de 16 cm que se sostiene con dos soportes cruzados bajo las ruedas", "Encaja cada soporte por debajo de una rueda.", montaje=[M_id(), M_cruce(34, G, 28, G + 26), M_cruce(130, G, 92, G + 26)])
 
 # 3. Tractor con rueda grande detrás
 G = 90
@@ -42,7 +43,7 @@ det = [list(Point(34, G - 26).buffer(16, 48).exterior.coords), list(Point(34, G 
 s1, s2 = soportes(0, G + 10)
 pk.add_fig("03-tractor", "Tractor", [(trac, [slot(34, G, -90, 8), slot(110, G, -90, 8)], det),
                                       (s1, [slot(28, G + 10, 90, 8)], []), (s2, [slot(92, G + 10, 90, 8)], [])],
-           "Tractor de 13 cm con rueda grande detrás y dos soportes cruzados", "Encaja cada soporte por debajo de una rueda.")
+           "Tractor de 13 cm con rueda grande detrás y dos soportes cruzados", "Encaja cada soporte por debajo de una rueda.", montaje=[M_id(), M_cruce(34, G, 28, G + 26), M_cruce(110, G, 92, G + 26)])
 
 # 4. Velero: casco con vela y dos soportes
 G = 150
@@ -54,5 +55,5 @@ det = [[(6, 120), (144, 120)]] + [list(Point(40 + k * 22, 128).buffer(3.5, 24).e
 s1, s2 = soportes(0, G + 10, w=50)
 pk.add_fig("04-velero", "Velero", [(bote, [slot(45, G, -90, 8), slot(105, G, -90, 8)], det),
                                     (s1, [slot(25, G + 10, 90, 8)], []), (s2, [slot(83, G + 10, 90, 8)], [])],
-           "Velero de 15 cm con dos soportes cruzados que hacen de base", "Encaja cada soporte en una de las dos patas del casco.")
+           "Velero de 15 cm con dos soportes cruzados que hacen de base", "Encaja cada soporte en una de las dos patas del casco.", montaje=[M_id(), M_cruce(45, G, 25, G + 26), M_cruce(105, G, 83, G + 26)])
 pk.guardar("01-avion.svg")

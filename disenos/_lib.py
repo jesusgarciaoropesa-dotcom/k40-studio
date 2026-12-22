@@ -91,7 +91,7 @@ class Pack:
         (self.dir / f"{fid}.svg").write_text(svg(w, h, b, titulo))
         self.items.append({"f": f"{fid}.svg", "n": nombre, "d": titulo, "w": w, "h": h})
         return b, w, h
-    def add_fig(self, fid, nombre, piezas, titulo, info="", t0=3.0):
+    def add_fig(self, fid, nombre, piezas, titulo, info="", t0=3.0, montaje=None):
         """Figura para montar. piezas = [(poligono, [ranuras], [líneas grabadas como listas de puntos])].
         Guarda el JSON que usa la app (ranuras a la medida del material) y un SVG de miniatura a 3 mm."""
         body, js = "", []
@@ -103,8 +103,10 @@ class Pack:
                        "line": [[[round(x, 3), round(y, 3)] for x, y in l] for l in lns], "slots": sl})
         w, h, b = ajustar(body, 2)
         (self.dir / f"{fid}.svg").write_text(svg(w, h, b, titulo))
-        (self.dir / f"{fid}.json").write_text(json.dumps({"t0": t0, "pieces": js}, separators=(",", ":")))
-        self.items.append({"f": f"{fid}.svg", "fig": f"{fid}.json", "n": nombre, "d": titulo, "info": info, "w": w, "h": h})
+        doc = {"t0": t0, "pieces": js}
+        if montaje: doc["montaje"] = montaje
+        (self.dir / f"{fid}.json").write_text(json.dumps(doc, separators=(",", ":")))
+        self.items.append({"f": f"{fid}.svg", "fig": f"{fid}.json", "n": nombre, "d": titulo, "info": info, "w": w, "h": h, **({"m3d": 1} if montaje else {})})
     def guardar(self, cover=None):
         meta = {"id": self.dir.name, "n": self.n, "cat": self.cat, "d": self.d, "info": self.info, "items": self.items}
         if cover: meta["cover"] = cover
@@ -156,3 +158,24 @@ def texto(txt, fuente, x, y, alto, centrado=True, espacio=0):
     g = unary_union(geoms); g = affinity.scale(g, k, k, origin=(0, 0))
     w = pen_x * k
     return affinity.translate(g, x - (w / 2 if centrado else 0), y)
+
+
+# ------------------------------------------------------------------ montaje en 3D ----
+# Cada pieza: {"ops": [["x"|"y"|"z", grados], ...], "p": [x, y, z], "pt": [a, b, c]}; posición final = p + grosor·pt.
+# En 3D: (x, y) del dibujo -> (x, -y); la pieza tiene el grueso centrado en z. Y es hacia arriba (el suelo es y = 0 si se coloca así).
+def M_id(): return {"ops": [], "p": [0, 0, 0], "pt": [0, 0, 0]}
+def M_cruce(ax, ag, bx, bg):
+    """Pieza B cruzada a 90° con la A: la ranura de B (x=bx) encaja en la de A (x=ax); los dos apoyan en el suelo (y máx. ag y bg)."""
+    return {"ops": [["y", 90]], "p": [ax, bg - ag, bx], "pt": [0, 0, 0]}
+def M_base():
+    """Pieza tumbada en el suelo (su y del dibujo pasa a profundidad)."""
+    return {"ops": [["x", -90]], "p": [0, 0, 0], "pt": [0, .5, 0]}
+def M_pie(mx, my, a, xt, ymax, tab=6):
+    """Pieza de pie clavada por su pestaña (centro xt, fondo ymax, largo tab) en una mortaja (mx, my, a) de la base tumbada."""
+    ys = ymax - tab
+    if a == 0: return {"ops": [], "p": [mx - xt, ys, my], "pt": [0, 1, 0]}
+    return {"ops": [["y", -90]], "p": [mx, ys, my - xt], "pt": [0, 1, 0]}
+def M_raw(ops, p, pt=(0, 0, 0)): return {"ops": ops, "p": list(p), "pt": list(pt)}
+def M_ref(m, ag):
+    """Desplaza un montaje para que el suelo (y máx. ag de la pieza de referencia) quede en y = 0."""
+    return m

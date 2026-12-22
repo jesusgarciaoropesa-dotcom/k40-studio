@@ -12,7 +12,8 @@
    "d": "Tiranosaurio de 19 cm con su peana",
    "info": "Clava las pestañas de las patas en los agujeros de la peana.",
    "w": 203.1,
-   "h": 189.9
+   "h": 189.9,
+   "m3d": 1
   },
   {
    "f": "02-elefante.svg",
@@ -21,7 +22,8 @@
    "d": "Elefante de 15 cm con su peana",
    "info": "Clava las pestañas de las patas en los agujeros de la peana.",
    "w": 156.8,
-   "h": 170.0
+   "h": 170.0,
+   "m3d": 1
   },
   {
    "f": "03-jirafa.svg",
@@ -30,7 +32,8 @@
    "d": "Jirafa de 19 cm con su peana",
    "info": "Clava las pestañas de las patas en los agujeros de la peana.",
    "w": 165.1,
-   "h": 253.0
+   "h": 253.0,
+   "m3d": 1
   },
   {
    "f": "04-caballo.svg",
@@ -39,7 +42,8 @@
    "d": "Caballo de 17 cm con su peana",
    "info": "Clava las pestañas de las patas en los agujeros de la peana.",
    "w": 179.1,
-   "h": 194.8
+   "h": 194.8,
+   "m3d": 1
   }
  ],
  "cover": "01-dinosaurio.svg"
