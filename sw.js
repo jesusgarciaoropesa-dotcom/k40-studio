@@ -1,6 +1,6 @@
 /* Guarda la aplicación en la tablet para que funcione sin internet después de la primera vez.
    v2: al instalarse guarda TODOS los archivos de la app (también las fuentes); los de pyodide se guardan al usarse. */
-const CACHE = "k40studio-v2.29.0";
+const CACHE = "k40studio-v2.30.0";
 const APP = ["./", "index.html", "manifest.webmanifest", "icon.svg", "k40usb.js", "direct.js",
   "js/app.js", "js/geom.js", "js/raster.js", "js/text.js", "js/jobs.js", "js/tools.js", "lib/qrcode.js", "lib/clipper.js", "lib/opentype.min.js", "lib/three/three.min.js", "lib/three/OrbitControls.js",
   "fonts/abril.woff", "fonts/alexbrush.woff", "fonts/allura.woff", "fonts/amatic.woff", "fonts/anton.woff", "fonts/archivoblack.woff", "fonts/audiowide.woff", "fonts/baloo.woff", "fonts/bangers.woff", "fonts/barlowcond.woff", "fonts/baskerville.woff", "fonts/bebas.woff", "fonts/bigstencil.woff", "fonts/blackops.woff", "fonts/bree.woff", "fonts/bungee.woff", "fonts/caveat.woff", "fonts/cinzel.woff", "fonts/cookie.woff", "fonts/cormorant.woff", "fonts/courgette.woff", "fonts/creepster.woff", "fonts/dancing.woff", "fonts/dmserif.woff", "fonts/fredericka.woff", "fonts/fredoka.woff", "fonts/gloria.woff", "fonts/gotica.woff", "fonts/greatvibes.woff", "fonts/indie.woff", "fonts/kaushan.woff", "fonts/lato.woff", "fonts/lobster.woff", "fonts/lora.woff", "fonts/marker.woff", "fonts/merriweather.woff", "fonts/montserrat.woff", "fonts/nunito.woff", "fonts/orbitron.woff", "fonts/oswald.woff", "fonts/parisienne.woff", "fonts/patrick.woff", "fonts/pinyon.woff", "fonts/pixel.woff", "fonts/playfair.woff", "fonts/poppins.woff", "fonts/quicksand.woff", "fonts/raleway.woff", "fonts/righteous.woff", "fonts/rubik.woff", "fonts/russo.woff", "fonts/rye.woff", "fonts/sacramento.woff", "fonts/sairastencil.woff", "fonts/sancreek.woff", "fonts/sans.woff", "fonts/satisfy.woff", "fonts/script.woff", "fonts/serif.woff", "fonts/shadows.woff", "fonts/specialelite.woff", "fonts/stardos.woff", "fonts/stencil.woff", "fonts/teko.woff", "fonts/yellowtail.woff",
@@ -24,6 +24,19 @@ self.addEventListener("activate", e => {
 });
 self.addEventListener("fetch", e => {
   const req = e.request, url = new URL(req.url);
+  // fotos o dibujos compartidos desde la galería, WhatsApp, etc. (Compartir → K40 Studio)
+  if (req.method === "POST" && url.pathname.endsWith("/compartir")) {
+    e.respondWith((async () => {
+      try {
+        const fd = await req.formData(), files = fd.getAll("files").filter(f => f && f.size), c = await caches.open("k40-compartido");
+        for (const k of await c.keys()) await c.delete(k);
+        let i = 0;
+        for (const f of files) await c.put(new Request("./compartido/" + (i++) + "/" + encodeURIComponent(f.name || "imagen")), new Response(f, { headers: { "Content-Type": f.type || "application/octet-stream", "X-Nombre": encodeURIComponent(f.name || "imagen") } }));
+      } catch (err) {}
+      return Response.redirect(new URL("./?compartido=1", self.registration.scope).href, 303);
+    })());
+    return;
+  }
   if (req.method !== "GET" || url.origin !== location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);

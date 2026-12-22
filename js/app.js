@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.29.0";
+  const VERSION = "2.30.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -327,6 +327,196 @@
     if (!go) return;
     P.objects = P.objects.filter(o => !o.series); sel = null;
     await seriesPlace(L.v, L.list);
+  }
+  // --- mandalas y patrones: mandala, celosía hexagonal, estrellas y celosía orgánica, caladas o grabadas, dentro de una forma ---
+  function patBuild(c) {
+    const C = ClipperLib, S = 1000, toC = ps => ps.map(p => p.map(q => ({ X: Math.round(q[0] * S), Y: Math.round(q[1] * S) }))), fromC = ps => ps.map(p => { const r = p.map(q => [q.X / S, q.Y / S]); r.push(r[0].slice()); return r; });
+    const op = (a, b, type) => { const cl = new C.Clipper(), out = new C.Paths(); cl.AddPaths(toC(a), C.PolyType.ptSubject, true); if (b) cl.AddPaths(toC(b), C.PolyType.ptClip, true); cl.Execute(type, out, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero); return fromC(out); };
+    const off = (a, d) => { const co = new C.ClipperOffset(2, 0.25 * S), out = new C.Paths(); co.AddPaths(toC(a), C.JoinType.jtRound, C.EndType.etClosedPolygon); co.Execute(out, d * S); return fromC(out); };
+    let seed = c.seed || 1; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const W = c.size, R = W / 2, cx = R, cy = R;
+    const poly = (n, r, rot, x = cx, y = cy) => { const p = []; for (let i = 0; i <= n; i++) { const a = rot + i * 2 * Math.PI / n; p.push([x + r * Math.cos(a), y + r * Math.sin(a)]); } return p; };
+    const shape = c.shape === "square" ? [[0, 0], [W, 0], [W, W], [0, W], [0, 0]] : c.shape === "hex" ? poly(6, R, Math.PI / 6) : c.shape === "heart" ? frHeart(cx, cy + W * .06, R * 1.0) : poly(160, R, 0);
+    const inner = off([shape], -c.border);                 // zona donde va el dibujo
+    const bar = Math.max(0.8, c.bar);
+    let holes = [];
+    const rot = (pts, a, x0 = cx, y0 = cy) => pts.map(([x, y]) => [x0 + (x - x0) * Math.cos(a) - (y - y0) * Math.sin(a), y0 + (x - x0) * Math.sin(a) + (y - y0) * Math.cos(a)]);
+    if (c.type === "mandala") {
+      const n = c.sym || 12, rings = Math.max(4, Math.round(R / 9)); let r0 = Math.max(4, R * .1);
+      holes.push(poly(48, r0 * .6, 0));
+      const rOut = R - c.border - bar;
+      for (let k = 0; k < rings; k++) {
+        const r1 = k === rings - 1 ? rOut : r0 + (rOut - r0) / (rings - k) * (0.85 + rnd() * .3), kind = Math.floor(rnd() * 4), nn = n * (1 + (k > 1 && rnd() < .45 ? 1 : 0));
+        if (c.mode !== "cut" && k > 0 && rnd() < .7) { const ann = poly(120, r0 + bar * .9, 0).concat(poly(120, r0 - bar * .9, 0).reverse()); holes.push(ann); }
+        for (let i = 0; i < nn; i++) {
+          const a = i * 2 * Math.PI / nn + (k % 2 ? Math.PI / nn : 0), mid = (r0 + r1) / 2, h = r1 - r0, w = 2 * Math.PI * mid / nn;
+          let p;
+          if (kind === 0) { p = []; for (let j = 0; j <= 20; j++) { const t = j / 20 * Math.PI; p.push([cx + r0 + h * (1 - Math.cos(t)) / 2, cy + Math.sin(t) * w * .42 * (j < 10 ? j / 10 : (20 - j) / 10) * 1.6]); } for (let j = 20; j >= 0; j--) { const q = p[j]; p.push([q[0], 2 * cy - q[1]]); } }
+          else if (kind === 1) p = poly(24, Math.min(h, w) * .42, 0, cx + mid, cy);
+          else if (kind === 2) p = [[cx + r0, cy - w * .45], [cx + r1, cy], [cx + r0, cy + w * .45], [cx + r0, cy - w * .45]];
+          else p = [[cx + r0, cy], [cx + mid, cy - w * .46], [cx + r1, cy], [cx + mid, cy + w * .46], [cx + r0, cy]];
+          holes.push(rot(p, a));
+        }
+        r0 = r1;
+      }
+      holes = off(holes, -bar / 2);
+    } else if (c.type === "hex") {
+      const a = c.cell / 2, dy = Math.sqrt(3) * a, r = a - bar / Math.sqrt(3);
+      for (let i = -1; i * 1.5 * a < W + a; i++) for (let y = -dy; y < W + dy; y += dy) holes.push(poly(6, r, 0, i * 1.5 * a, y + (i % 2 ? dy / 2 : 0)));
+    } else if (c.type === "stars") {
+      const cell = c.cell;
+      for (let y = cell / 2; y < W; y += cell) for (let x = cell / 2; x < W; x += cell) {
+        const st = []; for (let i = 0; i <= 16; i++) { const r = i % 2 ? cell * .2 : cell * .5 - bar / 2, a = i * Math.PI / 8 + Math.PI / 8; st.push([x + r * Math.cos(a), y + r * Math.sin(a)]); }
+        holes.push(st);
+      }
+    } else if (c.type === "voronoi") {
+      // celosía orgánica: celdas de Voronoi (cada una recortada por las mediatrices con sus vecinas) un poco encogidas
+      // puntos en rejilla con desorden: celdas parecidas de tamaño, sin grumos
+      const pts = [], g = c.cell;
+      for (let y = g / 2; y < W + g; y += g * .9) for (let x = g / 2 + ((y / (g * .9)) | 0) % 2 * g / 2; x < W + g; x += g) pts.push([x + (rnd() - .5) * g * .7, y + (rnd() - .5) * g * .6]);
+      const n = pts.length;
+      for (let i = 0; i < n; i++) {
+        let cellP = [[-W, -W], [2 * W, -W], [2 * W, 2 * W], [-W, 2 * W]];
+        const [px, py] = pts[i];
+        for (let j = 0; j < n; j++) {
+          if (i === j) continue; const [qx, qy] = pts[j]; if (Math.hypot(qx - px, qy - py) > c.cell * 3.5) continue;
+          const mx = (px + qx) / 2, my = (py + qy) / 2, nx = qx - px, ny = qy - py, out = [];
+          for (let k = 0; k < cellP.length; k++) {
+            const A = cellP[k], B = cellP[(k + 1) % cellP.length], da = (A[0] - mx) * nx + (A[1] - my) * ny, db = (B[0] - mx) * nx + (B[1] - my) * ny;
+            if (da <= 0) out.push(A);
+            if ((da <= 0) !== (db <= 0)) { const t = da / (da - db); out.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]); }
+          }
+          cellP = out; if (cellP.length < 3) break;
+        }
+        if (cellP.length >= 3) { cellP.push(cellP[0].slice()); holes.push(cellP); }
+      }
+      holes = off(off(holes, -bar / 2), 0);
+      holes = off(off(holes, -c.cell * .12), c.cell * .12);   // esquinas redondeadas
+    }
+    // solo lo que cae dentro de la zona interior
+    holes = op(holes.filter(h => h.length > 3), inner, C.ClipType.ctIntersection).filter(h => Math.abs(KG.area(h)) > bar * bar * 0.6);
+    const cut = [shape];
+    if (c.hang) { const hy = c.shape === "heart" ? KG.bbox([shape]).y + c.border * .5 + 4 : Math.max(4, c.border / 2); cut.push(poly(32, 2.2, 0, cx, hy)); holes = op(holes, [poly(32, 2.2 + bar + 1, 0, cx, hy)], C.ClipType.ctDifference); }
+    return c.mode === "cut" ? { cut: cut.concat(holes), fill: [] } : { cut, fill: holes };
+  }
+  async function patternDialog(prev) {
+    const c = Object.assign({ type: "mandala", shape: "circle", size: 90, border: 5, bar: 1.6, cell: 12, sym: 12, mode: "fill", seed: 7, hang: false }, LS.get("pattern", {}), prev && prev.patCfg || {});
+    const selH = (id, opts, cur) => `<select id="${id}">${opts.map(o => `<option value="${o[0]}" ${o[0] === cur ? "selected" : ""}>${esc(o[1])}</option>`).join("")}</select>`;
+    let cur = Object.assign({}, c);
+    const read = () => ({ type: $("ptT").value, shape: $("ptS").value, size: clamp(+$("ptZ").value || 90, 20, 280), border: clamp(+$("ptB").value || 0, 0, 40), bar: clamp(+$("ptW").value || 1.6, 0.8, 10),
+      cell: clamp(+$("ptC").value || 12, 4, 60), sym: clamp(Math.round(+$("ptY").value || 12), 4, 32), mode: $("ptM").value, seed: cur.seed, hang: $("ptH").checked });
+    const v = await dialog(prev ? "Cambiar el patrón" : "Mandalas y patrones", `
+      <div class="patprev"><svg id="ptPrev" viewBox="0 0 100 100"></svg></div>
+      <div class="g3"><label class="f"><span>Dibujo</span>${selH("ptT", [["mandala", "Mandala"], ["hex", "Celosía de hexágonos"], ["stars", "Estrellas"], ["voronoi", "Celosía orgánica"]], c.type)}</label>
+        <label class="f"><span>Forma</span>${selH("ptS", [["circle", "Círculo"], ["square", "Cuadrado"], ["hex", "Hexágono"], ["heart", "Corazón"]], c.shape)}</label>
+        <label class="f"><span>Cómo</span>${selH("ptM", [["fill", "Grabado"], ["cut", "Calado (cortado)"]], c.mode)}</label></div>
+      <div class="g3">${num("ptZ", "Tamaño (mm)", c.size, 'min="20" max="280"')}${num("ptB", "Borde liso (mm)", c.border, 'step="0.5" min="0" max="40"')}${num("ptW", "Grosor de las barras (mm)", c.bar, 'step="0.1" min="0.8" max="10"')}</div>
+      <div class="g2">${num("ptY", "Simetría del mandala (pétalos)", c.sym, 'min="4" max="32"')}${num("ptC", "Tamaño de celda (mm)", c.cell, 'step="0.5" min="4" max="60"')}</div>
+      <div class="row"><button id="ptR" type="button">Otro diferente</button><label class="chk"><input type="checkbox" id="ptH" ${c.hang ? "checked" : ""}> Agujero para colgar</label></div>
+      <p class="muted" style="margin:4px 0 0;font-size:13px">Calado: barras de 1,5 mm o más en DM de 3 mm para que no se rompa. Grabado: queda dibujado sobre la madera.</p>`,
+      [{ label: "Cancelar", value: null }, { label: prev ? "Cambiar" : "Poner en la mesa", cls: "primary", value: () => read() }],
+      b => {
+        const draw2 = () => {
+          cur = read(); let r; try { r = patBuild(cur); } catch (e) { return; }
+          const k = 100 / cur.size, d = ps => ps.map(p => "M" + p.map(q => (q[0] * k).toFixed(2) + " " + (q[1] * k).toFixed(2)).join("L") + "Z").join("");
+          b.querySelector("#ptPrev").innerHTML = `<path d="${d(r.fill)}" fill="#3a2a1a" fill-rule="nonzero"/><path d="${d(r.cut)}" fill="none" stroke="#e0201a" stroke-width=".35"/>`;
+        };
+        let tm = null; b.querySelectorAll("input,select").forEach(x => { x.oninput = () => { clearTimeout(tm); tm = setTimeout(draw2, 150); }; x.onchange = draw2; });
+        b.querySelector("#ptR").onclick = () => { cur.seed = 1 + Math.floor(Math.random() * 99999); c.seed = cur.seed; draw2(); };
+        draw2();
+      });
+    if (!v) return; LS.set("pattern", v);
+    const r = patBuild(v), all = r.cut.concat(r.fill), bb = KG.bbox(all), sh = p => p.map(q => [q[0] - bb.x, q[1] - bb.y]);
+    const names = { mandala: "Mandala", hex: "Celosía de hexágonos", stars: "Estrellas", voronoi: "Celosía orgánica" };
+    const o = baseObj("path", `${names[v.type]} ${Math.round(v.size)} mm`, bb.w, bb.h);
+    if (r.fill.length) o.parts.push({ layer: layerFor("raster").id, kind: "paths", paths: r.fill.map(sh) });
+    o.parts.push({ layer: layerFor("cut").id, kind: "paths", paths: r.cut.map(sh), cls: "cut" });
+    o.fixed = true; o.patCfg = v;
+    if (prev) { o.x = prev.x; o.y = prev.y; o.rot = prev.rot; P.objects[P.objects.indexOf(prev)] = o; sel = o.id; commit(); renderPanel(); draw(); return; }
+    placeNew(o);
+  }
+  // --- mapa de calles: busca un sitio (OpenStreetMap) y graba sus calles dentro de un círculo, cuadrado o corazón ---
+  async function mapDialog() {
+    const c = LS.get("map", { q: "", size: 100, radius: 700, shape: "circle", paths: false, water: true, label: true, credit: true, border: 3 });
+    let found = [], chosen = null;
+    const v = await dialog("Mapa de calles", `<p class="muted" style="margin:0 0 8px;font-size:13px">Busca un pueblo, una calle o un sitio especial. Necesita internet para descargar las calles (de OpenStreetMap).</p>
+      <div class="row"><input id="mpQ" class="grow" value="${esc(c.q)}" placeholder="Pueblo, calle o lugar"><button id="mpGo" type="button" class="primary">Buscar</button></div>
+      <div id="mpRes" class="mpres"></div>
+      <div class="g3">${num("mpZ", "Tamaño (mm)", c.size, 'min="30" max="280"')}${num("mpR", "Radio en metros", c.radius, 'min="150" max="5000" step="50"')}<label class="f"><span>Forma</span><select id="mpS"><option value="circle">Círculo</option><option value="square">Cuadrado</option><option value="heart">Corazón</option></select></label></div>
+      <label class="chk"><input type="checkbox" id="mpP" ${c.paths ? "checked" : ""}> Incluir caminos y sendas (más detalle)</label>
+      <label class="chk"><input type="checkbox" id="mpW" ${c.water ? "checked" : ""}> Ríos y embalses</label>
+      <label class="chk"><input type="checkbox" id="mpL" ${c.label ? "checked" : ""}> Nombre y coordenadas debajo</label>
+      <label class="chk"><input type="checkbox" id="mpC" ${c.credit ? "checked" : ""}> Grabar «© OpenStreetMap» pequeño (los datos de OpenStreetMap piden citar la fuente)</label>`,
+      [{ label: "Cancelar", value: null }, { label: "Hacer el mapa", cls: "primary", check: () => { if (!chosen) { toast("Busca y elige un sitio primero", true); return false; } }, value: () => ({ q: $("mpQ").value.trim(), size: clamp(+$("mpZ").value || 100, 30, 280), radius: clamp(+$("mpR").value || 700, 150, 5000), shape: $("mpS").value, paths: $("mpP").checked, water: $("mpW").checked, label: $("mpL").checked, credit: $("mpC").checked, border: 3 }) }],
+      b => {
+        b.querySelector("#mpS").value = c.shape;
+        const go = async () => {
+          const q = b.querySelector("#mpQ").value.trim(); if (!q) return;
+          const box = b.querySelector("#mpRes"); box.innerHTML = '<p class="muted">Buscando…</p>';
+          try {
+            const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=es&q=" + encodeURIComponent(q));
+            found = await r.json();
+            box.innerHTML = found.length ? found.map((f, i) => `<button type="button" data-mp="${i}">${esc(f.display_name)}</button>`).join("") : '<p class="muted">No lo encuentro. Prueba con «pueblo, provincia».</p>';
+            box.querySelectorAll("[data-mp]").forEach(x => x.onclick = () => { chosen = found[+x.dataset.mp]; box.querySelectorAll("[data-mp]").forEach(y => y.classList.toggle("on", y === x)); });
+            if (found.length === 1) box.querySelector("[data-mp]").click();
+          } catch (e) { box.innerHTML = '<p class="muted">No hay conexión para buscar. Conéctate a internet y vuelve a probar.</p>'; }
+        };
+        b.querySelector("#mpGo").onclick = go; b.querySelector("#mpQ").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+      });
+    if (!v) return; LS.set("map", v);
+    const lat0 = +chosen.lat, lon0 = +chosen.lon, mLat = 110574, mLon = 111320 * Math.cos(lat0 * Math.PI / 180);
+    const dLat = v.radius / mLat, dLon = v.radius / mLon, bbox = [lat0 - dLat, lon0 - dLon, lat0 + dLat, lon0 + dLon].map(x => x.toFixed(6)).join(",");
+    toast("Descargando las calles…");
+    const hw = v.paths ? 'way["highway"]' : 'way["highway"]["highway"!~"footway|path|steps|cycleway|bridleway|track|corridor|pedestrian"]';
+    const q = `[out:json][timeout:40];(${hw}(${bbox});${v.water ? `way["waterway"~"river|stream|canal"](${bbox});way["natural"="water"](${bbox});` : ""});out geom;`;
+    let data;
+    try { const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } }); if (!r.ok) throw new Error("el servidor de mapas no responde (" + r.status + ")"); data = await r.json(); }
+    catch (e) { toast("No se pudieron descargar las calles: " + e.message, true); return; }
+    const k = v.size / (2 * v.radius), R = v.size / 2, P0 = ([lat, lon]) => [R + (lon - lon0) * mLon * k, R - (lat - lat0) * mLat * k];
+    const WID = { motorway: 1.8, trunk: 1.6, primary: 1.4, secondary: 1.1, tertiary: 0.95, residential: 0.7, unclassified: 0.7, living_street: 0.6, service: 0.45, pedestrian: 0.5, footway: 0.3, path: 0.3, track: 0.35, cycleway: 0.3, steps: 0.3 };
+    const C = ClipperLib, S = 1000, toC = ps => ps.map(p => p.map(q => ({ X: Math.round(q[0] * S), Y: Math.round(q[1] * S) }))), fromC = ps => ps.map(p => { const r = p.map(q => [q.X / S, q.Y / S]); r.push(r[0].slice()); return r; });
+    const scale = clamp(v.size / 100, 0.6, 1.6), groups = {};
+    const waterPolys = [];
+    for (const el of data.elements || []) {
+      if (!el.geometry || el.geometry.length < 2) continue;
+      const pts = el.geometry.map(g => P0([g.lat, g.lon])), t = el.tags || {};
+      if (t.natural === "water") { if (pts.length > 3) waterPolys.push(pts); continue; }
+      const w = t.waterway ? (t.waterway === "river" ? 1.4 : 0.6) : (WID[t.highway] || 0.5);
+      (groups[w] = groups[w] || []).push(pts);
+    }
+    let lines = new C.Paths();
+    for (const [w, ps] of Object.entries(groups)) { const co = new C.ClipperOffset(2, 0.2 * S), out = new C.Paths(); co.AddPaths(toC(ps), C.JoinType.jtRound, C.EndType.etOpenRound); co.Execute(out, (+w * scale) / 2 * S); lines = lines.concat(out); }
+    const poly = (n, r, x, y) => { const p = []; for (let i = 0; i <= n; i++) { const a = i * 2 * Math.PI / n; p.push([x + r * Math.cos(a), y + r * Math.sin(a)]); } return p; };
+    const shape = v.shape === "square" ? [[0, 0], [v.size, 0], [v.size, v.size], [0, v.size], [0, 0]] : v.shape === "heart" ? frHeart(R, R + v.size * .06, R) : poly(160, R, R, R);
+    const co2 = new C.ClipperOffset(2, 0.25 * S), inner = new C.Paths(); co2.AddPaths(toC([shape]), C.JoinType.jtRound, C.EndType.etClosedPolygon); co2.Execute(inner, -v.border * S);
+    const cl = new C.Clipper(), fillC = new C.Paths();
+    cl.AddPaths(lines, C.PolyType.ptSubject, true); if (waterPolys.length) cl.AddPaths(toC(waterPolys), C.PolyType.ptSubject, true);
+    cl.AddPaths(inner, C.PolyType.ptClip, true); cl.Execute(C.ClipType.ctIntersection, fillC, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
+    let fill = fromC(fillC); const cut = [shape];
+    const ring = fromC(inner);   // filete interior
+    const lineP = ring;
+    let extraH = 0;
+    if (v.label) {
+      const name = (chosen.name || chosen.display_name.split(",")[0]).trim(), coord = `${Math.abs(lat0).toFixed(3)}° ${lat0 >= 0 ? "N" : "S"}  ${Math.abs(lon0).toFixed(3)}° ${lon0 >= 0 ? "E" : "O"}`;
+      const t1 = await KT.build({ text: name, font: "playfair", size: Math.max(4, v.size * .07), align: "center" }), t2 = await KT.build({ text: coord, font: "sans", size: Math.max(2.5, v.size * .03), align: "center" });
+      const y1 = v.size + 4; fill = fill.concat(t1.paths.map(p => p.map(q => [R - t1.w0 / 2 + q[0], y1 + q[1]])), t2.paths.map(p => p.map(q => [R - t2.w0 / 2 + q[0], y1 + t1.h0 + 2 + q[1]])));
+      extraH = t1.h0 + t2.h0 + 8;
+    }
+    if (v.credit) { const t3 = await KT.build({ text: "© OpenStreetMap", font: "sans", size: 1.6, align: "center" }); const yy = v.size + extraH + (v.label ? 1 : 3); fill = fill.concat(t3.paths.map(p => p.map(q => [R - t3.w0 / 2 + q[0], yy + q[1]]))); extraH += 5; }
+    if (extraH) {
+      // placa debajo de la forma para que el nombre quede dentro de la pieza
+      const pw = v.size * (v.shape === "square" ? 1 : .78), x0 = R - pw / 2, y0 = v.size - (v.shape === "square" ? 0.01 : v.size * .12), y1 = v.size + extraH + 2;
+      const r6 = Math.min(6, (y1 - y0) / 2), plate = KX.roundRect(x0, y0, pw, y1 - y0, r6);
+      const cl2 = new C.Clipper(), u = new C.Paths(); cl2.AddPaths(toC([shape, plate]), C.PolyType.ptSubject, true); cl2.Execute(C.ClipType.ctUnion, u, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
+      cut[0] = fromC(u)[0];
+    }
+    const all = cut.concat(fill, lineP), bb = KG.bbox(all), sh = p => p.map(q => [q[0] - bb.x, q[1] - bb.y]);
+    const o = baseObj("path", "Mapa · " + (chosen.name || v.q), bb.w, bb.h);
+    o.parts.push({ layer: layerFor("raster").id, kind: "paths", paths: fill.map(sh) });
+    o.parts.push({ layer: layerFor("line").id, kind: "paths", paths: lineP.map(sh), cls: "line" });
+    o.parts.push({ layer: layerFor("cut").id, kind: "paths", paths: cut.map(sh), cls: "cut" });
+    o.fixed = true; placeNew(o);
+    toast("Mapa en la mesa");
   }
   // --- bisagra flexible: líneas de corte al tresbolillo que dejan doblar la madera ---
   async function hingeDialog() {
@@ -687,12 +877,14 @@
     await dialog("Plantillas", `<div class="tplgrid">${Object.entries(KX.TEMPLATES).map(([k, T]) => btn(k, T.name, KX.previewSVG(k))).join("")}
       ${btn("box", "Caja con dientes", '<path d="M8 12l20-8 20 8v14l-20 8-20-8z"/><path d="M8 12l20 8 20-8M28 20v14"/>')}
       ${btn("series", "Llaveros en serie", '<rect x="4" y="6" width="22" height="10" rx="3"/><rect x="30" y="6" width="22" height="10" rx="3"/><rect x="4" y="20" width="22" height="10" rx="3"/><rect x="30" y="20" width="22" height="10" rx="3"/><circle cx="8" cy="11" r="1.5"/><circle cx="34" cy="11" r="1.5"/><circle cx="8" cy="25" r="1.5"/><circle cx="34" cy="25" r="1.5"/>')}
+      ${btn("pattern", "Mandalas y patrones", '<circle cx="28" cy="18" r="14"/><circle cx="28" cy="18" r="4"/><path d="M28 4v28M14 18h28M18 8l20 20M38 8L18 28"/>')}
+      ${btn("map", "Mapa de calles", '<path d="M6 30l10-22 10 14 8-8 16 16"/><path d="M4 18h48M20 4v28"/>')}
       ${btn("frame", "Marco de fotos", '<rect x="8" y="3" width="40" height="30" rx="3"/><rect x="15" y="9" width="26" height="18"/><path d="M15 27l8-8 6 6 4-4 8 6"/>')}
       ${btn("hinge", "Bisagra flexible", '<path d="M10 6v10M10 20v10M16 4v8M16 16v12M16 32v0M22 6v10M22 20v10M28 4v8M28 16v12M34 6v10M34 20v10M40 4v8M40 16v12M46 6v10M46 20v10"/>')}
       ${btn("focus", "Prueba de enfoque", '<path d="M6 30L50 8"/><path d="M6 30h44"/><path d="M14 26v4M24 21v9M34 16v14M44 11v19"/>')}
       ${btn("qr", "Código QR", '<rect x="16" y="4" width="10" height="10"/><rect x="30" y="4" width="10" height="10"/><rect x="16" y="20" width="10" height="10"/><path d="M31 21h3v3h-3zM37 27h3v3h-3zM31 27h3"/>')}</div>
       <p class="muted" style="margin:0;font-size:13px">Son puntos de partida: en el panel cambias la forma, los agujeros, el marco, el icono, el texto y las medidas. Y si quieres, editas los puntos del contorno o la separas en piezas.</p>`, [], (b, fin) => {
-      b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.t; if (t === "box") boxDialog(null); else if (t === "hinge") hingeDialog(); else if (t === "frame") frameDialog(null); else if (t === "series") seriesDialog(); else if (t === "focus") focusDialog(); else if (t === "qr") addQR(); else addTemplate(t); });
+      b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.t; if (t === "box") boxDialog(null); else if (t === "hinge") hingeDialog(); else if (t === "frame") frameDialog(null); else if (t === "series") seriesDialog(); else if (t === "pattern") patternDialog(null); else if (t === "map") mapDialog(); else if (t === "focus") focusDialog(); else if (t === "qr") addQR(); else addTemplate(t); });
     });
   }
 
@@ -1878,6 +2070,7 @@
       if ((hasPaths || hasImg) && !["tpl", "box", "qr", "marks"].includes(o.type)) tools.push(`<button class="grow" data-o="contour">${o.contour ? "Cambiar contorno…" : "Contorno de corte…"}</button>`);
       if (hasPaths && ["path", "shape", "svg", "dxf", "image"].includes(o.type) && !editing) tools.push(`<button class="grow" data-o="nodes">✎ Editar puntos</button>`);
       if (o.frameCfg) tools.unshift(`<button class="grow primary" data-o="frameedit">Cambiar marco…</button>`);
+      if (o.patCfg) tools.unshift(`<button class="grow primary" data-o="patedit">Cambiar patrón…</button>`);
       tools.unshift(`<button class="grow" data-o="array">Repetir en filas…</button>`, `<button class="grow" data-o="mine">★ Guardar en Mis diseños…</button>`, `<button class="grow" data-o="nest">Colocar / llenar la plancha…</button>`, `<button class="grow" data-o="price">Calcular precio…</button>`);
       const imgI = o.parts.findIndex(p => p.kind === "img");
       if (imgI >= 0) { tools.push(`<button class="grow" data-bg="${imgI}">✂ Quitar fondo…</button>`, `<button class="grow" data-trace="${imgI}">⬡ Vectorizar…</button>`, `<button class="grow" data-o="puzzle">Puzle sobre la foto…</button>`); }
@@ -2058,6 +2251,7 @@
     else if (a === "nest") { await nestDialog(); return; }
     else if (a === "puzzle") { await puzzleDialog(o); return; }
     else if (a === "frameedit") { await frameDialog(o); return; }
+    else if (a === "patedit") { await patternDialog(o); return; }
     else if (a === "stand") { await standDialog(o); return; }
     else if (a === "standname") { await standingName(o); return; }
     else if (a === "price") { await priceDialog(); return; }
@@ -2692,6 +2886,16 @@
   $("btnFrame").onclick = () => { const o = selObj(); frameShape(o ? [o] : P.objects.filter(q => !q.hidden), null, o ? "Marco de «" + o.name + "»" : "Marco de todo el trabajo"); };
 
   // ======================================================== acciones y atajos ====
+  // lo que se ha compartido con la app desde otra (galería, WhatsApp…): se abre en la mesa
+  (async () => {
+    if (!/[?&]compartido=1/.test(location.search) || !window.caches) return;
+    try {
+      const c = await caches.open("k40-compartido"), keys = await c.keys(), files = [];
+      for (const k of keys) { const r = await c.match(k), b = await r.blob(); files.push(new File([b], decodeURIComponent(r.headers.get("X-Nombre") || "imagen"), { type: b.type })); await c.delete(k); }
+      history.replaceState(null, "", location.pathname);
+      if (files.length) { await sleep(600); await openFiles(files); toast(files.length > 1 ? files.length + " archivos recibidos" : "Archivo recibido: «" + files[0].name + "»"); }
+    } catch (e) { toast("No se pudo abrir lo compartido: " + e.message, true); }
+  })();
   setTimeout(() => { try { if (resumeInfo()) toast("Hay un trabajo a medias de este proyecto: en Máquina puedes seguirlo."); } catch (e) {} }, 2500);
   const ACT = { open: () => $("fileIn").click(), text: addText, shape: chooseShape, test: () => testDialog(null), dis: designsDialog };
   document.querySelectorAll("[data-act]").forEach(x => x.onclick = () => ACT[x.dataset.act]());
