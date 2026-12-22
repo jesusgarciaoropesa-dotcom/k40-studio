@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.32.0";
+  const VERSION = "2.33.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -1374,7 +1374,7 @@
       ${pk.id === "marcos-fotos" ? `<button class="primary" data-framegen style="width:100%;margin-bottom:8px">Hacer un marco a mi medida y con el diseño que quiera…</button>` : ""}
       ${pk.mine ? `<div class="disgrid">${pk.items.map(it => `<div class="minecell"><button data-mine="${esc(it.id)}">${img(pk, it.id)}<b>${esc(it.n)}</b><span class="muted">${r1(it.w)}×${r1(it.h)} mm</span></button><button class="ghost minedel" data-minedel="${esc(it.id)}" title="Borrar de Mis diseños">Borrar</button></div>`).join("")}</div>` : ""}
       <div class="disgrid">${pk.mine ? "" : pk.items.map(it => `<button data-f="${esc(pk.id + "/" + it.f)}" data-n="${esc(it.n)}" title="${esc(it.d)}"${it.fig ? ` data-fig="${esc(pk.id + "/" + it.fig)}" data-info="${esc(it.info || "")}"` : ""}>${img(pk, it.f)}<b>${esc(it.n)}</b><span class="muted">${it.fig ? "Ranuras a tu medida" : r1(it.w) + "×" + r1(it.h) + " mm"}</span></button>`).join("")}</div>
-      <p class="muted" style="margin:8px 0 0;font-size:13px">Se ponen a su tamaño real; luego lo cambias, añades texto o los repites como cualquier diseño.</p>`;
+      <p class="muted" style="margin:8px 0 0;font-size:13px">Se ponen a su tamaño real. Si un diseño trae varias piezas juntas, en Herramientas → «Separar en piezas» las sueltas para mover, cambiar o borrar cada una.</p>`;
     await dialog("Diseños listos", `<div id="disBox"></div>`, [], (b, fin) => {
       const box = b.querySelector("#disBox");
       const show = id => {
@@ -1403,6 +1403,144 @@
       };
       show(null);
     });
+  }
+
+  // --- separar cualquier diseño en piezas sueltas y volver a agruparlas ---
+  // Lo que se toca o está muy cerca (a menos de «gap» mm) se queda junto: una pieza con sus agujeros, su grabado y su texto.
+  function pieceMap(o, gap) {
+    let K = 2; while ((o.w0 * K) * (o.h0 * K) > 1.6e6 && K > 0.5) K /= 1.5;
+    const W = Math.ceil(o.w0 * K) + 2, H = Math.ceil(o.h0 * K) + 2;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d"); g.setTransform(K, 0, 0, K, 1, 1); g.lineWidth = Math.max(0.6, 1 / K); g.lineJoin = "round"; g.fillStyle = g.strokeStyle = "#000";
+    for (const p of o.parts) if (p.kind === "paths") for (const pts of p.paths) {
+      if (pts.length < 2) continue; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const q of pts) g.lineTo(q[0], q[1]);
+      const gapE = Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]);
+      if (p.cls === "cut" && pts.length > 2 && gapE < 3) g.fill(); g.stroke();
+    }
+    const base = new Uint8Array(W * H), d = g.getImageData(0, 0, W, H).data;
+    for (let i = 0; i < W * H; i++) if (d[i * 4 + 3] > 40) base[i] = 1;
+    const rmask = new Uint8Array(W * H);   // dónde hay grabado de imagen
+    for (const p of o.parts) if (p.kind === "img") {
+      const sr = SRC[p.src]; if (!sr || !sr.canvas) continue;
+      const t = document.createElement("canvas"); t.width = W; t.height = H; const tg = t.getContext("2d");
+      tg.fillStyle = "#fff"; tg.fillRect(0, 0, W, H); tg.drawImage(sr.canvas, 1, 1, o.w0 * K, o.h0 * K);
+      const td = tg.getImageData(0, 0, W, H).data;
+      for (let i = 0; i < W * H; i++) if (0.299 * td[i * 4] + 0.587 * td[i * 4 + 1] + 0.114 * td[i * 4 + 2] < 200 && td[i * 4 + 3] > 40) { base[i] = 1; rmask[i] = 1; }
+    }
+    // engordar «gap/2» por cada lado para que lo cercano se junte
+    const r = Math.max(1, Math.round(gap / 2 * K)), tmp = new Uint8Array(W * H), dil = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) { let run = -1e9; for (let x = 0; x < W; x++) { if (base[y * W + x]) run = x; if (x - run <= r) tmp[y * W + x] = 1; } run = 1e9; for (let x = W - 1; x >= 0; x--) { if (base[y * W + x]) run = x; if (run - x <= r) tmp[y * W + x] = 1; } }
+    for (let x = 0; x < W; x++) { let run = -1e9; for (let y = 0; y < H; y++) { if (tmp[y * W + x]) run = y; if (y - run <= r) dil[y * W + x] = 1; } run = 1e9; for (let y = H - 1; y >= 0; y--) { if (tmp[y * W + x]) run = y; if (run - y <= r) dil[y * W + x] = 1; } }
+    const lab = new Int32Array(W * H); let n = 0; const st = [];
+    for (let i = 0; i < W * H; i++) if (dil[i] && !lab[i]) {
+      n++; lab[i] = n; st.push(i);
+      while (st.length) { const j = st.pop(), x = j % W, y = (j / W) | 0;
+        if (x > 0 && dil[j - 1] && !lab[j - 1]) { lab[j - 1] = n; st.push(j - 1); } if (x < W - 1 && dil[j + 1] && !lab[j + 1]) { lab[j + 1] = n; st.push(j + 1); }
+        if (y > 0 && dil[j - W] && !lab[j - W]) { lab[j - W] = n; st.push(j - W); } if (y < H - 1 && dil[j + W] && !lab[j + W]) { lab[j + W] = n; st.push(j + W); } }
+    }
+    const at = (x, y) => { const cx = Math.min(W - 1, Math.max(0, Math.round(x * K + 1))), cy = Math.min(H - 1, Math.max(0, Math.round(y * K + 1))); return lab[cy * W + cx]; };
+    // zona de imagen de cada pieza (en mm)
+    const rbox = {};
+    for (let i = 0; i < W * H; i++) if (rmask[i]) { const L = lab[i], x = (i % W - 1) / K, y = (((i / W) | 0) - 1) / K; const b = rbox[L] || (rbox[L] = { x0: x, y0: y, x1: x, y1: y }); b.x0 = Math.min(b.x0, x); b.y0 = Math.min(b.y0, y); b.x1 = Math.max(b.x1, x); b.y1 = Math.max(b.y1, y); }
+    return { n, at, rbox, K, W, lab };
+  }
+  // crea un objeto con unas partes (en coordenadas locales de «src») sin moverlas en la mesa
+  function subObj(src, name, bb, parts) {
+    const sx = src.w / src.w0, sy = src.h / src.h0, M = KG.matrix(src);
+    const o = baseObj(src.type === "tpl" || src.type === "text" || src.type === "box" ? "path" : src.type, name, Math.max(bb.w, 0.1), Math.max(bb.h, 0.1));
+    o.parts = parts; o.w = o.w0 * sx; o.h = o.h0 * sy; o.rot = src.rot; o.flipX = src.flipX; o.flipY = src.flipY; o.lock = src.lock !== false; if (src.fixed) o.fixed = true;
+    const c = KG.apply(M, [bb.x + bb.w / 2, bb.y + bb.h / 2]); o.x = c[0] - o.w / 2; o.y = c[1] - o.h / 2;
+    return o;
+  }
+  function cropImg(src, p, bb, keep) {   // recorta la imagen de una parte a la caja bb (mm); keep(x,y) decide qué píxeles se quedan
+    const sr = SRC[p.src], kx = sr.w / src.w0, ky = sr.h / src.h0;
+    const x0 = Math.max(0, Math.floor(bb.x * kx)), y0 = Math.max(0, Math.floor(bb.y * ky)), x1 = Math.min(sr.w, Math.ceil((bb.x + bb.w) * kx)), y1 = Math.min(sr.h, Math.ceil((bb.y + bb.h) * ky));
+    const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), c = document.createElement("canvas"); c.width = w; c.height = h;
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(sr.canvas, x0, y0, w, h, 0, 0, w, h);
+    if (keep) { const id = g.getImageData(0, 0, w, h), d = id.data;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!keep((x0 + x + 0.5) / kx, (y0 + y + 0.5) / ky)) { const i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = 255; }
+      g.putImageData(id, 0, 0); }
+    const nid = uid(); SRC[nid] = { data: c.toDataURL("image/png"), canvas: c, w, h };
+    return { part: { layer: p.layer, kind: "img", src: nid, img: JSON.parse(JSON.stringify(p.img || {})) }, box: { x: x0 / kx, y: y0 / ky, w: w / kx, h: h / ky } };
+  }
+  function splitPieces(o, gap) {
+    const pm = pieceMap(o, gap), groups = {};
+    const G = L => groups[L] || (groups[L] = { paths: {}, bb: null });
+    o.parts.forEach((p, pi) => { if (p.kind !== "paths") return;
+      for (const pts of p.paths) { if (!pts.length) continue; const m = pts[Math.floor(pts.length / 2)]; let L = pm.at(pts[0][0], pts[0][1]) || pm.at(m[0], m[1]); const gr = G(L); (gr.paths[pi] || (gr.paths[pi] = [])).push(pts); gr.bb = KG.unionBox(gr.bb, KG.bbox([pts])); } });
+    for (const L in pm.rbox) { const b = pm.rbox[L], gr = G(+L), e = 1 / pm.K; gr.bb = KG.unionBox(gr.bb, { x: b.x0 - e, y: b.y0 - e, w: b.x1 - b.x0 + 2 * e, h: b.y1 - b.y0 + 2 * e }); gr.img = true; }
+    const keys = Object.keys(groups).filter(k => groups[k].bb);
+    if (keys.length < 2) return null;
+    keys.sort((a, b) => { const A = groups[a].bb, B = groups[b].bb; return Math.abs(A.y - B.y) > 8 ? A.y - B.y : A.x - B.x; });
+    return keys.map((k, n) => {
+      const gr = groups[k], bb = gr.bb, fin = [];
+      if (gr.img) o.parts.forEach(p => { if (p.kind === "img" && SRC[p.src]) { const r = cropImg(o, p, bb, (x, y) => pm.at(x, y) === +k); fin.push(r.part); } });
+      o.parts.forEach((p, pi) => { const ps = gr.paths[pi]; if (ps) fin.push({ layer: p.layer, kind: "paths", paths: ps.map(q => q.map(v => [v[0] - bb.x, v[1] - bb.y])), ...(p.cls ? { cls: p.cls } : {}) }); });
+      return subObj(o, o.name.replace(/ · pieza \d+$/, "") + " · pieza " + (n + 1), bb, fin);
+    });
+  }
+  function splitByKind(o) {
+    const NAME = { cut: "corte", line: "línea" };
+    const out = o.parts.map(p => {
+      if (p.kind === "img") return subObj(o, o.name + " · grabado", { x: 0, y: 0, w: o.w0, h: o.h0 }, [{ ...p, img: JSON.parse(JSON.stringify(p.img || {})) }]);
+      const bb = KG.bbox(p.paths); if (!bb) return null;
+      const L = layerById(p.layer), nm = p.cls ? NAME[p.cls] || p.cls : (L ? L.name : "parte");
+      return subObj(o, o.name + " · " + nm, bb, [{ layer: p.layer, kind: "paths", paths: p.paths.map(q => q.map(v => [v[0] - bb.x, v[1] - bb.y])), ...(p.cls ? { cls: p.cls } : {}) }]);
+    }).filter(Boolean);
+    return out.length > 1 ? out : null;
+  }
+  async function splitDialog(o) {
+    const v = await dialog("Separar en piezas", `<p style="margin:0 0 8px">Cada pieza pasa a ser un diseño suelto: la mueves, la giras, le cambias el tamaño o la borras. Nada se mueve de sitio al separar.</p>
+      <div class="seg" id="spM"><button data-v="pieces" class="on">Por piezas</button><button data-v="kind">Corte, línea y grabado aparte</button></div>
+      <div id="spG" style="margin-top:8px"><label class="f"><span>Juntar lo que esté a menos de (mm)</span>${stepper("spGap", LS.get("splitGap", 3), 0.5, 20, 0.5)}</label>
+      <p class="muted" style="margin:4px 0 0;font-size:13px">Una pieza se queda con sus agujeros, su grabado y su texto. Si te separa letras de una palabra, sube este número; si te deja dos piezas juntas, bájalo.</p></div>
+      <p class="muted" style="margin:8px 0 0;font-size:13px">Para volver a juntarlas: «En la mesa» → «Agrupar…».</p>`,
+      [{ label: "Cancelar", value: null }, { label: "Separar", cls: "primary", value: () => ({ m: (document.querySelector("#spM .on") || {}).dataset?.v || "pieces", gap: clamp(+$("spGap").value || 3, 0.5, 20) }) }],
+      b => { const bs = b.querySelectorAll("#spM button"); bs.forEach(x => x.onclick = e => { e.preventDefault(); bs.forEach(y => y.classList.toggle("on", y === x)); b.querySelector("#spG").hidden = x.dataset.v !== "pieces"; }); bindSteppers && bindSteppers(b); });
+    if (!v) return;
+    LS.set("splitGap", v.gap);
+    const out = v.m === "kind" ? splitByKind(o) : splitPieces(o, v.gap);
+    if (!out) { toast(v.m === "kind" ? "Este diseño solo tiene un tipo de trazo" : "Es una sola pieza. Prueba con un número más bajo o «Corte, línea y grabado aparte».", true); return; }
+    P.objects.splice(P.objects.indexOf(o), 1, ...out); sel = out[0].id; commit(); renderPanel(); draw();
+    toast("Separado en " + out.length + " piezas. Tócalas en la mesa para moverlas o borrarlas.");
+  }
+  async function groupDialog() {
+    const objs = P.objects.filter(o => !o.hidden && o.type !== "test");
+    if (objs.length < 2) { toast("Necesitas al menos dos diseños en la mesa", true); return; }
+    const v = await dialog("Agrupar", `<p class="muted" style="margin:0 0 6px;font-size:13px">Marca los diseños que quieres juntar en uno solo. Después se mueven, giran y cambian de tamaño juntos.</p>
+      <div class="catlist">${objs.map((o, i) => `<label class="catrow"><input type="checkbox" data-gr="${i}" ${o.id === sel ? "checked" : ""}><span class="grow">${esc(o.name)}</span><small class="muted">${r1(o.w)}×${r1(o.h)}</small></label>`).join("")}</div>
+      <button class="ghost" id="grAll" style="margin-top:6px;min-height:36px;font-size:13px">Marcar todos</button>`,
+      [{ label: "Cancelar", value: null }, { label: "Agrupar", cls: "primary", value: () => [...document.querySelectorAll("[data-gr]")].map(x => x.checked) }],
+      b => { b.querySelector("#grAll").onclick = e => { e.preventDefault(); b.querySelectorAll("[data-gr]").forEach(x => x.checked = true); }; });
+    if (!v) return;
+    const pick = objs.filter((o, i) => v[i]); if (pick.length < 2) { toast("Marca al menos dos", true); return; }
+    try { const g = groupObjs(pick); const i = Math.min(...pick.map(o => P.objects.indexOf(o))); P.objects = P.objects.filter(o => !pick.includes(o)); P.objects.splice(i, 0, g); sel = g.id; commit(); renderPanel(); draw(); toast("Agrupados " + pick.length + " diseños"); }
+    catch (e) { toast(e.message, true); }
+  }
+  function groupObjs(objs) {
+    let bb = null; for (const o of objs) bb = KG.unionBox(bb, KG.objBox(o));
+    const imgs = []; const byKey = new Map();
+    for (const o of objs) { const M = KG.matrix(o);
+      for (const p of o.parts) {
+        if (p.kind === "img") { imgs.push({ o, p, M }); continue; }
+        if (p.kind !== "paths" || !p.paths.length) continue;
+        const key = p.layer + "|" + (p.cls || ""); if (!byKey.has(key)) byKey.set(key, { layer: p.layer, kind: "paths", paths: [], ...(p.cls ? { cls: p.cls } : {}) });
+        byKey.get(key).paths.push(...KG.applyPaths(M, p.paths).map(q => q.map(v => [v[0] - bb.x, v[1] - bb.y])));
+      } }
+    const g = baseObj("svg", "Grupo de " + objs.length, bb.w, bb.h); g.x = bb.x; g.y = bb.y; if (objs.some(o => o.fixed)) g.fixed = true;
+    if (imgs.length) {
+      const s0 = JSON.stringify(imgs[0].p.img || {});
+      if (imgs.some(i => JSON.stringify(i.p.img || {}) !== s0)) throw new Error("No se pueden agrupar fotos con ajustes distintos. Agrupa solo el resto.");
+      let k = 0; for (const i of imgs) { const sr = SRC[i.p.src]; k = Math.max(k, sr.w / i.o.w); } k = Math.min(k, 4000 / Math.max(bb.w, bb.h));
+      const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(bb.w * k)); c.height = Math.max(1, Math.round(bb.h * k));
+      const cg = c.getContext("2d"); cg.fillStyle = "#fff"; cg.fillRect(0, 0, c.width, c.height); cg.globalCompositeOperation = "darken";
+      for (const i of imgs) { const sr = SRC[i.p.src], M = i.M, ax = i.o.w0 / sr.w, ay = i.o.h0 / sr.h;
+        cg.setTransform(k * M.a * ax, k * M.b * ax, k * M.c * ay, k * M.d * ay, k * (M.e - bb.x), k * (M.f - bb.y)); cg.drawImage(sr.canvas, 0, 0); }
+      const nid = uid(); SRC[nid] = { data: c.toDataURL("image/png"), canvas: c, w: c.width, h: c.height };
+      g.parts.push({ layer: imgs[0].p.layer, kind: "img", src: nid, img: JSON.parse(s0) });
+    }
+    g.parts.push(...byKey.values());
+    return g;
   }
 
   // --- separar una plantilla en piezas sueltas (contorno, agujeros, texto, marco, icono) ---
@@ -2161,7 +2299,7 @@
     if (!o) {
       const list = P.objects.slice().reverse().map(x => `<button class="ghost" data-pick="${x.id}" style="justify-content:flex-start;width:100%"><span class="sw" style="background:${(layerById((x.parts[0] || {}).layer) || {}).color || "#888"}"></span>${esc(x.name)}<span class="muted" style="margin-left:auto;font-size:12px">${x.fixed ? "bloqueado · " : ""}${r1(x.w)}×${r1(x.h)}</span></button>`).join("");
       return `<div class="empty">Toca un diseño en la mesa para moverlo, girarlo o cambiar su tamaño.</div>
-        ${P.objects.length ? `<div class="card"><h4>En la mesa (${P.objects.length})</h4>${list}<div class="row" style="margin-top:6px"><button class="grow" data-fixall="1">Bloquear el tamaño de todo</button><button class="grow" data-fixall="0">Desbloquear todo</button></div><div class="row" style="margin-top:6px"><button class="grow" data-align>Alinear y repartir…</button><button class="grow" data-sim>Ver el láser trabajando</button></div><div class="row" style="margin-top:6px"><button class="grow" data-nest>Colocar piezas solo…</button><button class="grow" data-price>Calcular precio…</button></div>${LS.get("seriesLeft", null) ? `<button class="primary" style="width:100%;margin-top:6px" data-snext>Siguiente tanda de nombres (${LS.get("seriesLeft").list.length})</button>` : ""}<button style="width:100%;margin-top:6px" data-mineall>★ Guardar toda la mesa en Mis diseños…</button></div>` : ""}
+        ${P.objects.length ? `<div class="card"><h4>En la mesa (${P.objects.length})</h4>${list}<div class="row" style="margin-top:6px"><button class="grow" data-fixall="1">Bloquear el tamaño de todo</button><button class="grow" data-fixall="0">Desbloquear todo</button></div><div class="row" style="margin-top:6px"><button class="grow" data-group>Agrupar…</button><button class="grow" data-align>Alinear y repartir…</button></div><div class="row" style="margin-top:6px"><button class="grow" data-sim>Ver el láser trabajando</button></div><div class="row" style="margin-top:6px"><button class="grow" data-nest>Colocar piezas solo…</button><button class="grow" data-price>Calcular precio…</button></div>${LS.get("seriesLeft", null) ? `<button class="primary" style="width:100%;margin-top:6px" data-snext>Siguiente tanda de nombres (${LS.get("seriesLeft").list.length})</button>` : ""}<button style="width:100%;margin-top:6px" data-mineall>★ Guardar toda la mesa en Mis diseños…</button></div>` : ""}
         <div class="card"><h4>Añadir</h4><div class="g2"><button data-act="open">Archivo</button><button data-act="text">Texto</button><button data-act="shape">Forma</button><button data-act="test">Pruebas</button><button data-act="dis">Diseños</button></div></div>`;
     }
     const L0 = layerById((o.parts[0] || {}).layer);
@@ -2234,6 +2372,7 @@
       tools.unshift(`<button class="grow" data-o="array">Repetir en filas…</button>`, `<button class="grow" data-o="mine">★ Guardar en Mis diseños…</button>`, `<button class="grow" data-o="nest">Colocar / llenar la plancha…</button>`, `<button class="grow" data-o="jig">Plantilla para piezas compradas…</button>`, `<button class="grow" data-o="price">Calcular precio…</button>`);
       const imgI = o.parts.findIndex(p => p.kind === "img");
       if (imgI >= 0) { tools.push(`<button class="grow" data-bg="${imgI}">✂ Quitar fondo…</button>`, `<button class="grow" data-trace="${imgI}">⬡ Vectorizar…</button>`, `<button class="grow" data-o="puzzle">Puzle sobre la foto…</button>`); }
+      if (!["tpl", "text", "qr", "marks", "image"].includes(o.type) && (o.parts.length > 1 || hasPaths)) tools.unshift(`<button class="grow primary" data-o="split">Separar en piezas…</button>`);
       if (hasPaths && !["tpl", "box", "qr", "marks", "text"].includes(o.type)) tools.push(`<button class="grow" data-o="stand">Que se tenga de pie…</button>`);
       if (o.type === "tpl") tools.push(...(o.tpl.shape !== "text" ? [`<button class="grow" data-o="nodes">✎ Editar puntos del contorno</button>`] : []), `<button class="grow" data-o="explode">Separar en piezas</button>`);
       secTools = `<div class="card"><h4>Herramientas</h4><div class="obtns2">${tools.join("")}</div></div>`;
@@ -2306,6 +2445,7 @@
     const b = $("pbody");
     b.querySelectorAll("[data-pick]").forEach(x => x.onclick = () => { sel = x.dataset.pick; renderPanel(); draw(); });
     const al = b.querySelector("[data-align]"); if (al) al.onclick = alignDialog;
+    const gp = b.querySelector("[data-group]"); if (gp) gp.onclick = groupDialog;
     const sm = b.querySelector("[data-sim]"); if (sm) sm.onclick = simulateDialog;
     const sn = b.querySelector("[data-snext]"); if (sn) sn.onclick = seriesNext;
     const ns = b.querySelector("[data-nest]"); if (ns) ns.onclick = nestDialog;
@@ -2426,6 +2566,7 @@
     else if (a === "nodesoff") { stopNodeEdit(); return; }
     else if (a === "nodedel") { nodeDelete(); return; }
     else if (a === "explode") { await explodeTpl(o); return; }
+    else if (a === "split") { await splitDialog(o); return; }
     commit(); renderPanel(); draw();
   }
   async function arrayDialog(o) {
