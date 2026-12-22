@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.31.2";
+  const VERSION = "2.32.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -681,6 +681,27 @@
     addPathsObj(`Bisagra flexible ${v.w}×${v.h}`, cut, [], true);
   }
   // --- prueba de enfoque: una línea larga sobre la tabla inclinada; donde sale más fina, ahí está el foco ---
+  // --- todas las pruebas y calibraciones en un solo sitio ---
+  async function testsDialog() {
+    const o = selObj(), imgPart = o && o.parts ? o.parts.find(q => q.img) : null;
+    const fits = fitAll(), on = LS.get("fitOn", null);
+    const item = (id, title, desc, svg, extra) => `<div class="tstitem"><button class="tstbtn" data-ts="${id}"${extra === "off" ? " disabled" : ""}><svg viewBox="0 0 56 36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${svg}</svg><span><b>${title}</b><small>${desc}</small></span></button></div>`;
+    const body = `<div class="tstlist">
+      ${item("mat", "Prueba de material", "Cuadros con distintas velocidades y potencias para saber cuáles van mejor en cada material. El resultado se guarda en Materiales.", '<rect x="4" y="4" width="10" height="8"/><rect x="18" y="4" width="10" height="8" fill="currentColor" opacity=".35"/><rect x="32" y="4" width="10" height="8" fill="currentColor" opacity=".7"/><rect x="4" y="16" width="10" height="8" fill="currentColor" opacity=".2"/><rect x="18" y="16" width="10" height="8" fill="currentColor" opacity=".55"/><rect x="32" y="16" width="10" height="8" fill="currentColor"/>')}
+      ${item("fit", "Prueba de ajuste de corte", "Para que lo que tiene que encajar encaje a la primera. Se hace una vez por material.", '<rect x="6" y="6" width="16" height="16"/><rect x="10" y="10" width="8" height="8"/><path d="M30 6v20h4V10h4v16h4V10h4v16h4V6z"/>')}
+      ${fits.length ? `<div class="tstfits">${fits.map(f => `<div class="ptrow"><div class="grow"><b>${esc(f.name)}</b> <small class="muted">${r1(f.t)} mm · kerf ${f.kerf} · holgura ${f.holgura}</small></div>${f.id === on ? `<span class="muted" style="font-size:12px">En uso</span>` : `<button data-fit="use" data-id="${f.id}">Usar</button>`}<button data-fit="del" data-id="${f.id}" class="danger" title="Borrar">✕</button></div>`).join("")}${on ? `<button class="ghost" data-fit="off" style="align-self:flex-start;min-height:36px;font-size:13px">No usar ninguno</button>` : ""}</div>` : ""}
+      ${item("focus", "Prueba de enfoque", "Una línea sobre una tabla inclinada: donde sale más fina, ahí está el foco.", '<path d="M6 30L50 8"/><path d="M6 30h44"/><path d="M14 26v4M24 21v9M34 16v14M44 11v19"/>')}
+      ${item("gray", "Prueba de grises", imgPart ? "Una tira de 11 tonos con los ajustes de la foto seleccionada, para ver cómo saldrá antes de grabarla entera." : "Para fotos: selecciona primero una foto en la mesa.", '<rect x="4" y="8" width="8" height="20" fill="currentColor" opacity=".1"/><rect x="14" y="8" width="8" height="20" fill="currentColor" opacity=".3"/><rect x="24" y="8" width="8" height="20" fill="currentColor" opacity=".5"/><rect x="34" y="8" width="8" height="20" fill="currentColor" opacity=".75"/><rect x="44" y="8" width="8" height="20" fill="currentColor"/>', imgPart ? "" : "off")}
+    </div>`;
+    await dialog("Pruebas y ajustes", body, [{ label: "Cerrar", value: null }], (b, fin) => {
+      b.querySelectorAll("[data-ts]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.ts;
+        if (t === "mat") testDialog(null); else if (t === "fit") fitTest(); else if (t === "focus") focusDialog(); else if (t === "gray" && imgPart) addGrayTest(o, imgPart); });
+      b.querySelectorAll("[data-fit]").forEach(x => x.onclick = () => { const a = x.dataset.fit, id = x.dataset.id;
+        if (a === "use") LS.set("fitOn", id); if (a === "off") LS.set("fitOn", null);
+        if (a === "del") { if (!x.classList.contains("armed")) { x.classList.add("armed"); x.textContent = "¿Borrar?"; return; } LS.set("fits", fitAll().filter(f => f.id !== id)); if (LS.get("fitOn", null) === id) LS.set("fitOn", null); }
+        fin(null); renderPanel(); testsDialog(); });
+    });
+  }
   async function focusDialog() {
     const d = LS.get("focus", { L: 150, h: 10 });
     const v = await dialog("Prueba de enfoque", `<ol style="margin:0 0 8px;padding-left:20px;font-size:14px">
@@ -701,7 +722,7 @@
       [...txt].forEach((c, k) => { if (D[c]) nums.push(D[c].map(q => [x - txt.length * h * .42 + k * h * .85 + q[0] * h, 20 + q[1] * h])); });
     }
     addPathsObj("Prueba de enfoque", [], line.concat(nums), true);
-    toast("Graba la línea con poca potencia y velocidad alta; luego vuelve a «Prueba de enfoque».");
+    toast("Graba la línea con poca potencia y velocidad alta; luego vuelve a Pruebas → «Prueba de enfoque».");
   }
   async function focusResult() {
     const d = LS.get("focus", { L: 150, h: 10 });
@@ -733,7 +754,7 @@
     o.parts.push({ layer: L.id, kind: "paths", paths: r.cut.map(sh), cls: "cut" });
     if (r.line.length) o.parts.push({ layer: layerFor("line").id, kind: "paths", paths: r.line.map(sh), cls: "line" });
     o.fixed = true;
-    placeNew(o); toast("Prueba en la mesa. Córtala y luego vuelve a «Ajuste de corte» para elegir el resultado.");
+    placeNew(o); toast("Prueba en la mesa. Córtala y luego vuelve a Pruebas → «Prueba de ajuste de corte» → «Ya la he cortado».");
   }
   async function fitResult() {
     const d = LS.get("fitDraft", null) || { t: 3, name: "Material" };
@@ -1021,7 +1042,6 @@
       ${btn("jig", "Plantilla para piezas compradas", '<rect x="4" y="4" width="48" height="28" rx="2"/><circle cx="14" cy="13" r="5"/><circle cx="28" cy="13" r="5"/><circle cx="42" cy="13" r="5"/><circle cx="14" cy="25" r="5"/><circle cx="28" cy="25" r="5"/><circle cx="42" cy="25" r="5"/>')}
       ${btn("frame", "Marco de fotos", '<rect x="8" y="3" width="40" height="30" rx="3"/><rect x="15" y="9" width="26" height="18"/><path d="M15 27l8-8 6 6 4-4 8 6"/>')}
       ${btn("hinge", "Bisagra flexible", '<path d="M10 6v10M10 20v10M16 4v8M16 16v12M16 32v0M22 6v10M22 20v10M28 4v8M28 16v12M34 6v10M34 20v10M40 4v8M40 16v12M46 6v10M46 20v10"/>')}
-      ${btn("focus", "Prueba de enfoque", '<path d="M6 30L50 8"/><path d="M6 30h44"/><path d="M14 26v4M24 21v9M34 16v14M44 11v19"/>')}
       ${btn("qr", "Código QR", '<rect x="16" y="4" width="10" height="10"/><rect x="30" y="4" width="10" height="10"/><rect x="16" y="20" width="10" height="10"/><path d="M31 21h3v3h-3zM37 27h3v3h-3zM31 27h3"/>')}</div>
       <p class="muted" style="margin:0;font-size:13px">Son puntos de partida: en el panel cambias la forma, los agujeros, el marco, el icono, el texto y las medidas. Y si quieres, editas los puntos del contorno o la separas en piezas.</p>`, [], (b, fin) => {
       b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.t; if (t === "box") boxDialog(null); else if (t === "hinge") hingeDialog(); else if (t === "frame") frameDialog(null); else if (t === "series") seriesDialog(); else if (t === "pattern") patternDialog(null); else if (t === "map") mapDialog(); else if (t === "jig") jigDialog(); else if (t === "focus") focusDialog(); else if (t === "qr") addQR(); else addTemplate(t); });
@@ -1316,7 +1336,7 @@
     const fig = await (await fetch("disenos/" + path)).json();
     const v = await dialog("Grosor del material", `<p class="muted" style="margin:0 0 8px;font-size:13px">Las ranuras se hacen a esta medida para que las piezas encajen. Mide tu tablero con un calibre si puedes.</p>
       <div class="g2">${num("figT", "Grosor (mm)", fitActive() ? fitActive().t : LS.get("figT", fig.t0 || 3), 'step="0.1" min="0.5" max="12"')}${num("figG", "Holgura (mm)", fitActive() ? fitActive().holgura : LS.get("figG", 0.1), 'step="0.05" min="-0.5" max="1"')}</div>
-      ${fitActive() ? `<p class="muted" style="margin:8px 0 0;font-size:13px">Valores del ajuste «${esc(fitActive().name)}». El kerf lo pone la capa de corte.</p>` : `<p class="muted" style="margin:8px 0 0;font-size:13px">Consejo: haz la prueba de ajuste (Máquina → Ajuste de corte y encaje) y estos valores saldrán solos.</p>`}
+      ${fitActive() ? `<p class="muted" style="margin:8px 0 0;font-size:13px">Valores del ajuste «${esc(fitActive().name)}». El kerf lo pone la capa de corte.</p>` : `<p class="muted" style="margin:8px 0 0;font-size:13px">Consejo: haz la prueba de ajuste (Pruebas → Prueba de ajuste de corte) y estos valores saldrán solos.</p>`}
       <p class="muted" style="margin:8px 0 0;font-size:13px">Si entran muy duras, sube la holgura; si bailan, bájala (puede ser negativa). No le cambies el tamaño en la mesa: las ranuras dejarían de medir lo mismo que el material.${info ? "<br>" + esc(info) : ""}</p>`,
       [{ label: "Cancelar", value: null }, ...(fig.montaje ? [{ label: "Ver montada en 3D", value: () => ({ view: true, t: clamp(+$("figT").value || 3, 0.5, 12), g: clamp(+$("figG").value || 0, -0.5, 1) }) }] : []), { label: "Poner en la mesa", cls: "primary", value: () => ({ t: clamp(+$("figT").value || 3, 0.5, 12), g: clamp(+$("figG").value || 0, -0.5, 1) }) }]);
     if (!v) return;
@@ -2142,7 +2162,7 @@
       const list = P.objects.slice().reverse().map(x => `<button class="ghost" data-pick="${x.id}" style="justify-content:flex-start;width:100%"><span class="sw" style="background:${(layerById((x.parts[0] || {}).layer) || {}).color || "#888"}"></span>${esc(x.name)}<span class="muted" style="margin-left:auto;font-size:12px">${x.fixed ? "bloqueado · " : ""}${r1(x.w)}×${r1(x.h)}</span></button>`).join("");
       return `<div class="empty">Toca un diseño en la mesa para moverlo, girarlo o cambiar su tamaño.</div>
         ${P.objects.length ? `<div class="card"><h4>En la mesa (${P.objects.length})</h4>${list}<div class="row" style="margin-top:6px"><button class="grow" data-fixall="1">Bloquear el tamaño de todo</button><button class="grow" data-fixall="0">Desbloquear todo</button></div><div class="row" style="margin-top:6px"><button class="grow" data-align>Alinear y repartir…</button><button class="grow" data-sim>Ver el láser trabajando</button></div><div class="row" style="margin-top:6px"><button class="grow" data-nest>Colocar piezas solo…</button><button class="grow" data-price>Calcular precio…</button></div>${LS.get("seriesLeft", null) ? `<button class="primary" style="width:100%;margin-top:6px" data-snext>Siguiente tanda de nombres (${LS.get("seriesLeft").list.length})</button>` : ""}<button style="width:100%;margin-top:6px" data-mineall>★ Guardar toda la mesa en Mis diseños…</button></div>` : ""}
-        <div class="card"><h4>Añadir</h4><div class="g2"><button data-act="open">Archivo</button><button data-act="text">Texto</button><button data-act="shape">Forma</button><button data-act="test">Prueba</button><button data-act="dis">Diseños</button></div></div>`;
+        <div class="card"><h4>Añadir</h4><div class="g2"><button data-act="open">Archivo</button><button data-act="text">Texto</button><button data-act="shape">Forma</button><button data-act="test">Pruebas</button><button data-act="dis">Diseños</button></div></div>`;
     }
     const L0 = layerById((o.parts[0] || {}).layer);
     const editing = nodeEdit && nodeEdit.oid === o.id;
@@ -2250,7 +2270,7 @@
     const s = p.img, sl = (k, label, min, max, st, v, unit) => `<label class="f"><span>${label} <b id="iv_${k}${i}">${v}${unit || ""}</b></span><input type="range" data-img="${k}" data-i="${i}" min="${min}" max="${max}" step="${st}" value="${v}"></label>`;
     const multi = s.multi | 0;
     return `<div class="card"><h4>Foto</h4>
-      <div class="obtns3"><button data-bg="${i}">✂ Quitar fondo</button><button data-trace="${i}">⬡ Vectorizar</button><button data-graytest="${i}">▦ Prueba de grises</button></div>
+      <div class="obtns2"><button data-bg="${i}">✂ Quitar fondo</button><button data-trace="${i}">⬡ Vectorizar</button></div>
       <label class="f"><span>Preparar para</span><select data-imgpreset="${i}">${KR.PRESETS.map(q => `<option value="${q[0]}" ${(s.preset || "") === q[0] ? "selected" : ""}>${q[1]}</option>`).join("")}</select></label>
       <label class="f"><span>Cómo se graba</span><div class="seg">${[[0, "Puntos"], [3, "Grises · 3"], [4, "4"], [5, "5 pasadas"]].map(m => `<button data-imgmulti="${m[0]}" data-i="${i}" class="${multi === m[0] ? "on" : ""}">${m[1]}</button>`).join("")}</div></label>
       <p class="muted" style="margin:0;font-size:12px">${multi ? `Grises por pasadas: graba ${multi} veces encima, cada vez solo lo más oscuro. Tonos más reales y algo de relieve; tarda más. Usa menos potencia que con puntos y no muevas la pieza.` : "Puntos: simula los grises con puntos, como un periódico. Una sola pasada."}</p></div>
@@ -2582,11 +2602,7 @@
         <p class="muted" style="margin:0;font-size:12px">Pulsa ⌂, lleva el cabezal al soporte y guárdalo. Se ven como cruces azules en la mesa.</p></details>
       ${resumeInfo() ? `<div class="card" style="border-color:#ff7a1a"><h4>Trabajo a medias</h4><p class="muted" style="margin:0 0 6px;font-size:13px">Se paró en «${esc(resumeInfo().label)}» hacia el ${Math.round(resumeInfo().frac * 100)} %.</p><button class="primary" style="width:100%" data-resume>Seguir desde donde se paró…</button></div>` : ""}
       <div class="card"><div class="row"><button class="grow" data-hist>Historial de trabajos</button><button class="grow" data-price>Calcular precio</button></div><button style="width:100%;margin-top:6px" data-catalog>Catálogo para vender…</button></div>
-      <details class="card mdet" ${LS.get("detFit", true) ? "open" : ""} data-det="detFit"><summary><h4>Ajuste de corte y encaje${fitActive() ? " · " + esc(fitActive().name) : ""}</h4></summary>
-        ${fitAll().length ? fitAll().map(f => `<div class="ptrow"><div class="grow"><b>${esc(f.name)}</b> <small class="muted">${r1(f.t)} mm · kerf ${f.kerf} · holgura ${f.holgura}</small></div>
-          ${f.id === LS.get("fitOn", null) ? `<span class="muted" style="font-size:12px">En uso</span>` : `<button data-fit="use" data-id="${f.id}">Usar</button>`}<button data-fit="del" data-id="${f.id}" class="danger" title="Borrar">✕</button></div>`).join("") : `<p class="muted" style="margin:0;font-size:13px">Aún no hay ajustes guardados.</p>`}
-        <div class="row"><button class="grow primary" data-fit="test">Hacer la prueba</button>${fitActive() ? `<button class="grow" data-fit="off">No usar ninguno</button>` : ""}</div>
-        <p class="muted" style="margin:0;font-size:12px">El ajuste en uso se aplica a las capas de corte nuevas y a las figuras para montar que añadas. Lo que ya está hecho no cambia; si quieres aplicarlo a un proyecto, en Capas → Corte → «Usar el ajuste».</p></details>
+      <div class="card"><div class="row" style="align-items:center"><div class="grow"><b>Ajuste de corte</b><br><small class="muted">${fitActive() ? "En uso: " + esc(fitActive().name) : "Ninguno en uso"}</small></div><button data-tests>Pruebas y ajustes</button></div></div>
       <details class="card mdet" ${LS.get("detCfg", false) ? "open" : ""} data-det="detCfg"><summary><h4>Ajustes de la máquina</h4></summary>
         ${cfg ? `<div class="g2">${num("mW", "Ancho mesa (mm)", cfg.bed_w, 'min="50"')}${num("mH", "Alto mesa (mm)", cfg.bed_h, 'min="50"')}</div>
         <label class="f"><span>Placa</span><select id="mB"><option value="LASER-M2" ${cfg.board === "LASER-M2" ? "selected" : ""}>M2 Nano (la habitual del K40)</option><option value="LASER-M3" ${cfg.board === "LASER-M3" ? "selected" : ""}>M3 Nano</option></select></label>`
@@ -2601,6 +2617,7 @@
     const rb = b.querySelector("[data-resume]"); if (rb) rb.onclick = resumeDialog;
     const cb = b.querySelector("[data-catalog]"); if (cb) cb.onclick = catalogDialog;
     const pb = b.querySelector("[data-price]"); if (pb) pb.onclick = priceDialog;
+    const tb = b.querySelector("[data-tests]"); if (tb) tb.onclick = testsDialog;
     b.querySelectorAll("[data-fit]").forEach(x => x.onclick = async () => {
       const a = x.dataset.fit, id = x.dataset.id;
       if (a === "test") return fitTest();
@@ -3043,7 +3060,7 @@
     } catch (e) { toast("No se pudo abrir lo compartido: " + e.message, true); }
   })();
   setTimeout(() => { try { if (resumeInfo()) toast("Hay un trabajo a medias de este proyecto: en Máquina puedes seguirlo."); } catch (e) {} }, 2500);
-  const ACT = { open: () => $("fileIn").click(), text: addText, shape: chooseShape, test: () => testDialog(null), dis: designsDialog };
+  const ACT = { open: () => $("fileIn").click(), text: addText, shape: chooseShape, test: testsDialog, dis: designsDialog };
   document.querySelectorAll("[data-act]").forEach(x => x.onclick = () => ACT[x.dataset.act]());
   $("rOpen").onclick = ACT.open; $("rText").onclick = ACT.text; $("rShape").onclick = ACT.shape; $("rTest").onclick = ACT.test; $("hintX").onclick = () => { hintClosed = true; draw(); }; $("rTpl").onclick = templatesDialog; $("rDis").onclick = designsDialog;
   $("rLib").onclick = () => materialsDialog(null); $("rProj").onclick = projectsDialog; $("rCfg").onclick = settingsDialog;
