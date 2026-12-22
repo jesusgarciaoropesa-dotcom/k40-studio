@@ -1,0 +1,52 @@
+{
+ "id": "tablas-posavasos",
+ "n": "Tablas y posavasos",
+ "cat": "Fiestas y regalos",
+ "d": "Grabados para tablas de cortar, bandejas y juegos de posavasos",
+ "info": "En los grabados para tablas compradas, borra el contorno rojo antes de empezar (o apaga la capa de corte) y coloca el diseño sobre la tabla con «Marco».",
+ "items": [
+  {
+   "f": "01-tabla-redonda-olivo.svg",
+   "n": "Tabla redonda · olivo",
+   "d": "Grabado para tabla redonda de 24 cm: ramas de olivo y «Cocina de» con línea para el nombre",
+   "w": 240.0,
+   "h": 240.0
+  },
+  {
+   "f": "02-tabla-rectangular.svg",
+   "n": "Tabla rectangular · frase",
+   "d": "Grabado para tabla rectangular de 28x18 cm con doble marco, «Hecho con amor» y ramitas",
+   "w": 284.0,
+   "h": 184.0
+  },
+  {
+   "f": "03-bandeja-buenos-dias.svg",
+   "n": "Bandeja «Buenos días»",
+   "d": "Grabado para bandeja de 26x16 cm: «Buenos días» y una taza",
+   "w": 264.0,
+   "h": 164.0
+  },
+  {
+   "f": "04-posavasos-mandala.svg",
+   "n": "Posavasos mandala",
+   "d": "4 posavasos de 9 cm con mandala grabado",
+   "w": 194.0,
+   "h": 194.0
+  },
+  {
+   "f": "05-posavasos-iniciales.svg",
+   "n": "Posavasos con inicial",
+   "d": "4 posavasos de 9 cm con una inicial grande (cámbiala con el texto si quieres otras letras)",
+   "w": 194.0,
+   "h": 194.0
+  },
+  {
+   "f": "06-posavasos-geometricos.svg",
+   "n": "Posavasos geométricos",
+   "d": "4 posavasos cuadrados de 9 cm con rayas y cuadrados grabados",
+   "w": 194.0,
+   "h": 194.0
+  }
+ ],
+ "cover": "04-posavasos-mandala.svg"
+}

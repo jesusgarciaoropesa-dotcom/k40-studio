@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.27.0";
+  const VERSION = "2.29.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -271,6 +271,62 @@
       cp.paths = out.map(p => { const q = p.map(z => [z.X / S, z.Y / S]); q.push(q[0].slice()); return q; }).concat(cp.paths.slice(1));
       commit(); draw();
     }
+  }
+  // --- llaveros y chapas en serie: una lista de nombres, una hoja llena; lo que no cabe queda para la siguiente tanda ---
+  async function seriesDialog() {
+    const c = LS.get("series", { kind: "llaveroNombre", font: "script", names: "", gap: 3, rot: true });
+    const kinds = ["llaveroNombre", "llavero", "corazon", "mascota", "etiqueta", "medalla", "estrella", "posavasos"].filter(k => KX.TEMPLATES[k]);
+    const v = await dialog("Llaveros y chapas en serie", `<label class="f"><span>Modelo</span><select id="srK">${kinds.map(k => `<option value="${k}" ${k === c.kind ? "selected" : ""}>${esc(KX.TEMPLATES[k].name)}</option>`).join("")}</select></label>
+      <label class="f"><span>Letra</span><select id="srF">${KT.options(c.font)}</select></label>
+      <label class="f"><span>Nombres (uno por línea; puedes pegarlos de WhatsApp o de una hoja de cálculo)</span><textarea id="srN" rows="8" placeholder="Lucía&#10;Mario&#10;Carmen">${esc(c.names)}</textarea></label>
+      <div class="g2">${num("srG", "Separación (mm)", c.gap, 'step="0.5" min="0" max="20"')}<label class="chk" style="align-self:end"><input type="checkbox" id="srR" ${c.rot ? "checked" : ""}> Girar 90° si caben más</label></div>
+      <p class="muted" style="margin:0;font-size:13px">Se hace una pieza por nombre y se llena la plancha. Si no caben todos, se guardan los que faltan para la siguiente tanda.</p>`,
+      [{ label: "Cancelar", value: null }, { label: "Crear", cls: "primary", value: () => ({ kind: $("srK").value, font: $("srF").value, names: $("srN").value, gap: Math.max(0, +$("srG").value || 0), rot: $("srR").checked }) }]);
+    if (!v) return; LS.set("series", v);
+    const list = v.names.split(/\r?\n|;|\t/).map(x => x.trim()).filter(Boolean);
+    if (!list.length) { toast("Escribe al menos un nombre", true); return; }
+    await seriesPlace(v, list);
+  }
+  async function seriesPlace(v, list) {
+    const t0 = KX.newTemplate(v.kind); t0.font = v.font;
+    const made = [], placed = [], left = [];
+    // primer hueco (de arriba abajo, de izquierda a derecha), saltando por encima de lo que estorba
+    const findSpot = (w, h) => {
+      for (let y = 0; y + h <= bedH() + 1e-6; y += 1) {
+        const row = placed.filter(b => y < b.y + b.h + v.gap && y + h + v.gap > b.y);
+        let x = 0;
+        while (x + w <= bedW() + 1e-6) {
+          const hit = row.find(b => x < b.x + b.w + v.gap && x + w + v.gap > b.x);
+          if (!hit) return [x, y];
+          x = hit.x + hit.w + v.gap;
+        }
+      }
+      return null;
+    };
+    for (const q of P.objects.filter(o => !o.hidden)) placed.push(KG.objBox(q));
+    for (const nm of list) {
+      const t = JSON.parse(JSON.stringify(t0)); t.text = nm; const o = baseObj("tpl", (KX.TEMPLATES[v.kind] || {}).name + " · " + nm, t.w, t.h); delete t.name; o.lock = t.shape === "text"; o.tpl = t;
+      try { await rebuildTpl(o); } catch (e) { toast(e.message, true); return; }
+      let best = null;
+      for (const dr of v.rot ? [0, 90] : [0]) {
+        o.rot = dr; const bb = KG.objBox(o), sp = findSpot(bb.w, bb.h);
+        if (sp && (!best || sp[1] + bb.h < best.y + best.bb.h - 0.5)) best = { dr, x: sp[0], y: sp[1], bb };
+      }
+      if (made.length % 6 === 5) await sleep(0);
+      if (!best) { left.push(nm); continue; }
+      o.rot = best.dr; const bb = KG.objBox(o); o.x += best.x - bb.x; o.y += best.y - bb.y; o.series = true;
+      placed.push({ x: best.x, y: best.y, w: bb.w, h: bb.h }); P.objects.push(o); made.push(o);
+    }
+    LS.set("seriesLeft", left.length ? { v, list: left } : null);
+    commit(); renderPanel(); draw();
+    toast(left.length ? `${made.length} en la plancha · quedan ${left.length} para la siguiente tanda (en «En la mesa»)` : `${made.length} piezas en la plancha`);
+  }
+  async function seriesNext() {
+    const L = LS.get("seriesLeft", null); if (!L) return;
+    const go = await dialog("Siguiente tanda", `<p style="margin:0">Se quitan de la mesa las piezas de la tanda anterior (las que ya has cortado) y se ponen las ${L.list.length} siguientes.</p>`, [{ label: "Cancelar", value: null }, { label: "Siguiente tanda", cls: "primary", value: true }]);
+    if (!go) return;
+    P.objects = P.objects.filter(o => !o.series); sel = null;
+    await seriesPlace(L.v, L.list);
   }
   // --- bisagra flexible: líneas de corte al tresbolillo que dejan doblar la madera ---
   async function hingeDialog() {
@@ -602,19 +658,24 @@
     placeNew(o); if (o.qr.moduleMm < 0.8) toast(`Cada cuadradito mide ${r1(o.qr.moduleMm)} mm: hazlo más grande para que se lea bien.`, true);
   }
   function rebuildBox(o) {
-    const b = o.box, parts = KX.box(b.W, b.D, b.H, b.T, { lid: b.lid, bedW: bedW(), finger: b.finger || 0 });
+    const b = o.box, parts = KX.box(b.W, b.D, b.H, b.T, { lid: b.lid, lidType: b.lidType, coin: b.coin, fingerHole: b.fingerHole, divX: b.divX, divY: b.divY, bedW: bedW(), finger: b.finger || 0 });
     const all = parts.map(q => q.path), bb = KG.bbox(all);
     o.parts = [{ layer: keepLayer(o, 0, "cut"), kind: "paths", paths: all.map(p => p.map(q => [q[0] - bb.x, q[1] - bb.y])), cls: "cut" }];
-    o.w0 = o.w = bb.w; o.h0 = o.h = bb.h; o._prev = null; o.name = `Caja ${b.W}×${b.D}×${b.H}`;
+    o.w0 = o.w = bb.w; o.h0 = o.h = bb.h; o._prev = null; o.name = `${b.coin ? "Hucha" : "Caja"} ${b.W}×${b.D}×${b.H}`;
   }
   async function boxDialog(o) {
-    const b = o ? o.box : { W: 100, D: 70, H: 50, T: 3, lid: false };
+    const b = o ? o.box : { W: 100, D: 70, H: 50, T: (fitActive() || {}).t || 3, lid: false };
     const r = await dialog("Caja con uniones de dientes", `<p class="muted" style="margin:0;font-size:13px">Medidas <b>exteriores</b> de la caja. Saca las piezas listas para cortar y encajar.</p>
       <div class="g3">${num("bW", "Ancho (mm)", b.W, 'min="20"')}${num("bD", "Fondo (mm)", b.D, 'min="20"')}${num("bH", "Alto (mm)", b.H, 'min="10"')}</div>
       <div class="g2">${num("bT", "Grosor del material (mm)", b.T, 'step="0.1" min="1" max="10"')}${num("bF", "Ancho de diente (mm, 0 = auto)", b.finger || 0, 'step="0.5" min="0"')}</div>
-      <label class="chk"><input type="checkbox" id="bL" ${b.lid ? "checked" : ""}> Con tapa</label>
+      <label class="f"><span>Tapa</span><select id="bLt"><option value="none">Sin tapa</option><option value="fixed">Fija, con dientes (para pegar)</option><option value="loose">Sobrepuesta, que se quita (con tope por dentro)</option></select></label>
+      <div class="g2">${num("bDx", "Separadores a lo largo", b.divX || 0, 'min="0" max="8"')}${num("bDy", "Separadores a lo ancho", b.divY || 0, 'min="0" max="8"')}</div>
+      <label class="chk"><input type="checkbox" id="bCo" ${b.coin ? "checked" : ""}> Hucha: ranura para monedas en la tapa</label>
+      <label class="chk"><input type="checkbox" id="bFh" ${b.fingerHole ? "checked" : ""}> Agujero para el dedo en la tapa sobrepuesta</label>
+      <p class="muted" style="margin:0;font-size:13px">Los separadores van sueltos y se cruzan entre sí; se meten cuando la caja está montada.</p>
       <p class="muted" style="margin:0;font-size:13px">Mide el grosor real de tu tabla con un calibre. Si las uniones quedan flojas, pon el kerf en la capa de corte (Capas → Kerf y puentes).</p>`,
-      [{ label: "Cancelar", value: null }, { label: o ? "Cambiar" : "Crear", cls: "primary", value: () => ({ W: clamp(+$("bW").value || 100, 20, 1000), D: clamp(+$("bD").value || 70, 20, 1000), H: clamp(+$("bH").value || 50, 10, 1000), T: clamp(+$("bT").value || 3, 1, 10), finger: Math.max(0, +$("bF").value || 0), lid: $("bL").checked }) }]);
+      [{ label: "Cancelar", value: null }, { label: o ? "Cambiar" : "Crear", cls: "primary", check: () => { if ($("bCo").checked && $("bLt").value === "none") { toast("La hucha necesita tapa", true); return false; } }, value: () => ({ W: clamp(+$("bW").value || 100, 20, 1000), D: clamp(+$("bD").value || 70, 20, 1000), H: clamp(+$("bH").value || 50, 10, 1000), T: clamp(+$("bT").value || 3, 1, 10), finger: Math.max(0, +$("bF").value || 0), lidType: $("bLt").value, lid: $("bLt").value === "fixed", coin: $("bCo").checked, fingerHole: $("bFh").checked, divX: clamp(Math.round(+$("bDx").value || 0), 0, 8), divY: clamp(Math.round(+$("bDy").value || 0), 0, 8) }) }],
+      bx => { bx.querySelector("#bLt").value = b.lidType || (b.lid ? "fixed" : "none"); });
     if (!r) return;
     if (Math.min(r.W, r.D, r.H) < r.T * 5) { toast("La caja es demasiado pequeña para ese grosor.", true); return; }
     if (o) { o.box = r; rebuildBox(o); commit(); renderPanel(); draw(); return; }
@@ -625,12 +686,13 @@
     const btn = (id, label, svg) => `<button data-t="${id}"><svg viewBox="0 0 56 36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${svg}</svg>${label}</button>`;
     await dialog("Plantillas", `<div class="tplgrid">${Object.entries(KX.TEMPLATES).map(([k, T]) => btn(k, T.name, KX.previewSVG(k))).join("")}
       ${btn("box", "Caja con dientes", '<path d="M8 12l20-8 20 8v14l-20 8-20-8z"/><path d="M8 12l20 8 20-8M28 20v14"/>')}
+      ${btn("series", "Llaveros en serie", '<rect x="4" y="6" width="22" height="10" rx="3"/><rect x="30" y="6" width="22" height="10" rx="3"/><rect x="4" y="20" width="22" height="10" rx="3"/><rect x="30" y="20" width="22" height="10" rx="3"/><circle cx="8" cy="11" r="1.5"/><circle cx="34" cy="11" r="1.5"/><circle cx="8" cy="25" r="1.5"/><circle cx="34" cy="25" r="1.5"/>')}
       ${btn("frame", "Marco de fotos", '<rect x="8" y="3" width="40" height="30" rx="3"/><rect x="15" y="9" width="26" height="18"/><path d="M15 27l8-8 6 6 4-4 8 6"/>')}
       ${btn("hinge", "Bisagra flexible", '<path d="M10 6v10M10 20v10M16 4v8M16 16v12M16 32v0M22 6v10M22 20v10M28 4v8M28 16v12M34 6v10M34 20v10M40 4v8M40 16v12M46 6v10M46 20v10"/>')}
       ${btn("focus", "Prueba de enfoque", '<path d="M6 30L50 8"/><path d="M6 30h44"/><path d="M14 26v4M24 21v9M34 16v14M44 11v19"/>')}
       ${btn("qr", "Código QR", '<rect x="16" y="4" width="10" height="10"/><rect x="30" y="4" width="10" height="10"/><rect x="16" y="20" width="10" height="10"/><path d="M31 21h3v3h-3zM37 27h3v3h-3zM31 27h3"/>')}</div>
       <p class="muted" style="margin:0;font-size:13px">Son puntos de partida: en el panel cambias la forma, los agujeros, el marco, el icono, el texto y las medidas. Y si quieres, editas los puntos del contorno o la separas en piezas.</p>`, [], (b, fin) => {
-      b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.t; if (t === "box") boxDialog(null); else if (t === "hinge") hingeDialog(); else if (t === "frame") frameDialog(null); else if (t === "focus") focusDialog(); else if (t === "qr") addQR(); else addTemplate(t); });
+      b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.t; if (t === "box") boxDialog(null); else if (t === "hinge") hingeDialog(); else if (t === "frame") frameDialog(null); else if (t === "series") seriesDialog(); else if (t === "focus") focusDialog(); else if (t === "qr") addQR(); else addTemplate(t); });
     });
   }
 
@@ -655,6 +717,55 @@
       }
     }
     return c.toDataURL("image/png");
+  }
+  // --- catálogo para vender: imagen con tus piezas de «Mis diseños», nombre y precio, para enseñar o mandar por WhatsApp ---
+  async function catalogDialog() {
+    const m = await getMine(), items = m.packs.flatMap(p => p.items.map(it => ({ it, pk: p })));
+    if (!items.length) { toast("Primero guarda tus piezas en «Mis diseños» (Herramientas → ★ Guardar en Mis diseños)", true); return; }
+    const c = LS.get("catalog", { title: "Mis trabajos en madera", sub: "Hechos a mano con láser · Pídelo personalizado", foot: "" });
+    const v = await dialog("Catálogo para vender", `<div class="g2"><label class="f"><span>Título</span><input id="ctT" value="${esc(c.title)}"></label><label class="f"><span>Debajo del título</span><input id="ctS" value="${esc(c.sub)}"></label></div>
+      <label class="f"><span>Al pie (por ejemplo, cómo pedirlo)</span><input id="ctF" value="${esc(c.foot)}" placeholder="Pídelo por WhatsApp o Instagram"></label>
+      <div class="catlist">${items.map(({ it, pk }, i) => `<label class="catrow"><input type="checkbox" data-ci="${i}" ${it.inCat === false ? "" : "checked"}><img src="${it.thumb}" alt=""><span class="grow"><b>${esc(it.n)}</b><br><small class="muted">${esc(pk.n)} · ${r1(it.w)}×${r1(it.h)} mm</small></span><input type="text" inputmode="decimal" data-cp="${i}" value="${esc(it.price || "")}" placeholder="Precio €" style="width:96px"></label>`).join("")}</div>
+      <p class="muted" style="margin:6px 0 0;font-size:13px">Los precios los pones tú (la calculadora de precio te ayuda). Se guardan para la próxima vez.</p>`,
+      [{ label: "Cancelar", value: null }, { label: "Crear catálogo", cls: "primary", value: () => ({ title: $("ctT").value.trim(), sub: $("ctS").value.trim(), foot: $("ctF").value.trim(),
+        pick: [...document.querySelectorAll("[data-ci]")].map(x => x.checked), price: [...document.querySelectorAll("[data-cp]")].map(x => x.value.trim()) }) }]);
+    if (!v) return;
+    LS.set("catalog", { title: v.title, sub: v.sub, foot: v.foot });
+    items.forEach(({ it }, i) => { it.price = v.price[i]; it.inCat = v.pick[i]; }); await setMine(m);
+    const sel = items.filter((x, i) => v.pick[i]);
+    if (!sel.length) { toast("Marca al menos una pieza", true); return; }
+    // dibujo: 1080 px de ancho, 2 columnas
+    const W = 1080, pad = 48, col = 2, cw = (W - pad * 2 - 32) / col, ch = cw + 120, head = v.sub ? 220 : 170, rows = Math.ceil(sel.length / col);
+    const H = head + rows * (ch + 32) + (v.foot ? 120 : 60);
+    const cv2 = document.createElement("canvas"); cv2.width = W; cv2.height = H; const g = cv2.getContext("2d");
+    g.fillStyle = "#f6efe4"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#2b2118"; g.textAlign = "center"; g.font = "700 60px Georgia, serif"; g.fillText(v.title || "Catálogo", W / 2, 110);
+    if (v.sub) { g.font = "32px system-ui, sans-serif"; g.fillStyle = "#6b5a48"; g.fillText(v.sub, W / 2, 165); }
+    const imgs = await Promise.all(sel.map(({ it }) => loadImage(it.thumb)));
+    sel.forEach(({ it }, i) => {
+      const x = pad + (i % col) * (cw + 32), y = head + Math.floor(i / col) * (ch + 32);
+      g.fillStyle = "#fff"; g.beginPath(); g.roundRect ? g.roundRect(x, y, cw, ch, 24) : g.rect(x, y, cw, ch); g.fill();
+      g.drawImage(imgs[i], x + 24, y + 24, cw - 48, cw - 48);
+      const priceTxt = it.price ? (/€/.test(it.price) ? it.price : it.price + " €") : "";
+      g.font = "700 40px system-ui, sans-serif"; let pw = priceTxt ? g.measureText(priceTxt).width : 0;
+      if (pw > cw * .55) { g.font = "700 30px system-ui, sans-serif"; pw = g.measureText(priceTxt).width; }
+      const pfont = g.font;
+      g.fillStyle = "#2b2118"; g.textAlign = "left"; g.font = "600 34px system-ui, sans-serif";
+      let name = it.n; while (g.measureText(name).width > cw - 48 - (pw ? pw + 20 : 0) && name.length > 4) name = name.slice(0, -2) + "…";
+      g.fillText(name, x + 24, y + cw + 30);
+      g.font = "26px system-ui, sans-serif"; g.fillStyle = "#8a7966"; g.fillText(`${Math.round(it.w)} × ${Math.round(it.h)} mm`, x + 24, y + cw + 72);
+      if (priceTxt) { g.textAlign = "right"; g.fillStyle = "#b5541f"; g.font = pfont; g.fillText(priceTxt, x + cw - 24, y + cw + 40); }
+    });
+    if (v.foot) { g.textAlign = "center"; g.fillStyle = "#2b2118"; g.font = "600 34px system-ui, sans-serif"; g.fillText(v.foot, W / 2, H - 55); }
+    const blob = await new Promise(r => cv2.toBlob(r, "image/jpeg", 0.9)), url = URL.createObjectURL(blob), file = new File([blob], "catalogo.jpg", { type: "image/jpeg" });
+    await dialog("Tu catálogo", `<img src="${url}" alt="Catálogo" style="width:100%;border-radius:10px;max-height:60vh;object-fit:contain;background:#f6efe4">`,
+      [{ label: "Cerrar", value: null }, { label: "Descargar", value: "dl" }, ...(navigator.canShare && navigator.canShare({ files: [file] }) ? [{ label: "Compartir (WhatsApp…)", cls: "primary", value: "share" }] : [])], (b, fin) => {
+        const fb = $("dlgF"); [...fb.children].forEach(btn => { const lbl = btn.textContent;
+          if (lbl === "Descargar") btn.onclick = () => { const a = document.createElement("a"); a.href = url; a.download = "catalogo.jpg"; a.click(); };
+          if (lbl.startsWith("Compartir")) btn.onclick = async () => { try { await navigator.share({ files: [file], title: v.title }); } catch (e) {} };
+        });
+      });
+    URL.revokeObjectURL(url);
   }
   async function saveMine(objs) {
     if (!objs.length) return;
@@ -907,6 +1018,7 @@
     // pantalla 2: lo que hay dentro de un pack
     const inside = pk => `<div class="row" style="margin-bottom:8px;align-items:center"><button data-back>← Packs</button><b style="margin-left:6px">${esc(pk.n)}</b></div>
       ${pk.info ? `<p class="muted" style="margin:0 0 8px;font-size:13px">${esc(pk.info)}</p>` : ""}
+      ${pk.mine ? `<button data-catgo style="width:100%;margin-bottom:8px">Hacer un catálogo para vender con mis diseños…</button>` : ""}
       ${pk.id === "marcos-fotos" ? `<button class="primary" data-framegen style="width:100%;margin-bottom:8px">Hacer un marco a mi medida y con el diseño que quiera…</button>` : ""}
       ${pk.mine ? `<div class="disgrid">${pk.items.map(it => `<div class="minecell"><button data-mine="${esc(it.id)}">${img(pk, it.id)}<b>${esc(it.n)}</b><span class="muted">${r1(it.w)}×${r1(it.h)} mm</span></button><button class="ghost minedel" data-minedel="${esc(it.id)}" title="Borrar de Mis diseños">Borrar</button></div>`).join("")}</div>` : ""}
       <div class="disgrid">${pk.mine ? "" : pk.items.map(it => `<button data-f="${esc(pk.id + "/" + it.f)}" data-n="${esc(it.n)}" title="${esc(it.d)}"${it.fig ? ` data-fig="${esc(pk.id + "/" + it.fig)}" data-info="${esc(it.info || "")}"` : ""}>${img(pk, it.f)}<b>${esc(it.n)}</b><span class="muted">${it.fig ? "Ranuras a tu medida" : r1(it.w) + "×" + r1(it.h) + " mm"}</span></button>`).join("")}</div>
@@ -919,6 +1031,7 @@
         box.innerHTML = pk ? inside(pk) : home(); box.scrollTop = 0;
         box.querySelectorAll("[data-pk]").forEach(x => x.onclick = () => show(x.dataset.pk));
         const bk = box.querySelector("[data-back]"); if (bk) bk.onclick = () => show(null);
+        const cg = box.querySelector("[data-catgo]"); if (cg) cg.onclick = () => { fin(null); catalogDialog(); };
         const fg = box.querySelector("[data-framegen]"); if (fg) fg.onclick = () => { fin(null); frameDialog(null); };
         box.querySelectorAll("[data-mine]").forEach(x => x.onclick = () => { const it = pk.items.find(i => i.id === x.dataset.mine); fin(null); placeMine(it).catch(e => toast(e.message, true)); });
         box.querySelectorAll("[data-minedel]").forEach(x => x.onclick = async () => {
@@ -1696,7 +1809,7 @@
     if (!o) {
       const list = P.objects.slice().reverse().map(x => `<button class="ghost" data-pick="${x.id}" style="justify-content:flex-start;width:100%"><span class="sw" style="background:${(layerById((x.parts[0] || {}).layer) || {}).color || "#888"}"></span>${esc(x.name)}<span class="muted" style="margin-left:auto;font-size:12px">${x.fixed ? "bloqueado · " : ""}${r1(x.w)}×${r1(x.h)}</span></button>`).join("");
       return `<div class="empty">Toca un diseño en la mesa para moverlo, girarlo o cambiar su tamaño.</div>
-        ${P.objects.length ? `<div class="card"><h4>En la mesa (${P.objects.length})</h4>${list}<div class="row" style="margin-top:6px"><button class="grow" data-fixall="1">Bloquear el tamaño de todo</button><button class="grow" data-fixall="0">Desbloquear todo</button></div><div class="row" style="margin-top:6px"><button class="grow" data-nest>Colocar piezas solo…</button><button class="grow" data-price>Calcular precio…</button></div><button style="width:100%;margin-top:6px" data-mineall>★ Guardar toda la mesa en Mis diseños…</button></div>` : ""}
+        ${P.objects.length ? `<div class="card"><h4>En la mesa (${P.objects.length})</h4>${list}<div class="row" style="margin-top:6px"><button class="grow" data-fixall="1">Bloquear el tamaño de todo</button><button class="grow" data-fixall="0">Desbloquear todo</button></div><div class="row" style="margin-top:6px"><button class="grow" data-nest>Colocar piezas solo…</button><button class="grow" data-price>Calcular precio…</button></div>${LS.get("seriesLeft", null) ? `<button class="primary" style="width:100%;margin-top:6px" data-snext>Siguiente tanda de nombres (${LS.get("seriesLeft").list.length})</button>` : ""}<button style="width:100%;margin-top:6px" data-mineall>★ Guardar toda la mesa en Mis diseños…</button></div>` : ""}
         <div class="card"><h4>Añadir</h4><div class="g2"><button data-act="open">Archivo</button><button data-act="text">Texto</button><button data-act="shape">Forma</button><button data-act="test">Prueba</button><button data-act="dis">Diseños</button></div></div>`;
     }
     const L0 = layerById((o.parts[0] || {}).layer);
@@ -1839,6 +1952,7 @@
     const $ = id => document.getElementById(id) || document.createElement("input");
     const b = $("pbody");
     b.querySelectorAll("[data-pick]").forEach(x => x.onclick = () => { sel = x.dataset.pick; renderPanel(); draw(); });
+    const sn = b.querySelector("[data-snext]"); if (sn) sn.onclick = seriesNext;
     const ns = b.querySelector("[data-nest]"); if (ns) ns.onclick = nestDialog;
     const pc = b.querySelector("[data-price]"); if (pc) pc.onclick = priceDialog;
     const ma = b.querySelector("[data-mineall]"); if (ma) ma.onclick = () => saveMine(P.objects.filter(q => !q.hidden));
@@ -2127,7 +2241,7 @@
         <button data-pt="new">+ Guardar un soporte</button>
         <p class="muted" style="margin:0;font-size:12px">Pulsa ⌂, lleva el cabezal al soporte y guárdalo. Se ven como cruces azules en la mesa.</p></details>
       ${resumeInfo() ? `<div class="card" style="border-color:#ff7a1a"><h4>Trabajo a medias</h4><p class="muted" style="margin:0 0 6px;font-size:13px">Se paró en «${esc(resumeInfo().label)}» hacia el ${Math.round(resumeInfo().frac * 100)} %.</p><button class="primary" style="width:100%" data-resume>Seguir desde donde se paró…</button></div>` : ""}
-      <div class="card"><div class="row"><button class="grow" data-hist>Historial de trabajos</button><button class="grow" data-price>Calcular precio</button></div></div>
+      <div class="card"><div class="row"><button class="grow" data-hist>Historial de trabajos</button><button class="grow" data-price>Calcular precio</button></div><button style="width:100%;margin-top:6px" data-catalog>Catálogo para vender…</button></div>
       <details class="card mdet" ${LS.get("detFit", true) ? "open" : ""} data-det="detFit"><summary><h4>Ajuste de corte y encaje${fitActive() ? " · " + esc(fitActive().name) : ""}</h4></summary>
         ${fitAll().length ? fitAll().map(f => `<div class="ptrow"><div class="grow"><b>${esc(f.name)}</b> <small class="muted">${r1(f.t)} mm · kerf ${f.kerf} · holgura ${f.holgura}</small></div>
           ${f.id === LS.get("fitOn", null) ? `<span class="muted" style="font-size:12px">En uso</span>` : `<button data-fit="use" data-id="${f.id}">Usar</button>`}<button data-fit="del" data-id="${f.id}" class="danger" title="Borrar">✕</button></div>`).join("") : `<p class="muted" style="margin:0;font-size:13px">Aún no hay ajustes guardados.</p>`}
@@ -2145,6 +2259,7 @@
     const b = $("pbody"); updateMachineLive();
     const hb = b.querySelector("[data-hist]"); if (hb) hb.onclick = historyDialog;
     const rb = b.querySelector("[data-resume]"); if (rb) rb.onclick = resumeDialog;
+    const cb = b.querySelector("[data-catalog]"); if (cb) cb.onclick = catalogDialog;
     const pb = b.querySelector("[data-price]"); if (pb) pb.onclick = priceDialog;
     b.querySelectorAll("[data-fit]").forEach(x => x.onclick = async () => {
       const a = x.dataset.fit, id = x.dataset.id;

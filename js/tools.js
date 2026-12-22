@@ -253,19 +253,44 @@
       const clean = []; for (const p of pts) { const q = clean[clean.length - 1]; if (!q || Math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-6) clean.push(p); }
       clean.push(clean[0].slice()); return clean;
     }
-    const top = opt.lid ? "A" : "F";
+    // tapa: "none", "fixed" (con dientes, pegada) o "loose" (sobrepuesta, con un tope por dentro que la sujeta)
+    const lid = opt.lidType || (opt.lid ? "fixed" : "none"), top = lid === "fixed" ? "A" : "F";
+    const rect = (w, h) => [[0, 0], [w, 0], [w, h], [0, h], [0, 0]];
+    const slotHole = (cx, cy, w, h) => [[cx - w / 2, cy - h / 2], [cx + w / 2, cy - h / 2], [cx + w / 2, cy + h / 2], [cx - w / 2, cy + h / 2], [cx - w / 2, cy - h / 2]];
+    const coin = opt.coin ? [slotHole(W / 2, D / 2, Math.min(40, W * .5), 4)] : [];
+    const finger = opt.fingerHole ? [circle(W / 2, D / 2, Math.min(10, D * .15), 48)] : [];
     const parts = [
-      ["Frente", panel(W, H, [top, "A", "A", "A"])], ["Trasera", panel(W, H, [top, "A", "A", "A"])],
-      ["Lado", panel(D, H, [opt.lid ? "A" : "F", "B", "A", "B"])], ["Lado", panel(D, H, [opt.lid ? "A" : "F", "B", "A", "B"])],
-      ["Fondo", panel(W, D, ["B", "B", "B", "B"])],
+      ["Frente", panel(W, H, [top, "A", "A", "A"]), []], ["Trasera", panel(W, H, [top, "A", "A", "A"]), []],
+      ["Lado", panel(D, H, [top, "B", "A", "B"]), []], ["Lado", panel(D, H, [top, "B", "A", "B"]), []],
+      ["Fondo", panel(W, D, ["B", "B", "B", "B"]), []],
     ];
-    if (opt.lid) parts.push(["Tapa", panel(W, D, ["B", "B", "B", "B"])]);
+    if (lid === "fixed") parts.push(["Tapa", panel(W, D, ["B", "B", "B", "B"]), coin]);
+    if (lid === "loose") {
+      parts.push(["Tapa", rect(W, D), coin.length ? coin : finger]);
+      const c = 0.4, iw = W - 2 * T - c, id = D - 2 * T - c;   // tope que entra en la caja
+      parts.push(["Tope de la tapa", rect(iw, id).map(q => q), coin.length ? coin.map(p => p.map(q => [q[0] - T - c / 2, q[1] - T - c / 2])) : []]);
+    }
+    // separadores sueltos que se cruzan entre sí (no hace falta pegarlos)
+    const nX = opt.divX | 0, nY = opt.divY | 0, iW = W - 2 * T, iD = D - 2 * T, hD = H - T - 1, sw = T + 0.15;
+    if (nX || nY) {
+      const xs = Array.from({ length: nY }, (_, i) => iW * (i + 1) / (nY + 1)), ys = Array.from({ length: nX }, (_, i) => iD * (i + 1) / (nX + 1));
+      const divPanel = (len, cuts, fromTop) => {
+        // tabla de len x hD con ranuras (desde arriba o desde abajo) en las posiciones cuts
+        const pts = fromTop ? [[0, 0]] : [[0, 0], [len, 0], [len, hD]];
+        if (fromTop) { for (const c of cuts) pts.push([c - sw / 2, 0], [c - sw / 2, hD / 2], [c + sw / 2, hD / 2], [c + sw / 2, 0]); pts.push([len, 0], [len, hD], [0, hD], [0, 0]); }
+        else { for (const c of cuts.slice().reverse()) pts.push([c + sw / 2, hD], [c + sw / 2, hD / 2], [c - sw / 2, hD / 2], [c - sw / 2, hD]); pts.push([0, hD], [0, 0]); }
+        return pts;
+      };
+      for (let i = 0; i < nX; i++) parts.push(["Separador largo", divPanel(iW - 0.4, xs.map(x => x - 0.2), true), []]);
+      for (let i = 0; i < nY; i++) parts.push(["Separador corto", divPanel(iD - 0.4, ys.map(y => y - 0.2), false), []]);
+    }
     // colocación: en filas, que quepa en el ancho de la mesa
     const gap = 3, maxW = opt.bedW || 300; let x = 0, y = 0, rowH = 0; const out = [];
-    for (const [name, p] of parts) {
+    for (const [name, p, holes] of parts) {
       const bb = KG.bbox([p]);
       if (x > 0 && x + bb.w > maxW) { x = 0; y += rowH + gap; rowH = 0; }
       out.push({ name, path: p.map(q => [q[0] + x, q[1] + y]) });
+      for (const h of holes) out.push({ name: name + " · hueco", path: h.map(q => [q[0] + x, q[1] + y]) });
       x += bb.w + gap; rowH = Math.max(rowH, bb.h);
     }
     return out;
