@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.19.0";
+  const VERSION = "2.20.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -135,6 +135,71 @@
     pts.push([Wc, y0], [Wc, y0 + 30], [0, y0 + 30], [0, y0]);
     cut.push(pts);
     return { cut, line };
+  }
+  // objeto de trazados sueltos (mm, en su sitio) en las capas de corte y de línea
+  function addPathsObj(name, cut, line, fixed) {
+    const all = cut.concat(line), bb = KG.bbox(all), sh = p => p.map(q => [q[0] - bb.x, q[1] - bb.y]);
+    const o = baseObj("path", name, Math.max(bb.w, 0.1), Math.max(bb.h, 0.1));
+    if (line.length) o.parts.push({ layer: layerFor("line").id, kind: "paths", paths: line.map(sh), cls: "line" });
+    if (cut.length) o.parts.push({ layer: layerFor("cut").id, kind: "paths", paths: cut.map(sh), cls: "cut" });
+    o.fixed = !!fixed; placeNew(o); return o;
+  }
+  // --- bisagra flexible: líneas de corte al tresbolillo que dejan doblar la madera ---
+  async function hingeDialog() {
+    const d = LS.get("hinge", { w: 80, h: 60, gap: 1.6, len: 18, bridge: 3, frame: true });
+    const v = await dialog("Bisagra flexible", `<p class="muted" style="margin:0 0 8px;font-size:13px">Cortes en filas alternas que hacen que la madera (DM o contrachapado de 3 mm) se doble. Las líneas van a lo alto: se dobla de lado a lado.</p>
+      <div class="g2">${num("hgW", "Ancho de la zona (mm)", d.w, 'min="10" max="290"')}${num("hgH", "Alto (mm)", d.h, 'min="10" max="190"')}</div>
+      <div class="g3">${num("hgG", "Separación (mm)", d.gap, 'step="0.1" min="0.8" max="5"')}${num("hgL", "Largo de cada corte (mm)", d.len, 'min="5" max="80"')}${num("hgB", "Puente (mm)", d.bridge, 'step="0.5" min="1" max="10"')}</div>
+      <label class="chk"><input type="checkbox" id="hgF" ${d.frame ? "checked" : ""}> Cortar también el rectángulo de fuera</label>
+      <p class="muted" style="margin:8px 0 0;font-size:13px">Menos separación = dobla más pero es más frágil. Prueba primero un trozo pequeño.</p>`,
+      [{ label: "Cancelar", value: null }, { label: "Poner en la mesa", cls: "primary", value: () => ({ w: clamp(+$("hgW").value || 80, 10, 290), h: clamp(+$("hgH").value || 60, 10, 190), gap: clamp(+$("hgG").value || 1.6, .8, 5), len: clamp(+$("hgL").value || 18, 5, 80), bridge: clamp(+$("hgB").value || 3, 1, 10), frame: $("hgF").checked }) }]);
+    if (!v) return; LS.set("hinge", v);
+    const cut = [], m = 2, period = v.len + v.bridge;
+    let col = 0;
+    for (let x = m; x <= v.w - m + 1e-6; x += v.gap, col++) {
+      const off = col % 2 ? period / 2 : 0;
+      for (let y = -off; y < v.h; y += period) {
+        const y0 = Math.max(y, col % 2 ? -1 : 0), y1 = Math.min(y + v.len, v.h + (col % 2 ? 1 : 0));
+        const a = Math.max(0, y0), b = Math.min(v.h, y1);
+        if (b - a > 1) cut.push([[x, a], [x, b]]);
+      }
+    }
+    if (v.frame) cut.push([[0, 0], [v.w, 0], [v.w, v.h], [0, v.h], [0, 0]]);
+    addPathsObj(`Bisagra flexible ${v.w}×${v.h}`, cut, [], true);
+  }
+  // --- prueba de enfoque: una línea larga sobre la tabla inclinada; donde sale más fina, ahí está el foco ---
+  async function focusDialog() {
+    const d = LS.get("focus", { L: 150, h: 10 });
+    const v = await dialog("Prueba de enfoque", `<ol style="margin:0 0 8px;padding-left:20px;font-size:14px">
+      <li>Pon una tabla de unos ${d.L} mm inclinada: un extremo apoyado en la mesa y el otro levantado con un listón (por ejemplo de 10 mm).</li>
+      <li>Graba la línea con las marcas (va a lo largo de la tabla, el 0 en el lado bajo).</li>
+      <li>Mira con una lupa dónde la línea sale más fina y apunta el número más cercano.</li></ol>
+      <div class="g2">${num("fcL", "Largo de la prueba (mm)", d.L, 'min="50" max="280"')}${num("fcH", "Altura del lado levantado (mm)", d.h, 'step="0.5" min="2" max="40"')}</div>`,
+      [{ label: "Cancelar", value: null }, { label: "Ya la he grabado", value: "res" }, { label: "Poner en la mesa", cls: "primary", value: () => ({ L: clamp(+$("fcL").value || 150, 50, 280), h: clamp(+$("fcH").value || 10, 2, 40) }) }]);
+    if (!v) return;
+    if (v === "res") return focusResult();
+    LS.set("focus", v);
+    const line = [[[0, 10], [v.L, 10]]], digit = KX.digits || null;
+    for (let x = 0; x <= v.L + 1e-6; x += 10) line.push([[x, 10], [x, x % 50 === 0 ? 18 : 14]]);
+    const nums = [];
+    for (let x = 0; x <= v.L + 1e-6; x += 10) {
+      const D = { "0": [[0, 0], [.6, 0], [.6, 1], [0, 1], [0, 0]], "1": [[.15, .2], [.35, 0], [.35, 1]], "2": [[0, .15], [.15, 0], [.5, 0], [.6, .15], [.6, .4], [0, 1], [.6, 1]], "3": [[0, 0], [.6, 0], [.25, .45], [.6, .6], [.6, .9], [.5, 1], [0, 1]], "4": [[.45, 1], [.45, 0], [0, .7], [.6, .7]], "5": [[.6, 0], [0, 0], [0, .45], [.5, .45], [.6, .6], [.6, .9], [.5, 1], [0, 1]], "6": [[.55, 0], [.1, 0], [0, .15], [0, 1], [.6, 1], [.6, .5], [0, .5]], "7": [[0, 0], [.6, 0], [.2, 1]], "8": [[0, 0], [.6, 0], [.6, 1], [0, 1], [0, 0], [0, .45], [.6, .45]], "9": [[.6, .5], [0, .5], [0, 0], [.6, 0], [.6, 1], [.05, 1]] };
+      const txt = String(x / 10), h = 4;
+      [...txt].forEach((c, k) => { if (D[c]) nums.push(D[c].map(q => [x - txt.length * h * .42 + k * h * .85 + q[0] * h, 20 + q[1] * h])); });
+    }
+    addPathsObj("Prueba de enfoque", [], line.concat(nums), true);
+    toast("Graba la línea con poca potencia y velocidad alta; luego vuelve a «Prueba de enfoque».");
+  }
+  async function focusResult() {
+    const d = LS.get("focus", { L: 150, h: 10 });
+    const v = await dialog("Resultado del enfoque", `<div class="g2">${num("frN", "Número donde la línea es más fina", 7, 'step="0.5" min="0" max="' + d.L / 10 + '"')}${num("frT", "Grosor del tablero que vas a usar (mm)", LS.get("figT", 3), 'step="0.1" min="0" max="30"')}</div>`,
+      [{ label: "Cancelar", value: null }, { label: "Calcular", cls: "primary", value: () => ({ n: +$("frN").value || 0, t: +$("frT").value || 0 }) }]);
+    if (!v) return;
+    const zf = d.h * (v.n * 10) / d.L, diff = zf - v.t;
+    LS.set("focusZ", Math.round(zf * 10) / 10);
+    await dialog("Tu enfoque", `<p style="margin:0 0 8px;font-size:16px">El foco está a <b>${r1(zf)} mm</b> por encima de la mesa.</p>
+      <p style="margin:0;font-size:14px">${Math.abs(diff) < 0.5 ? `Con un tablero de ${r1(v.t)} mm ya está prácticamente en su sitio.` : diff > 0 ? `Con un tablero de ${r1(v.t)} mm, súbelo <b>${r1(diff)} mm</b> (calzos debajo) o sube la mesa eso.` : `Con un tablero de ${r1(v.t)} mm, bájalo <b>${r1(-diff)} mm</b> (o baja la mesa eso).`}</p>
+      <p class="muted" style="margin:8px 0 0;font-size:13px">Para cortar gruesos, muchos prefieren el foco un poco por debajo de la superficie, hacia la mitad del tablero.</p>`);
   }
   async function fitTest() {
     const a = fitActive();
@@ -432,13 +497,74 @@
     const btn = (id, label, svg) => `<button data-t="${id}"><svg viewBox="0 0 56 36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${svg}</svg>${label}</button>`;
     await dialog("Plantillas", `<div class="tplgrid">${Object.entries(KX.TEMPLATES).map(([k, T]) => btn(k, T.name, KX.previewSVG(k))).join("")}
       ${btn("box", "Caja con dientes", '<path d="M8 12l20-8 20 8v14l-20 8-20-8z"/><path d="M8 12l20 8 20-8M28 20v14"/>')}
+      ${btn("hinge", "Bisagra flexible", '<path d="M10 6v10M10 20v10M16 4v8M16 16v12M16 32v0M22 6v10M22 20v10M28 4v8M28 16v12M34 6v10M34 20v10M40 4v8M40 16v12M46 6v10M46 20v10"/>')}
+      ${btn("focus", "Prueba de enfoque", '<path d="M6 30L50 8"/><path d="M6 30h44"/><path d="M14 26v4M24 21v9M34 16v14M44 11v19"/>')}
       ${btn("qr", "Código QR", '<rect x="16" y="4" width="10" height="10"/><rect x="30" y="4" width="10" height="10"/><rect x="16" y="20" width="10" height="10"/><path d="M31 21h3v3h-3zM37 27h3v3h-3zM31 27h3"/>')}</div>
       <p class="muted" style="margin:0;font-size:13px">Son puntos de partida: en el panel cambias la forma, los agujeros, el marco, el icono, el texto y las medidas. Y si quieres, editas los puntos del contorno o la separas en piezas.</p>`, [], (b, fin) => {
-      b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.t; if (t === "box") boxDialog(null); else if (t === "qr") addQR(); else addTemplate(t); });
+      b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.t; if (t === "box") boxDialog(null); else if (t === "hinge") hingeDialog(); else if (t === "focus") focusDialog(); else if (t === "qr") addQR(); else addTemplate(t); });
     });
   }
 
   // --- biblioteca de diseños listos (disenos/index.json): se ven en miniatura y se ponen en la mesa a su tamaño real ---
+  // --- Mis diseños: packs propios guardados en este aparato (IndexedDB), con su miniatura ---
+  async function getMine() { try { return (await DB.get("mine")) || { packs: [] }; } catch (e) { return { packs: [] }; } }
+  async function setMine(m) { await DB.set("mine", m); }
+  function thumbOf(objs) {
+    const W = 220, c = document.createElement("canvas"); c.width = c.height = W; const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, W, W);
+    let bb = null; for (const o of objs) bb = KG.unionBox(bb, KG.objBox(o));
+    if (!bb) return c.toDataURL("image/png");
+    const k = (W - 16) / Math.max(bb.w, bb.h), ox = (W - bb.w * k) / 2 - bb.x * k, oy = (W - bb.h * k) / 2 - bb.y * k;
+    for (const o of objs) {
+      const M = KG.matrix(o);
+      for (const pt of o.parts) {
+        const L = layerById(pt.layer) || {};
+        if (pt.kind === "img") { const sr = SRC[pt.src]; if (sr && sr.canvas) { const cs = KG.corners(o); g.save(); g.setTransform((cs[1][0] - cs[0][0]) / sr.w * k, (cs[1][1] - cs[0][1]) / sr.w * k, (cs[3][0] - cs[0][0]) / sr.h * k, (cs[3][1] - cs[0][1]) / sr.h * k, cs[0][0] * k + ox, cs[0][1] * k + oy); g.drawImage(sr.canvas, 0, 0); g.restore(); } continue; }
+        const paths = KG.applyPaths(M, pt.paths || []);
+        g.beginPath(); for (const q of paths) { q.forEach((v, i) => i ? g.lineTo(v[0] * k + ox, v[1] * k + oy) : g.moveTo(v[0] * k + ox, v[1] * k + oy)); }
+        if (L.mode === "raster") { g.fillStyle = "#111"; g.fill("evenodd"); } else { g.strokeStyle = L.mode === "cut" ? "#e0201a" : "#1d4fd8"; g.lineWidth = 1.2; g.stroke(); }
+      }
+    }
+    return c.toDataURL("image/png");
+  }
+  async function saveMine(objs) {
+    if (!objs.length) return;
+    const m = await getMine();
+    const v = await dialog("Guardar en Mis diseños", `<label class="f"><span>Nombre del diseño</span><input id="mnN" value="${esc(objs.length === 1 ? objs[0].name : P.name)}"></label>
+      <label class="f"><span>Pack</span><select id="mnP">${m.packs.map(p => `<option value="${p.id}">${esc(p.n)}</option>`).join("")}<option value="_new">+ Pack nuevo…</option></select></label>
+      <label class="f" id="mnNewL" style="${m.packs.length ? "display:none" : ""}"><span>Nombre del pack nuevo</span><input id="mnNew" value="Mis diseños"></label>
+      <p class="muted" style="margin:0;font-size:13px">Se guarda tal cual está (tamaño, texto, capas). Lo encontrarás en «Diseños», arriba del todo.</p>`,
+      [{ label: "Cancelar", value: null }, { label: "Guardar", cls: "primary", value: () => ({ n: $("mnN").value.trim() || "Diseño", p: $("mnP").value, np: $("mnNew").value.trim() || "Mis diseños" }) }],
+      b => { const sl = b.querySelector("#mnP"); if (!m.packs.length) sl.value = "_new"; sl.onchange = () => { b.querySelector("#mnNewL").style.display = sl.value === "_new" ? "" : "none"; }; });
+    if (!v) return;
+    let pk = m.packs.find(p => p.id === v.p);
+    if (!pk) { pk = { id: uid(), n: v.np, items: [] }; m.packs.push(pk); }
+    const clean = JSON.parse(JSON.stringify(objs, replacer));
+    clean.forEach(o => o.parts.forEach(pt => { pt.layerMode = (layerById(pt.layer) || {}).mode || "cut"; const L = layerById(pt.layer); if (L) pt.layerName = L.name; }));
+    const srcs = {}; for (const o of objs) for (const pt of o.parts) if (pt.src && SRC[pt.src]) srcs[pt.src] = SRC[pt.src].data;
+    let bb = null; for (const o of objs) bb = KG.unionBox(bb, KG.objBox(o));
+    pk.items.push({ id: uid(), n: v.n, objs: clean, srcs, thumb: thumbOf(objs), w: r1(bb.w), h: r1(bb.h), date: Date.now() });
+    await setMine(m); toast("Guardado en «" + pk.n + "»");
+  }
+  async function placeMine(it) {
+    for (const [id, data] of Object.entries(it.srcs || {})) if (!SRC[id]) await addSrcFromDataURL(id, data);
+    const objs = JSON.parse(JSON.stringify(it.objs));
+    let bb = null; for (const o of objs) bb = KG.unionBox(bb, KG.objBox(o));
+    // el grupo entero se coloca en el primer hueco libre, sin cambiar las posiciones entre piezas
+    const c = viewCenter(), boxes = P.objects.filter(q => !q.hidden).map(q => KG.objBox(q)), mg = 4;
+    let best = null, bd = Infinity;
+    for (let y = 0; y <= bedH() - bb.h + 1e-6; y += 5) for (let x = 0; x <= bedW() - bb.w + 1e-6; x += 5) {
+      if (boxes.some(b => x < b.x + b.w + mg && x + bb.w + mg > b.x && y < b.y + b.h + mg && y + bb.h + mg > b.y)) continue;
+      const d = (x + bb.w / 2 - c[0]) ** 2 + (y + bb.h / 2 - c[1]) ** 2; if (d < bd) { bd = d; best = [x, y]; }
+    }
+    if (!best) best = [Math.max(0, c[0] - bb.w / 2), Math.max(0, c[1] - bb.h / 2)];
+    for (const o of objs) {
+      o.id = uid(); o.x += best[0] - bb.x; o.y += best[1] - bb.y;
+      o.parts.forEach(pt => { const mode = pt.layerMode || "cut"; pt.layer = (P.layers.find(l => l.mode === mode && l.name === pt.layerName) || layerFor(mode)).id; delete pt.layerMode; delete pt.layerName; });
+      P.objects.push(o);
+    }
+    sel = objs.length === 1 ? objs[0].id : null; commit(); setTab("obj"); renderPanel(); draw(); toast("«" + it.n + "» en la mesa");
+  }
   // --- figuras para montar: piezas con ranuras que se hacen a la medida del material ---
   // fig = {t0, pieces:[{cut:[[x,y]...]..., line:[...], slots:[{x, y, a, d}]}]}: cada ranura sale del borde en (x, y),
   // entra hacia el ángulo a (grados, 0 = derecha, 90 = abajo) una profundidad d, y su ancho es el grosor + holgura.
@@ -499,16 +625,19 @@
   async function designsDialog() {
     let idx;
     try { idx = await (await fetch("disenos/index.json")).json(); } catch (e) { toast("No se pudo abrir la biblioteca de diseños. Conéctate a internet una vez para guardarla.", true); return; }
-    const packs = idx.packs || [], cats = (idx.cats || []).filter(c => packs.some(p => p.cat === c));
+    const mine = await getMine();
+    const packs = mine.packs.filter(p => p.items.length).map(p => ({ id: "mine:" + p.id, n: p.n, cat: "Mis diseños", d: "Tus diseños guardados", mine: true, items: p.items, cover: null })).concat(idx.packs || []);
+    const cats = ["Mis diseños"].concat(idx.cats || []).filter(c => packs.some(p => p.cat === c));
     packs.forEach(p => { if (!cats.includes(p.cat)) cats.push(p.cat); });
-    const img = (pk, f) => `<img src="disenos/${esc(pk.id)}/${esc(f)}" alt="" loading="lazy">`;
+    const img = (pk, f) => pk.mine ? `<img src="${(pk.items.find(i => i.id === f) || pk.items[0]).thumb}" alt="">` : `<img src="disenos/${esc(pk.id)}/${esc(f)}" alt="" loading="lazy">`;
     // pantalla 1: los packs, agrupados por tipo
-    const home = () => cats.map(c => `<h4 class="discat">${esc(c)}</h4><div class="disgrid">${packs.filter(p => p.cat === c).map(p => `<button data-pk="${esc(p.id)}">${img(p, p.cover || p.items[0].f)}<b>${esc(p.n)}</b><span class="muted">${p.items.length} diseños${p.d ? " · " + esc(p.d) : ""}</span></button>`).join("")}</div>`).join("")
+    const home = () => cats.map(c => `<h4 class="discat">${esc(c)}</h4><div class="disgrid">${packs.filter(p => p.cat === c).map(p => `<button data-pk="${esc(p.id)}">${img(p, p.mine ? p.items[p.items.length - 1].id : (p.cover || p.items[0].f))}<b>${esc(p.n)}</b><span class="muted">${p.items.length} diseños${p.d ? " · " + esc(p.d) : ""}</span></button>`).join("")}</div>`).join("")
       + `<p class="muted" style="margin:8px 0 0;font-size:13px">Toca un pack para ver lo que trae. Rojo = corte · azul = línea · negro = grabado.</p>`;
     // pantalla 2: lo que hay dentro de un pack
     const inside = pk => `<div class="row" style="margin-bottom:8px;align-items:center"><button data-back>← Packs</button><b style="margin-left:6px">${esc(pk.n)}</b></div>
       ${pk.info ? `<p class="muted" style="margin:0 0 8px;font-size:13px">${esc(pk.info)}</p>` : ""}
-      <div class="disgrid">${pk.items.map(it => `<button data-f="${esc(pk.id + "/" + it.f)}" data-n="${esc(it.n)}" title="${esc(it.d)}"${it.fig ? ` data-fig="${esc(pk.id + "/" + it.fig)}" data-info="${esc(it.info || "")}"` : ""}>${img(pk, it.f)}<b>${esc(it.n)}</b><span class="muted">${it.fig ? "Ranuras a tu medida" : r1(it.w) + "×" + r1(it.h) + " mm"}</span></button>`).join("")}</div>
+      ${pk.mine ? `<div class="disgrid">${pk.items.map(it => `<div class="minecell"><button data-mine="${esc(it.id)}">${img(pk, it.id)}<b>${esc(it.n)}</b><span class="muted">${r1(it.w)}×${r1(it.h)} mm</span></button><button class="ghost minedel" data-minedel="${esc(it.id)}" title="Borrar de Mis diseños">Borrar</button></div>`).join("")}</div>` : ""}
+      <div class="disgrid">${pk.mine ? "" : pk.items.map(it => `<button data-f="${esc(pk.id + "/" + it.f)}" data-n="${esc(it.n)}" title="${esc(it.d)}"${it.fig ? ` data-fig="${esc(pk.id + "/" + it.fig)}" data-info="${esc(it.info || "")}"` : ""}>${img(pk, it.f)}<b>${esc(it.n)}</b><span class="muted">${it.fig ? "Ranuras a tu medida" : r1(it.w) + "×" + r1(it.h) + " mm"}</span></button>`).join("")}</div>
       <p class="muted" style="margin:8px 0 0;font-size:13px">Se ponen a su tamaño real; luego lo cambias, añades texto o los repites como cualquier diseño.</p>`;
     await dialog("Diseños listos", `<div id="disBox"></div>`, [], (b, fin) => {
       const box = b.querySelector("#disBox");
@@ -518,6 +647,13 @@
         box.innerHTML = pk ? inside(pk) : home(); box.scrollTop = 0;
         box.querySelectorAll("[data-pk]").forEach(x => x.onclick = () => show(x.dataset.pk));
         const bk = box.querySelector("[data-back]"); if (bk) bk.onclick = () => show(null);
+        box.querySelectorAll("[data-mine]").forEach(x => x.onclick = () => { const it = pk.items.find(i => i.id === x.dataset.mine); fin(null); placeMine(it).catch(e => toast(e.message, true)); });
+        box.querySelectorAll("[data-minedel]").forEach(x => x.onclick = async () => {
+          if (!x.classList.contains("armed")) { x.classList.add("armed"); x.textContent = "¿Seguro?"; return; }
+          const m = await getMine(), mp = m.packs.find(q => "mine:" + q.id === pk.id); if (!mp) return;
+          mp.items = mp.items.filter(i => i.id !== x.dataset.minedel); m.packs = m.packs.filter(q => q.items.length); await setMine(m);
+          pk.items = mp.items; if (pk.items.length) show(pk.id); else { packs.splice(packs.indexOf(pk), 1); show(null); }
+        });
         box.querySelectorAll("[data-f]").forEach(x => x.onclick = async () => {
           fin(null);
           try {
@@ -1287,7 +1423,7 @@
     if (!o) {
       const list = P.objects.slice().reverse().map(x => `<button class="ghost" data-pick="${x.id}" style="justify-content:flex-start;width:100%"><span class="sw" style="background:${(layerById((x.parts[0] || {}).layer) || {}).color || "#888"}"></span>${esc(x.name)}<span class="muted" style="margin-left:auto;font-size:12px">${x.fixed ? "bloqueado · " : ""}${r1(x.w)}×${r1(x.h)}</span></button>`).join("");
       return `<div class="empty">Toca un diseño en la mesa para moverlo, girarlo o cambiar su tamaño.</div>
-        ${P.objects.length ? `<div class="card"><h4>En la mesa (${P.objects.length})</h4>${list}<div class="row" style="margin-top:6px"><button class="grow" data-fixall="1">Bloquear el tamaño de todo</button><button class="grow" data-fixall="0">Desbloquear todo</button></div></div>` : ""}
+        ${P.objects.length ? `<div class="card"><h4>En la mesa (${P.objects.length})</h4>${list}<div class="row" style="margin-top:6px"><button class="grow" data-fixall="1">Bloquear el tamaño de todo</button><button class="grow" data-fixall="0">Desbloquear todo</button></div><button style="width:100%;margin-top:6px" data-mineall>★ Guardar toda la mesa en Mis diseños…</button></div>` : ""}
         <div class="card"><h4>Añadir</h4><div class="g2"><button data-act="open">Archivo</button><button data-act="text">Texto</button><button data-act="shape">Forma</button><button data-act="test">Prueba</button><button data-act="dis">Diseños</button></div></div>`;
     }
     const L0 = layerById((o.parts[0] || {}).layer);
@@ -1306,6 +1442,8 @@
         <textarea id="txtIn" rows="2">${esc(t.text)}</textarea>
         <label class="f"><span>Letra</span><div class="row"><select id="txtFont" class="grow">${KT.options(t.font)}</select><button id="txtFontAll" title="Ver todas las letras con tu texto">Ver todas</button></div></label>
         <div class="g2"><label class="f"><span>Alto de las mayúsculas (mm)</span>${stepper("txtSize", hl, 1, 300, 1)}</label><label class="f"><span>Espacio entre letras</span>${stepper("txtSp", t.spacing || 0, -0.2, 1, 0.02)}</label></div>
+        <label class="f"><span>Curva <b id="txtCuV">${!t.curve ? "recto" : (t.curve > 0 ? "arco arriba " : "arco abajo ") + Math.abs(t.curve) + " %"}</b></span><input id="txtCu" type="range" min="-100" max="100" step="1" value="${t.curve || 0}"></label>
+        <p class="muted" style="margin:-4px 0 6px;font-size:12px">Para escribir alrededor de un posavasos o una medalla. 100 % es la vuelta entera; solo con una línea de texto.</p>
         <div class="seg" id="txtAl">${[["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]].map(a => `<button data-al="${a[0]}" class="${t.align === a[0] ? "on" : ""}">${a[1]}</button>`).join("")}</div></div>`;
     }
     if (o.type === "shape") {
@@ -1352,7 +1490,7 @@
       const hasImg = o.parts.some(p => p.kind === "img");
       if ((hasPaths || hasImg) && !["tpl", "box", "qr", "marks"].includes(o.type)) tools.push(`<button class="grow" data-o="contour">${o.contour ? "Cambiar contorno…" : "Contorno de corte…"}</button>`);
       if (hasPaths && ["path", "shape", "svg", "dxf", "image"].includes(o.type) && !editing) tools.push(`<button class="grow" data-o="nodes">✎ Editar puntos</button>`);
-      tools.unshift(`<button class="grow" data-o="array">Repetir en filas…</button>`);
+      tools.unshift(`<button class="grow" data-o="array">Repetir en filas…</button>`, `<button class="grow" data-o="mine">★ Guardar en Mis diseños…</button>`);
       const imgI = o.parts.findIndex(p => p.kind === "img");
       if (imgI >= 0) { tools.push(`<button class="grow" data-bg="${imgI}">✂ Quitar fondo…</button>`, `<button class="grow" data-trace="${imgI}">⬡ Vectorizar…</button>`); }
       if (o.type === "tpl") tools.push(...(o.tpl.shape !== "text" ? [`<button class="grow" data-o="nodes">✎ Editar puntos del contorno</button>`] : []), `<button class="grow" data-o="explode">Separar en piezas</button>`);
@@ -1425,6 +1563,7 @@
     const $ = id => document.getElementById(id) || document.createElement("input");
     const b = $("pbody");
     b.querySelectorAll("[data-pick]").forEach(x => x.onclick = () => { sel = x.dataset.pick; renderPanel(); draw(); });
+    const ma = b.querySelector("[data-mineall]"); if (ma) ma.onclick = () => saveMine(P.objects.filter(q => !q.hidden));
     b.querySelectorAll("[data-fixall]").forEach(x => x.onclick = () => { const v = x.dataset.fixall === "1"; P.objects.forEach(q => { q.fixed = v; }); commit(); renderPanel(); draw(); toast(v ? "Tamaño bloqueado en todos los diseños" : "Tamaños desbloqueados"); });
     b.querySelectorAll("[data-act]").forEach(x => x.onclick = () => ACT[x.dataset.act]());
     const o = selObj(); if (!o) return;
@@ -1470,6 +1609,7 @@
       const sz = $("txtSize"); sz.oninput = async () => { const v = clamp(+sz.value, 1, 300); if (!v) return; const capNow = o.text.size * (o.h / o.h0); const k = v / capNow; o.w *= k; o.h *= k; draw(); updObjFields(); }; sz.onchange = () => commit();
       const spi = $("txtSp"); spi.oninput = async () => { o.text.spacing = +spi.value || 0; clearTimeout(tt); tt = setTimeout(re, 150); }; spi.onchange = () => setTimeout(commit, 300);
       b.querySelectorAll("[data-al]").forEach(x => x.onclick = async () => { o.text.align = x.dataset.al; await re(); commit(); renderPanel(); });
+      const cu = $("txtCu"); if (cu) { cu.oninput = () => { const v = +cu.value; o.text.curve = Math.abs(v) < 3 ? 0 : v; $("txtCuV").textContent = !o.text.curve ? "recto" : (v > 0 ? "arco arriba " : "arco abajo ") + Math.abs(v) + " %"; clearTimeout(tt); tt = setTimeout(re, 120); }; cu.onchange = () => setTimeout(commit, 300); }
     }
     b.querySelectorAll("[data-oan]").forEach(x => x.onclick = () => { anchor = +x.dataset.oan; LS.set("anchor", anchor); renderPanel(); });
     b.querySelectorAll("[data-tosup]").forEach(x => x.onclick = () => { const q = savedPts().find(z => z.id === x.dataset.tosup); if (q) placeAtPoint(q); });
@@ -1522,6 +1662,7 @@
     else if (a === "del") { P.objects = P.objects.filter(x => x !== o); sel = null; }
     else if (a === "testedit") { await testDialog(o); return; }
     else if (a === "array") { await arrayDialog(o); return; }
+    else if (a === "mine") { await saveMine([o]); return; }
     else if (a === "names") { await namesDialog(o); return; }
     else if (a === "contour") { await contourDialog(o); return; }
     else if (a === "boxedit") { await boxDialog(o); return; }
