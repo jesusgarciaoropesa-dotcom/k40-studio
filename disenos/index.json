@@ -355,6 +355,134 @@
    "cover": "02-cartel-caseta.svg"
   },
   {
+   "id": "marcos-fotos",
+   "n": "Marcos de fotos",
+   "cat": "Fiestas y regalos",
+   "d": "Marcos de 10x15 y 9x13: lisos, decorados, polaroid, de pie y de tres capas",
+   "info": "La ventana es 3 mm más pequeña que la foto por cada lado para que no se salga. Pega la foto por detrás o usa el marco de tres capas.",
+   "items": [
+    {
+     "f": "01-marco-liso-10x15.svg",
+     "n": "Liso 10x15",
+     "d": "Marco liso para foto de 10x15 con doble filete grabado y agujero para colgar",
+     "w": 134.0,
+     "h": 184.0
+    },
+    {
+     "f": "02-marco-corazones-10x15.svg",
+     "n": "Corazones 10x15",
+     "d": "Marco de 10x15 con corazones grabados alrededor",
+     "w": 134.0,
+     "h": 184.0
+    },
+    {
+     "f": "03-marco-estrellas-10x15.svg",
+     "n": "Estrellas 10x15",
+     "d": "Marco infantil de 10x15 con estrellas grabadas y dos estrellas caladas",
+     "w": 134.0,
+     "h": 184.0
+    },
+    {
+     "f": "04-marco-hojas-10x15.svg",
+     "n": "Hojas 10x15",
+     "d": "Marco de 10x15 con ramitas de hojas grabadas en las esquinas",
+     "w": 134.0,
+     "h": 184.0
+    },
+    {
+     "f": "05-marco-polaroid-9x13.svg",
+     "n": "Polaroid 9x13",
+     "d": "Marco estilo polaroid para foto de 9x13, con espacio abajo para escribir una fecha o un nombre",
+     "w": 119.0,
+     "h": 169.0
+    },
+    {
+     "f": "06-marco-redondo.svg",
+     "n": "Redondo",
+     "d": "Marco redondo de 13,6 cm para foto recortada en círculo de 10 cm",
+     "w": 140.0,
+     "h": 140.0
+    },
+    {
+     "f": "07-marco-collage-3.svg",
+     "n": "Collage de 3 fotos",
+     "d": "Marco horizontal de 25 cm para 3 fotos de 6x9 (o recortes), con línea para un texto",
+     "w": 254.0,
+     "h": 124.0
+    },
+    {
+     "f": "08-marco-familia.svg",
+     "n": "«Familia»",
+     "d": "Marco de 10x15 con «Familia» grabado abajo",
+     "w": 154.0,
+     "h": 194.0
+    },
+    {
+     "f": "09-tres-capas-delante.svg",
+     "n": "3 capas · delante",
+     "d": "Marco de tres capas (10x15): pieza de delante con la ventana",
+     "w": 134.0,
+     "h": 184.0
+    },
+    {
+     "f": "10-tres-capas-medio.svg",
+     "n": "3 capas · en medio",
+     "d": "Marco de tres capas (10x15): pieza del medio, abierta por arriba para meter la foto deslizando",
+     "w": 134.0,
+     "h": 184.0
+    },
+    {
+     "f": "11-tres-capas-detras.svg",
+     "fig": "11-tres-capas-detras.json",
+     "n": "3 capas · detrás con pie",
+     "d": "Marco de tres capas (10x15): pieza de detrás con agujero para colgar y pie cruzado para tenerlo de pie",
+     "info": "Pega las tres capas por los bordes (delante, medio, detrás) y la foto entra por arriba. El pie es opcional.",
+     "w": 214.0,
+     "h": 184.0,
+     "m3d": 1
+    }
+   ],
+   "cover": "02-marco-corazones-10x15.svg"
+  },
+  {
+   "id": "colgadores-puerta",
+   "n": "Colgadores de puerta",
+   "cat": "Fiestas y regalos",
+   "d": "Para el pomo o la manilla: no molestar, bienvenidos, bebé durmiendo y Navidad",
+   "info": "",
+   "items": [
+    {
+     "f": "01-no-molestar.svg",
+     "n": "No molestar",
+     "d": "Colgador de puerta «No molestar» de 9x20 cm",
+     "w": 94.0,
+     "h": 204.0
+    },
+    {
+     "f": "02-bienvenidos.svg",
+     "n": "Bienvenidos",
+     "d": "Colgador de puerta «Bienvenidos»",
+     "w": 94.0,
+     "h": 204.0
+    },
+    {
+     "f": "03-bebe-durmiendo.svg",
+     "n": "Bebé durmiendo",
+     "d": "Colgador de puerta «Bebé durmiendo» con luna y estrellas",
+     "w": 94.0,
+     "h": 204.0
+    },
+    {
+     "f": "04-feliz-navidad.svg",
+     "n": "Feliz Navidad",
+     "d": "Colgador de puerta «Feliz Navidad»",
+     "w": 94.0,
+     "h": 204.0
+    }
+   ],
+   "cover": "01-no-molestar.svg"
+  },
+  {
    "id": "casa-cocina",
    "n": "Casa y cocina",
    "cat": "Cosas útiles",
@@ -596,6 +724,58 @@
    "cover": "01-arbol-joyas.svg"
   },
   {
+   "id": "pendientes",
+   "n": "Pendientes",
+   "cat": "Cosas útiles",
+   "d": "Pendientes por parejas en madera fina o metacrilato, con agujero para la anilla",
+   "info": "Mejor en contrachapado de 2-3 mm o metacrilato de 3 mm. Agujero de 1,5 mm para la anilla.",
+   "items": [
+    {
+     "f": "01-gota-calada.svg",
+     "n": "Gota calada",
+     "d": "Pareja de pendientes de gota calada de 3,2 cm",
+     "w": 50.0,
+     "h": 36.0
+    },
+    {
+     "f": "02-hoja.svg",
+     "n": "Hoja",
+     "d": "Pendientes de hoja de 4 cm con nervios grabados",
+     "w": 52.4,
+     "h": 45.2
+    },
+    {
+     "f": "03-arcoiris.svg",
+     "n": "Arcoíris",
+     "d": "Pendientes de arcoíris de 3,6 cm (tres arcos)",
+     "w": 82.0,
+     "h": 22.0
+    },
+    {
+     "f": "04-media-luna.svg",
+     "n": "Media luna",
+     "d": "Pendientes de media luna de 2,8 cm",
+     "w": 61.7,
+     "h": 32.0
+    },
+    {
+     "f": "05-triangulo.svg",
+     "n": "Triángulo geométrico",
+     "d": "Pendientes de triángulo hueco de 2,6 cm",
+     "w": 66.0,
+     "h": 30.0
+    },
+    {
+     "f": "06-corazon-calado.svg",
+     "n": "Corazón calado",
+     "d": "Pendientes de corazón calado de 2,8 cm",
+     "w": 66.0,
+     "h": 29.3
+    }
+   ],
+   "cover": "02-hoja.svg"
+  },
+  {
    "id": "decoracion-montar",
    "n": "Decoración para montar",
    "cat": "Figuras para montar",
@@ -827,6 +1007,46 @@
     }
    ],
    "cover": "01-encajable-formas.svg"
+  },
+  {
+   "id": "farolillos",
+   "n": "Farolillos",
+   "cat": "Figuras para montar",
+   "d": "Farolillos de 4 paredes caladas que encajan en las esquinas, para vela LED",
+   "info": "Usa solo velas LED: dentro de la madera una vela de verdad es peligrosa.",
+   "items": [
+    {
+     "f": "01-farol-estrellas.svg",
+     "fig": "01-farol-estrellas.json",
+     "n": "Farol de estrellas",
+     "d": "Farolillo de 7,6 x 9,2 cm con estrellas caladas en las cuatro caras",
+     "info": "Encaja las dos paredes con ranuras arriba sobre las que las tienen abajo, en cruz por las esquinas; la base va dentro, abajo.",
+     "w": 244.0,
+     "h": 194.0,
+     "m3d": 1
+    },
+    {
+     "f": "02-farol-corazones.svg",
+     "fig": "02-farol-corazones.json",
+     "n": "Farol de corazones",
+     "d": "Farolillo con corazones calados",
+     "info": "Encaja las dos paredes con ranuras arriba sobre las que las tienen abajo, en cruz por las esquinas; la base va dentro, abajo.",
+     "w": 244.0,
+     "h": 194.0,
+     "m3d": 1
+    },
+    {
+     "f": "03-farol-arboles.svg",
+     "fig": "03-farol-arboles.json",
+     "n": "Farol de abetos",
+     "d": "Farolillo navideño con abetos calados",
+     "info": "Encaja las dos paredes con ranuras arriba sobre las que las tienen abajo, en cruz por las esquinas; la base va dentro, abajo.",
+     "w": 244.0,
+     "h": 194.0,
+     "m3d": 1
+    }
+   ],
+   "cover": "01-farol-estrellas.svg"
   }
  ]
 }

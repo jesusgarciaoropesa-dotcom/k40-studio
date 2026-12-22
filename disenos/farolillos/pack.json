@@ -1,0 +1,40 @@
+{
+ "id": "farolillos",
+ "n": "Farolillos",
+ "cat": "Figuras para montar",
+ "d": "Farolillos de 4 paredes caladas que encajan en las esquinas, para vela LED",
+ "info": "Usa solo velas LED: dentro de la madera una vela de verdad es peligrosa.",
+ "items": [
+  {
+   "f": "01-farol-estrellas.svg",
+   "fig": "01-farol-estrellas.json",
+   "n": "Farol de estrellas",
+   "d": "Farolillo de 7,6 x 9,2 cm con estrellas caladas en las cuatro caras",
+   "info": "Encaja las dos paredes con ranuras arriba sobre las que las tienen abajo, en cruz por las esquinas; la base va dentro, abajo.",
+   "w": 244.0,
+   "h": 194.0,
+   "m3d": 1
+  },
+  {
+   "f": "02-farol-corazones.svg",
+   "fig": "02-farol-corazones.json",
+   "n": "Farol de corazones",
+   "d": "Farolillo con corazones calados",
+   "info": "Encaja las dos paredes con ranuras arriba sobre las que las tienen abajo, en cruz por las esquinas; la base va dentro, abajo.",
+   "w": 244.0,
+   "h": 194.0,
+   "m3d": 1
+  },
+  {
+   "f": "03-farol-arboles.svg",
+   "fig": "03-farol-arboles.json",
+   "n": "Farol de abetos",
+   "d": "Farolillo navideño con abetos calados",
+   "info": "Encaja las dos paredes con ranuras arriba sobre las que las tienen abajo, en cruz por las esquinas; la base va dentro, abajo.",
+   "w": 244.0,
+   "h": 194.0,
+   "m3d": 1
+  }
+ ],
+ "cover": "01-farol-estrellas.svg"
+}

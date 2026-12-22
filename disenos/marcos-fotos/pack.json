@@ -1,0 +1,90 @@
+{
+ "id": "marcos-fotos",
+ "n": "Marcos de fotos",
+ "cat": "Fiestas y regalos",
+ "d": "Marcos de 10x15 y 9x13: lisos, decorados, polaroid, de pie y de tres capas",
+ "info": "La ventana es 3 mm más pequeña que la foto por cada lado para que no se salga. Pega la foto por detrás o usa el marco de tres capas.",
+ "items": [
+  {
+   "f": "01-marco-liso-10x15.svg",
+   "n": "Liso 10x15",
+   "d": "Marco liso para foto de 10x15 con doble filete grabado y agujero para colgar",
+   "w": 134.0,
+   "h": 184.0
+  },
+  {
+   "f": "02-marco-corazones-10x15.svg",
+   "n": "Corazones 10x15",
+   "d": "Marco de 10x15 con corazones grabados alrededor",
+   "w": 134.0,
+   "h": 184.0
+  },
+  {
+   "f": "03-marco-estrellas-10x15.svg",
+   "n": "Estrellas 10x15",
+   "d": "Marco infantil de 10x15 con estrellas grabadas y dos estrellas caladas",
+   "w": 134.0,
+   "h": 184.0
+  },
+  {
+   "f": "04-marco-hojas-10x15.svg",
+   "n": "Hojas 10x15",
+   "d": "Marco de 10x15 con ramitas de hojas grabadas en las esquinas",
+   "w": 134.0,
+   "h": 184.0
+  },
+  {
+   "f": "05-marco-polaroid-9x13.svg",
+   "n": "Polaroid 9x13",
+   "d": "Marco estilo polaroid para foto de 9x13, con espacio abajo para escribir una fecha o un nombre",
+   "w": 119.0,
+   "h": 169.0
+  },
+  {
+   "f": "06-marco-redondo.svg",
+   "n": "Redondo",
+   "d": "Marco redondo de 13,6 cm para foto recortada en círculo de 10 cm",
+   "w": 140.0,
+   "h": 140.0
+  },
+  {
+   "f": "07-marco-collage-3.svg",
+   "n": "Collage de 3 fotos",
+   "d": "Marco horizontal de 25 cm para 3 fotos de 6x9 (o recortes), con línea para un texto",
+   "w": 254.0,
+   "h": 124.0
+  },
+  {
+   "f": "08-marco-familia.svg",
+   "n": "«Familia»",
+   "d": "Marco de 10x15 con «Familia» grabado abajo",
+   "w": 154.0,
+   "h": 194.0
+  },
+  {
+   "f": "09-tres-capas-delante.svg",
+   "n": "3 capas · delante",
+   "d": "Marco de tres capas (10x15): pieza de delante con la ventana",
+   "w": 134.0,
+   "h": 184.0
+  },
+  {
+   "f": "10-tres-capas-medio.svg",
+   "n": "3 capas · en medio",
+   "d": "Marco de tres capas (10x15): pieza del medio, abierta por arriba para meter la foto deslizando",
+   "w": 134.0,
+   "h": 184.0
+  },
+  {
+   "f": "11-tres-capas-detras.svg",
+   "fig": "11-tres-capas-detras.json",
+   "n": "3 capas · detrás con pie",
+   "d": "Marco de tres capas (10x15): pieza de detrás con agujero para colgar y pie cruzado para tenerlo de pie",
+   "info": "Pega las tres capas por los bordes (delante, medio, detrás) y la foto entra por arriba. El pie es opcional.",
+   "w": 214.0,
+   "h": 184.0,
+   "m3d": 1
+  }
+ ],
+ "cover": "02-marco-corazones-10x15.svg"
+}

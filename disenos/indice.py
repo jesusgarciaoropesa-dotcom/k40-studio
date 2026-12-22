@@ -2,9 +2,9 @@
 import json, pathlib, re
 D = pathlib.Path(__file__).parent
 CATS = ["Fiestas y regalos", "Cosas útiles", "Figuras para montar"]
-ORDEN = ["navidad", "navidad-2", "san-valentin", "cumpleanos", "bodas-comuniones", "halloween-pascua", "mascotas",
-         "navidad-2", "casa-cocina", "taller", "escritorio", "para-el-laser", "relojes", "joyeria",
-         "decoracion-montar", "puzles-juegos", "animales-montar", "vehiculos-montar", "juguetes"]
+ORDEN = ["navidad", "navidad-2", "san-valentin", "cumpleanos", "bodas-comuniones", "halloween-pascua", "mascotas", "marcos-fotos", "colgadores-puerta",
+         "navidad-2", "casa-cocina", "taller", "escritorio", "para-el-laser", "relojes", "joyeria", "pendientes",
+         "decoracion-montar", "puzles-juegos", "animales-montar", "vehiculos-montar", "juguetes", "farolillos"]
 packs = [json.loads(p.read_text()) for p in D.glob("*/pack.json")]
 packs.sort(key=lambda p: (ORDEN.index(p["id"]) if p["id"] in ORDEN else 99, p["n"]))
 (D / "index.json").write_text(json.dumps({"cats": CATS, "packs": packs}, ensure_ascii=False, indent=1))

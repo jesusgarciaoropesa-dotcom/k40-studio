@@ -1,0 +1,38 @@
+{
+ "id": "colgadores-puerta",
+ "n": "Colgadores de puerta",
+ "cat": "Fiestas y regalos",
+ "d": "Para el pomo o la manilla: no molestar, bienvenidos, bebé durmiendo y Navidad",
+ "info": "",
+ "items": [
+  {
+   "f": "01-no-molestar.svg",
+   "n": "No molestar",
+   "d": "Colgador de puerta «No molestar» de 9x20 cm",
+   "w": 94.0,
+   "h": 204.0
+  },
+  {
+   "f": "02-bienvenidos.svg",
+   "n": "Bienvenidos",
+   "d": "Colgador de puerta «Bienvenidos»",
+   "w": 94.0,
+   "h": 204.0
+  },
+  {
+   "f": "03-bebe-durmiendo.svg",
+   "n": "Bebé durmiendo",
+   "d": "Colgador de puerta «Bebé durmiendo» con luna y estrellas",
+   "w": 94.0,
+   "h": 204.0
+  },
+  {
+   "f": "04-feliz-navidad.svg",
+   "n": "Feliz Navidad",
+   "d": "Colgador de puerta «Feliz Navidad»",
+   "w": 94.0,
+   "h": 204.0
+  }
+ ],
+ "cover": "01-no-molestar.svg"
+}

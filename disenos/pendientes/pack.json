@@ -1,0 +1,52 @@
+{
+ "id": "pendientes",
+ "n": "Pendientes",
+ "cat": "Cosas útiles",
+ "d": "Pendientes por parejas en madera fina o metacrilato, con agujero para la anilla",
+ "info": "Mejor en contrachapado de 2-3 mm o metacrilato de 3 mm. Agujero de 1,5 mm para la anilla.",
+ "items": [
+  {
+   "f": "01-gota-calada.svg",
+   "n": "Gota calada",
+   "d": "Pareja de pendientes de gota calada de 3,2 cm",
+   "w": 50.0,
+   "h": 36.0
+  },
+  {
+   "f": "02-hoja.svg",
+   "n": "Hoja",
+   "d": "Pendientes de hoja de 4 cm con nervios grabados",
+   "w": 52.4,
+   "h": 45.2
+  },
+  {
+   "f": "03-arcoiris.svg",
+   "n": "Arcoíris",
+   "d": "Pendientes de arcoíris de 3,6 cm (tres arcos)",
+   "w": 82.0,
+   "h": 22.0
+  },
+  {
+   "f": "04-media-luna.svg",
+   "n": "Media luna",
+   "d": "Pendientes de media luna de 2,8 cm",
+   "w": 61.7,
+   "h": 32.0
+  },
+  {
+   "f": "05-triangulo.svg",
+   "n": "Triángulo geométrico",
+   "d": "Pendientes de triángulo hueco de 2,6 cm",
+   "w": 66.0,
+   "h": 30.0
+  },
+  {
+   "f": "06-corazon-calado.svg",
+   "n": "Corazón calado",
+   "d": "Pendientes de corazón calado de 2,8 cm",
+   "w": 66.0,
+   "h": 29.3
+  }
+ ],
+ "cover": "02-hoja.svg"
+}
