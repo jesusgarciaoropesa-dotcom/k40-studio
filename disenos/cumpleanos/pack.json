@@ -1,0 +1,40 @@
+{
+ "id": "cumpleanos",
+ "n": "Cumpleaños",
+ "cat": "Fiestas y regalos",
+ "d": "Topper de tarta, números, banderines y marcasitios",
+ "info": "",
+ "items": [
+  {
+   "f": "01-topper-feliz-cumple.svg",
+   "n": "Topper «Feliz cumple»",
+   "d": "Topper de tarta «Feliz cumple» de 17 cm con dos palitos (DM de 3 mm o metacrilato)",
+   "w": 170.2,
+   "h": 114.3
+  },
+  {
+   "f": "02-numeros-tarta.svg",
+   "n": "Números para tarta",
+   "d": "Números del 0 al 9 de 4 cm con palito, para formar la edad",
+   "w": 163.7,
+   "h": 247.8
+  },
+  {
+   "f": "03-banderines.svg",
+   "n": "Banderines «Feliz cumple»",
+   "d": "11 banderines de 5 cm con las letras de FELIZ CUMPLE, con agujeros para la cuerda",
+   "w": 260.0,
+   "h": 184.0
+  },
+  {
+   "f": "04-marcasitios-globo.svg",
+   "fig": "04-marcasitios-globo.json",
+   "n": "Marcasitios globo",
+   "d": "Marcasitios de pie con forma de globo para la mesa del cumpleaños",
+   "info": "Encaja el pie por debajo; escribe el nombre sobre la línea en K40 Studio.",
+   "w": 164.0,
+   "h": 62.0
+  }
+ ],
+ "cover": "01-topper-feliz-cumple.svg"
+}

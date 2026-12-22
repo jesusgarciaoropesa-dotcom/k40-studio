@@ -1,0 +1,47 @@
+{
+ "id": "bodas-comuniones",
+ "n": "Bodas y comuniones",
+ "cat": "Fiestas y regalos",
+ "d": "Toppers, marcasitios, números de mesa y llaveros recuerdo",
+ "info": "",
+ "items": [
+  {
+   "f": "01-topper-si-quiero.svg",
+   "n": "Topper «Sí, quiero»",
+   "d": "Topper de tarta de boda «Sí, quiero» de 17 cm",
+   "w": 136.2,
+   "h": 117.9
+  },
+  {
+   "f": "02-topper-comunion.svg",
+   "n": "Topper «Mi Comunión»",
+   "d": "Topper de tarta «Mi Comunión» con una cruz, de 17 cm",
+   "w": 171.8,
+   "h": 131.2
+  },
+  {
+   "f": "03-marcasitios-corazon.svg",
+   "fig": "03-marcasitios-corazon.json",
+   "n": "Marcasitios corazón",
+   "d": "Marcasitios de pie con forma de corazón para los invitados",
+   "info": "Encaja el pie por debajo; escribe el nombre sobre la línea en K40 Studio.",
+   "w": 164.0,
+   "h": 56.0
+  },
+  {
+   "f": "04-numeros-mesa.svg",
+   "n": "Números de mesa",
+   "d": "Números de mesa del 1 al 12 en discos de 7 cm",
+   "w": 294.0,
+   "h": 220.0
+  },
+  {
+   "f": "05-llaveros-recuerdo.svg",
+   "n": "Llaveros recuerdo",
+   "d": "8 llaveros corazón para los invitados; escribe los nombres o la fecha sobre la línea",
+   "w": 208.0,
+   "h": 102.4
+  }
+ ],
+ "cover": "01-topper-si-quiero.svg"
+}

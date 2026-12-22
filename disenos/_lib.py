@@ -110,3 +110,49 @@ class Pack:
         if cover: meta["cover"] = cover
         (self.dir / "pack.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
         print("ok", self.dir.name, len(self.items))
+
+# ------------------------------------------------------------------ texto con las fuentes de la app ----
+from fontTools.ttLib import TTFont
+from fontTools.pens.basePen import BasePen
+_FONTS = {}
+class _Pen(BasePen):
+    def __init__(self, gs): super().__init__(gs); self.rings = []; self.cur = []
+    def _moveTo(self, p): self.cur = [p]
+    def _lineTo(self, p): self.cur.append(p)
+    def _curveToOne(self, a, b, c):
+        p0 = self.cur[-1]
+        for i in range(1, 9):
+            t = i / 8; u = 1 - t
+            self.cur.append((u**3 * p0[0] + 3 * u * u * t * a[0] + 3 * u * t * t * b[0] + t**3 * c[0], u**3 * p0[1] + 3 * u * u * t * a[1] + 3 * u * t * t * b[1] + t**3 * c[1]))
+    def _qCurveToOne(self, a, b):
+        p0 = self.cur[-1]
+        for i in range(1, 7):
+            t = i / 6; u = 1 - t
+            self.cur.append((u * u * p0[0] + 2 * u * t * a[0] + t * t * b[0], u * u * p0[1] + 2 * u * t * a[1] + t * t * b[1]))
+    def _closePath(self):
+        if len(self.cur) > 2: self.rings.append(self.cur)
+        self.cur = []
+    _endPath = _closePath
+def texto(txt, fuente, x, y, alto, centrado=True, espacio=0):
+    """Texto como polígono shapely: `alto` = altura de las mayúsculas en mm; (x, y) = centro (o izquierda) de la línea base."""
+    if fuente not in _FONTS: _FONTS[fuente] = TTFont(str(pathlib.Path(__file__).parent.parent / "fonts" / f"{fuente}.woff"))
+    f = _FONTS[fuente]; gs = f.getGlyphSet(); cmap = f.getBestCmap(); upm = f["head"].unitsPerEm
+    cap = getattr(f["OS/2"], "sCapHeight", 0) or upm * .7; k = alto / cap
+    geoms, pen_x = [], 0
+    for ch in txt:
+        gn = cmap.get(ord(ch))
+        if not gn: pen_x += upm * .3; continue
+        p = _Pen(gs); gs[gn].draw(p)
+        # contornos exteriores y huecos según su sentido (el del contorno más grande es el exterior)
+        rs = [r for r in p.rings if len(r) > 2]
+        if rs:
+            def area(r): return sum(r[i][0] * r[(i + 1) % len(r)][1] - r[(i + 1) % len(r)][0] * r[i][1] for i in range(len(r))) / 2
+            sg = 1 if area(max(rs, key=lambda r: abs(area(r)))) > 0 else -1
+            mk = lambda r: Polygon([(pen_x + px, -py) for px, py in r]).buffer(0)
+            outer = unary_union([mk(r) for r in rs if area(r) * sg > 0]); holes = unary_union([mk(r) for r in rs if area(r) * sg < 0])
+            geoms.append(outer.difference(holes) if not holes.is_empty else outer)
+        pen_x += gs[gn].width + espacio * upm
+    if not geoms: return Polygon()
+    g = unary_union(geoms); g = affinity.scale(g, k, k, origin=(0, 0))
+    w = pen_x * k
+    return affinity.translate(g, x - (w / 2 if centrado else 0), y)

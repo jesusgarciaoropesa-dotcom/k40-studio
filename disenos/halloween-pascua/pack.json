@@ -1,0 +1,45 @@
+{
+ "id": "halloween-pascua",
+ "n": "Halloween y Pascua",
+ "cat": "Fiestas y regalos",
+ "d": "Calabaza, murciélago, fantasma, conejo y huevos para colgar",
+ "info": "",
+ "items": [
+  {
+   "f": "01-calabaza.svg",
+   "n": "Calabaza",
+   "d": "Calabaza de Halloween de 8 cm con la cara calada",
+   "w": 80.0,
+   "h": 76.0
+  },
+  {
+   "f": "02-murcielago.svg",
+   "n": "Murciélago",
+   "d": "Murciélago colgante de 8,4 cm",
+   "w": 88.0,
+   "h": 38.0
+  },
+  {
+   "f": "03-fantasma.svg",
+   "n": "Fantasma",
+   "d": "Fantasma colgante de 6 cm",
+   "w": 48.0,
+   "h": 64.0
+  },
+  {
+   "f": "04-conejo.svg",
+   "n": "Conejo de Pascua",
+   "d": "Conejo de Pascua colgante de 10 cm",
+   "w": 58.0,
+   "h": 104.4
+  },
+  {
+   "f": "05-huevos.svg",
+   "n": "Huevos de Pascua",
+   "d": "Tres huevos de Pascua colgantes de 6 cm con decoraciones distintas",
+   "w": 160.0,
+   "h": 65.2
+  }
+ ],
+ "cover": "01-calabaza.svg"
+}

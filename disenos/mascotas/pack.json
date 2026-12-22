@@ -1,0 +1,40 @@
+{
+ "id": "mascotas",
+ "n": "Mascotas",
+ "cat": "Fiestas y regalos",
+ "d": "Chapas, cartel de la caseta, colgador de correas y marco de fotos",
+ "info": "",
+ "items": [
+  {
+   "f": "01-chapas.svg",
+   "n": "Chapas",
+   "d": "Tres chapas para el collar: hueso, huella y redonda con líneas para el nombre y el teléfono",
+   "w": 146.0,
+   "h": 42.9
+  },
+  {
+   "f": "02-cartel-caseta.svg",
+   "n": "Cartel de la caseta",
+   "d": "Cartel de 20 cm para la caseta o la puerta; escribe el nombre sobre la línea",
+   "w": 204.0,
+   "h": 74.0
+  },
+  {
+   "f": "03-colgador-correas.svg",
+   "fig": "03-colgador-correas.json",
+   "n": "Colgador de correas",
+   "d": "Colgador de 18 cm con 3 ganchos para correas y arneses",
+   "info": "Mete cada gancho por su agujero desde delante.",
+   "w": 316.0,
+   "h": 74.0
+  },
+  {
+   "f": "04-marco-mascota.svg",
+   "n": "Marco de fotos",
+   "d": "Marco para foto de 10x15 con huellas y hueso grabados",
+   "w": 134.0,
+   "h": 184.2
+  }
+ ],
+ "cover": "02-cartel-caseta.svg"
+}

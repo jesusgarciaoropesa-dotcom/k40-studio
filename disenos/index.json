@@ -129,6 +129,178 @@
    "cover": "00-hoja-completa-300x200.svg"
   },
   {
+   "id": "cumpleanos",
+   "n": "Cumpleaños",
+   "cat": "Fiestas y regalos",
+   "d": "Topper de tarta, números, banderines y marcasitios",
+   "info": "",
+   "items": [
+    {
+     "f": "01-topper-feliz-cumple.svg",
+     "n": "Topper «Feliz cumple»",
+     "d": "Topper de tarta «Feliz cumple» de 17 cm con dos palitos (DM de 3 mm o metacrilato)",
+     "w": 170.2,
+     "h": 114.3
+    },
+    {
+     "f": "02-numeros-tarta.svg",
+     "n": "Números para tarta",
+     "d": "Números del 0 al 9 de 4 cm con palito, para formar la edad",
+     "w": 163.7,
+     "h": 247.8
+    },
+    {
+     "f": "03-banderines.svg",
+     "n": "Banderines «Feliz cumple»",
+     "d": "11 banderines de 5 cm con las letras de FELIZ CUMPLE, con agujeros para la cuerda",
+     "w": 260.0,
+     "h": 184.0
+    },
+    {
+     "f": "04-marcasitios-globo.svg",
+     "fig": "04-marcasitios-globo.json",
+     "n": "Marcasitios globo",
+     "d": "Marcasitios de pie con forma de globo para la mesa del cumpleaños",
+     "info": "Encaja el pie por debajo; escribe el nombre sobre la línea en K40 Studio.",
+     "w": 164.0,
+     "h": 62.0
+    }
+   ],
+   "cover": "01-topper-feliz-cumple.svg"
+  },
+  {
+   "id": "bodas-comuniones",
+   "n": "Bodas y comuniones",
+   "cat": "Fiestas y regalos",
+   "d": "Toppers, marcasitios, números de mesa y llaveros recuerdo",
+   "info": "",
+   "items": [
+    {
+     "f": "01-topper-si-quiero.svg",
+     "n": "Topper «Sí, quiero»",
+     "d": "Topper de tarta de boda «Sí, quiero» de 17 cm",
+     "w": 136.2,
+     "h": 117.9
+    },
+    {
+     "f": "02-topper-comunion.svg",
+     "n": "Topper «Mi Comunión»",
+     "d": "Topper de tarta «Mi Comunión» con una cruz, de 17 cm",
+     "w": 171.8,
+     "h": 131.2
+    },
+    {
+     "f": "03-marcasitios-corazon.svg",
+     "fig": "03-marcasitios-corazon.json",
+     "n": "Marcasitios corazón",
+     "d": "Marcasitios de pie con forma de corazón para los invitados",
+     "info": "Encaja el pie por debajo; escribe el nombre sobre la línea en K40 Studio.",
+     "w": 164.0,
+     "h": 56.0
+    },
+    {
+     "f": "04-numeros-mesa.svg",
+     "n": "Números de mesa",
+     "d": "Números de mesa del 1 al 12 en discos de 7 cm",
+     "w": 294.0,
+     "h": 220.0
+    },
+    {
+     "f": "05-llaveros-recuerdo.svg",
+     "n": "Llaveros recuerdo",
+     "d": "8 llaveros corazón para los invitados; escribe los nombres o la fecha sobre la línea",
+     "w": 208.0,
+     "h": 102.4
+    }
+   ],
+   "cover": "01-topper-si-quiero.svg"
+  },
+  {
+   "id": "halloween-pascua",
+   "n": "Halloween y Pascua",
+   "cat": "Fiestas y regalos",
+   "d": "Calabaza, murciélago, fantasma, conejo y huevos para colgar",
+   "info": "",
+   "items": [
+    {
+     "f": "01-calabaza.svg",
+     "n": "Calabaza",
+     "d": "Calabaza de Halloween de 8 cm con la cara calada",
+     "w": 80.0,
+     "h": 76.0
+    },
+    {
+     "f": "02-murcielago.svg",
+     "n": "Murciélago",
+     "d": "Murciélago colgante de 8,4 cm",
+     "w": 88.0,
+     "h": 38.0
+    },
+    {
+     "f": "03-fantasma.svg",
+     "n": "Fantasma",
+     "d": "Fantasma colgante de 6 cm",
+     "w": 48.0,
+     "h": 64.0
+    },
+    {
+     "f": "04-conejo.svg",
+     "n": "Conejo de Pascua",
+     "d": "Conejo de Pascua colgante de 10 cm",
+     "w": 58.0,
+     "h": 104.4
+    },
+    {
+     "f": "05-huevos.svg",
+     "n": "Huevos de Pascua",
+     "d": "Tres huevos de Pascua colgantes de 6 cm con decoraciones distintas",
+     "w": 160.0,
+     "h": 65.2
+    }
+   ],
+   "cover": "01-calabaza.svg"
+  },
+  {
+   "id": "mascotas",
+   "n": "Mascotas",
+   "cat": "Fiestas y regalos",
+   "d": "Chapas, cartel de la caseta, colgador de correas y marco de fotos",
+   "info": "",
+   "items": [
+    {
+     "f": "01-chapas.svg",
+     "n": "Chapas",
+     "d": "Tres chapas para el collar: hueso, huella y redonda con líneas para el nombre y el teléfono",
+     "w": 146.0,
+     "h": 42.9
+    },
+    {
+     "f": "02-cartel-caseta.svg",
+     "n": "Cartel de la caseta",
+     "d": "Cartel de 20 cm para la caseta o la puerta; escribe el nombre sobre la línea",
+     "w": 204.0,
+     "h": 74.0
+    },
+    {
+     "f": "03-colgador-correas.svg",
+     "fig": "03-colgador-correas.json",
+     "n": "Colgador de correas",
+     "d": "Colgador de 18 cm con 3 ganchos para correas y arneses",
+     "info": "Mete cada gancho por su agujero desde delante.",
+     "w": 316.0,
+     "h": 74.0
+    },
+    {
+     "f": "04-marco-mascota.svg",
+     "n": "Marco de fotos",
+     "d": "Marco para foto de 10x15 con huellas y hueso grabados",
+     "w": 134.0,
+     "h": 184.2
+    }
+   ],
+   "cover": "02-cartel-caseta.svg"
+  },
+  {
    "id": "casa-cocina",
    "n": "Casa y cocina",
    "cat": "Cosas útiles",
