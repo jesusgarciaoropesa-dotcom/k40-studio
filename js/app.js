@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.26.0";
+  const VERSION = "2.27.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -143,6 +143,134 @@
     if (line.length) o.parts.push({ layer: layerFor("line").id, kind: "paths", paths: line.map(sh), cls: "line" });
     if (cut.length) o.parts.push({ layer: layerFor("cut").id, kind: "paths", paths: cut.map(sh), cls: "cut" });
     o.fixed = !!fixed; placeNew(o); return o;
+  }
+  // --- generador de marcos de fotos: tamaño de foto, forma, ancho del borde y decoración a elegir; se puede volver a editar ---
+  const FR_SIZES = [["10x15", 100, 150], ["9x13", 89, 127], ["13x18", 127, 178], ["15x20", 150, 200], ["10x10", 100, 100], ["6x9", 60, 90], ["custom", 0, 0]];
+  const FR_DECO = [["none", "Sin decoración"], ["line", "Filete grabado"], ["double", "Doble filete"], ["hearts", "Corazones"], ["stars", "Estrellas"], ["dots", "Puntos alrededor"], ["leaves", "Hojas en las esquinas"], ["text", "Texto abajo"]];
+  const frHeart = (cx, cy, s) => { const p = []; for (let i = 0; i <= 64; i++) { const t = i / 64 * 2 * Math.PI, x = 16 * Math.sin(t) ** 3, y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t); p.push([cx + x * s / 16, cy - y * s / 16 - s * .1]); } return p; };
+  const frStar = (cx, cy, ro, ri, n) => { const p = []; for (let i = 0; i <= 2 * n; i++) { const r = i % 2 ? ri : ro, a = -Math.PI / 2 + i * Math.PI / n; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return p; };
+  const frEll = (cx, cy, rx, ry) => { const p = [], n = Math.max(64, Math.round((rx + ry) * 2)); for (let i = 0; i <= n; i++) { const a = i / n * 2 * Math.PI; p.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]); } return p; };
+  const frRect = (x0, y0, x1, y1, r) => KX.roundRect(x0, y0, x1 - x0, y1 - y0, r);
+  async function frameBuild(c) {
+    let pw = c.pw, ph = c.ph; if (c.landscape) [pw, ph] = [ph, pw];
+    const b = c.border, ov = c.overlap, round0 = c.shape === "oval", bottom = !round0 && (c.deco === "text" || c.polaroid) ? Math.max(b, 26) : b;
+    const OW = pw - 2 * ov + 2 * b, OH = ph - 2 * ov + b + bottom, vx = b, vy = b, vw = pw - 2 * ov, vh = ph - 2 * ov;
+    const round = c.shape === "oval";
+    const outer = round ? frEll(OW / 2, OH / 2, OW / 2, OH / 2) : frRect(0, 0, OW, OH, c.shape === "round" ? Math.min(14, b) : 1.5);
+    const win = round ? frEll(vx + vw / 2, vy + vh / 2, vw / 2, vh / 2) : frRect(vx, vy, vx + vw, vy + vh, c.shape === "round" ? 3 : 0);
+    const cut = [outer, win], line = [], fill = [];
+    if (c.hang) cut.push(frEll(OW / 2, Math.min(6, b / 2), 2.25, 2.25));
+    const m = Math.min(b, bottom) / 2;          // centro del borde
+    const sz = Math.max(2, Math.min(b * .55, 10));
+    const ringAt = d => round ? frEll(OW / 2, OH / 2, OW / 2 - d, OH / 2 - d) : frRect(d, d, OW - d, OH - d, c.shape === "round" ? Math.max(1, Math.min(14, b) - d) : 0);
+    if (c.deco === "line" || c.deco === "double") line.push(ringAt(Math.min(4, b / 3)));
+    if (c.deco === "double") line.push(round ? frEll(vx + vw / 2, vy + vh / 2, vw / 2 + 3, vh / 2 + 3) : frRect(vx - 3, vy - 3, vx + vw + 3, vy + vh + 3, 0));
+    // puntos repartidos por el centro del borde
+    const around = (step, fn0) => {
+      const fn = (x, y) => { if (c.hang && Math.hypot(x - OW / 2, y - Math.min(6, b / 2)) < sz * 1.4 + 3) return; if (c.deco === "text" && round && y > OH / 2 && Math.abs(x - OW / 2) < OW * .42) return; fn0(x, y); };
+      if (round) { const n = Math.max(8, Math.round(Math.PI * (OW + OH) / 2 / step)); for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; fn(OW / 2 + (OW / 2 - b / 2) * Math.cos(a), OH / 2 + (OH / 2 - b / 2) * Math.sin(a)); } return; }
+      const x0 = b / 2, x1 = OW - b / 2, y0 = b / 2, y1 = OH - (c.deco === "text" || c.polaroid ? b / 2 : bottom / 2);
+      const nx = Math.max(2, Math.round((x1 - x0) / step)), ny = Math.max(2, Math.round((y1 - y0) / step));
+      for (let i = 0; i <= nx; i++) { fn(x0 + (x1 - x0) * i / nx, y0); if (c.deco !== "text") fn(x0 + (x1 - x0) * i / nx, y1); }
+      for (let j = 1; j < ny; j++) { fn(x0, y0 + (y1 - y0) * j / ny); fn(x1, y0 + (y1 - y0) * j / ny); }
+    };
+    const hs = Math.max(2, Math.min(b * .3, 7));
+    if (c.deco === "hearts") around(hs * 3.4, (x, y) => fill.push(frHeart(x, y, hs)));
+    if (c.deco === "stars") around(hs * 3.2, (x, y) => fill.push(frStar(x, y, hs * 1.05, hs * .45, 5)));
+    if (c.deco === "dots") around(Math.max(5, sz * 1.6), (x, y) => fill.push(frEll(x, y, Math.max(0.8, sz * .16), Math.max(0.8, sz * .16))));
+    if (c.deco === "leaves" && !round) {
+      const leaf = (x, y, ang, L) => { const pts = [[0, 0], [L * .3, -L * .22], [L * .7, -L * .2], [L, 0], [L * .7, L * .2], [L * .3, L * .22], [0, 0]]; const ca = Math.cos(ang), sa = Math.sin(ang); return pts.map(([u, v]) => [x + u * ca - v * sa, y + u * sa + v * ca]); };
+      const L = Math.min(b * 1.4, 16);
+      const q = c.shape === "round" ? Math.min(14, b) * .32 + 2 : 2;
+      for (const [cx, cy, a0] of [[q, q, 0], [OW - q, q, 90], [OW - q, OH - q, 180], [q, OH - q, 270]]) for (const a of [12, 45, 78]) fill.push(leaf(cx, cy, (a0 + a) * Math.PI / 180, L * (1 - Math.abs(a - 45) / 140)));
+    }
+    if (round && c.deco === "text" && c.text) {
+      // en los redondos el texto va en arco por abajo, dentro del borde
+      const rm = (OH / 2 + vh / 2) / 2, cap = Math.min(b * .55, 12);
+      const flat = await KT.build({ text: c.text, font: c.font || "dancing", size: cap });
+      const cv = clamp(flat.w0 / (2 * Math.PI * rm) * 100, 1, 95);
+      const r = await KT.build({ text: c.text, font: c.font || "dancing", size: cap, curve: -cv });
+      const ox = OW / 2 - r.w0 / 2, oy = OH / 2 + rm + cap / 2 - r.h0;
+      for (const p of r.paths) fill.push(p.map(q => [ox + q[0], oy + q[1]]));
+    } else if ((c.deco === "text" || c.polaroid) && c.text) {
+      const r = await KT.build({ text: c.text, font: c.font || "dancing", size: 10, align: "center" });
+      const k = Math.min((bottom - 8) / r.h0, (OW - 2 * b) / r.w0);
+      const ox = OW / 2 - r.w0 * k / 2, oy = vy + vh + (bottom - r.h0 * k) / 2;
+      for (const p of r.paths) fill.push(p.map(q => [ox + q[0] * k, oy + q[1] * k]));
+    } else if (c.polaroid) line.push([[OW * .2, vy + vh + bottom * .6], [OW * .8, vy + vh + bottom * .6]]);
+    return { cut, line, fill, OW, OH, vx, vy, vw, vh };
+  }
+  async function frameDialog(prev) {
+    const c = Object.assign({ size: "10x15", pw: 100, ph: 150, landscape: false, border: 15, overlap: 3, shape: "round", deco: "line", text: "Familia", font: "dancing", hang: true, polaroid: false, layers: false, stand: false }, LS.get("frame", {}), prev && prev.frameCfg || {});
+    const selH = (id, opts, cur) => `<select id="${id}">${opts.map(o => `<option value="${o[0]}" ${o[0] === cur ? "selected" : ""}>${esc(o[1])}</option>`).join("")}</select>`;
+    const v = await dialog(prev ? "Cambiar el marco" : "Marco de fotos", `
+      <div class="g2"><label class="f"><span>Tamaño de la foto</span>${selH("frS", FR_SIZES.map(s => [s[0], s[0] === "custom" ? "Otra medida…" : s[0] + " cm"]), c.size)}</label>
+        <label class="f"><span>Orientación</span>${selH("frO", [["v", "Vertical"], ["h", "Horizontal"]], c.landscape ? "h" : "v")}</label></div>
+      <div class="g2" id="frCustom" style="${c.size === "custom" ? "" : "display:none"}">${num("frW", "Ancho de la foto (mm)", c.pw, 'min="20" max="280"')}${num("frH", "Alto de la foto (mm)", c.ph, 'min="20" max="280"')}</div>
+      <div class="g3">${num("frB", "Ancho del borde (mm)", c.border, 'min="5" max="60"')}${num("frV", "La foto entra bajo el borde (mm)", c.overlap, 'step="0.5" min="0" max="10"')}<label class="f"><span>Forma</span>${selH("frF", [["round", "Esquinas redondas"], ["rect", "Esquinas rectas"], ["oval", "Redondo / ovalado"]], c.shape)}</label></div>
+      <label class="f"><span>Diseño</span>${selH("frD", FR_DECO, c.deco)}</label>
+      <div class="g2" id="frTxt" style="${c.deco === "text" || c.polaroid ? "" : "display:none"}"><label class="f"><span>Texto</span><input id="frT" value="${esc(c.text)}"></label><label class="f"><span>Letra</span><select id="frL">${KT.options(c.font)}</select></label></div>
+      <label class="chk"><input type="checkbox" id="frP" ${c.polaroid ? "checked" : ""}> Estilo polaroid (más borde abajo para escribir; no en los redondos)</label>
+      <label class="chk"><input type="checkbox" id="frHg" ${c.hang ? "checked" : ""}> Agujero para colgar</label>
+      <label class="chk"><input type="checkbox" id="frLy" ${c.layers ? "checked" : ""}> Hacerlo de tres capas (la foto entra deslizando por arriba)</label>
+      <label class="chk"><input type="checkbox" id="frSt" ${c.stand ? "checked" : ""}> Con pie para tenerlo de pie</label>
+      <p class="muted" id="frInfo" style="margin:6px 0 0;font-size:13px"></p>`,
+      [{ label: "Cancelar", value: null }, { label: prev ? "Cambiar" : "Poner en la mesa", cls: "primary", value: () => frRead() }],
+      b => {
+        const upd = () => {
+          const r = frRead(); b.querySelector("#frCustom").style.display = r.size === "custom" ? "" : "none";
+          b.querySelector("#frTxt").style.display = r.deco === "text" || r.polaroid ? "" : "none";
+          let pw = r.pw, ph = r.ph; if (r.landscape) [pw, ph] = [ph, pw];
+          const bottom = r.shape !== "oval" && (r.deco === "text" || r.polaroid) ? Math.max(r.border, 26) : r.border, OW = pw - 2 * r.overlap + 2 * r.border, OH = ph - 2 * r.overlap + r.border + bottom;
+          const fits = (OW <= bedW() && OH <= bedH()) || (OH <= bedW() && OW <= bedH());
+          b.querySelector("#frInfo").innerHTML = `Marco de <b>${r1(OW)} × ${r1(OH)} mm</b>. ${fits ? "" : `<span style="color:var(--warn)">No cabe en la mesa (${bedW()} × ${bedH()} mm): baja el borde o elige otra foto.</span>`}`;
+        };
+        b.querySelectorAll("input,select").forEach(x => { x.oninput = upd; x.onchange = upd; }); upd();
+      });
+    function frRead() {
+      const size = $("frS").value, ps = FR_SIZES.find(s => s[0] === size);
+      return { size, pw: size === "custom" ? clamp(+$("frW").value || 100, 20, 280) : ps[1], ph: size === "custom" ? clamp(+$("frH").value || 150, 20, 280) : ps[2], landscape: $("frO").value === "h",
+        border: clamp(+$("frB").value || 15, 5, 60), overlap: clamp(+$("frV").value || 0, 0, 10), shape: $("frF").value, deco: $("frD").value, text: $("frT").value, font: $("frL").value,
+        polaroid: $("frP").checked, hang: $("frHg").checked, layers: $("frLy").checked, stand: $("frSt").checked };
+    }
+    if (!v) return;
+    LS.set("frame", v);
+    const r = await frameBuild(v);
+    const name = `Marco ${v.size === "custom" ? r1(v.pw) + "×" + r1(v.ph) + " mm" : v.size}`;
+    const mk = (nm, cut, line, fill, cfg) => {
+      const all = cut.concat(line, fill), bb = KG.bbox(all), sh = p => p.map(q => [q[0] - bb.x, q[1] - bb.y]);
+      const o = baseObj("path", nm, bb.w, bb.h);
+      if (fill.length) o.parts.push({ layer: layerFor("raster").id, kind: "paths", paths: fill.map(sh) });
+      if (line.length) o.parts.push({ layer: layerFor("line").id, kind: "paths", paths: line.map(sh), cls: "line" });
+      o.parts.push({ layer: layerFor("cut").id, kind: "paths", paths: cut.map(sh), cls: "cut" });
+      o.fixed = true; if (cfg) o.frameCfg = cfg; return o;
+    };
+    // cambiar un marco ya puesto: se sustituye en el mismo sitio
+    if (prev) { const o = mk(name, r.cut, r.line, r.fill, v); o.x = prev.x; o.y = prev.y; o.rot = prev.rot; P.objects[P.objects.indexOf(prev)] = o; sel = o.id; commit(); renderPanel(); draw(); toast("Marco cambiado"); return; }
+    const front = mk(name, r.cut, r.line, r.fill, v); placeNew(front);
+    if (v.layers) {
+      // capa del medio: abierta por arriba, un poco más grande que la foto; capa de detrás: lisa
+      const ox = r.vx - v.overlap - 0.5, oy = r.vy - v.overlap - 0.5;
+      let pw = v.pw, ph = v.ph; if (v.landscape) [pw, ph] = [ph, pw];
+      const outer = KG.bbox([r.cut[0]]);
+      const mid = [[ [0, 0], [ox, 0], [ox, oy + ph + 1], [ox + pw + 1, oy + ph + 1], [ox + pw + 1, 0], [r.OW, 0], [r.OW, r.OH], [0, r.OH], [0, 0] ]];
+      placeNew(mk(name + " · capa del medio", v.shape === "oval" ? [r.cut[0], frEll(r.OW / 2, r.OH / 2, pw / 2 + .5, ph / 2 + .5)] : mid, [], []));
+      const backCut = [r.cut[0]].concat(v.hang ? [frEll(r.OW / 2, Math.min(6, v.border / 2), 2.25, 2.25)] : []);
+      placeNew(mk(name + " · capa de detrás", backCut, [], []));
+      toast("Tres capas: pégalas por los bordes; la foto entra por arriba");
+    }
+    if (v.stand) {
+      const t = (fitActive() || {}).t || LS.get("figT", 3), g = (fitActive() || {}).holgura ?? 0.1, w = t + g, H = 18, Wp = Math.min(70, r.OW * .6);
+      placeNew(mk(name + " · pie", [[[0, 0], [Wp / 2 - w / 2, 0], [Wp / 2 - w / 2, H / 2], [Wp / 2 + w / 2, H / 2], [Wp / 2 + w / 2, 0], [Wp, 0], [Wp, H], [0, H], [0, 0]]], [], []));
+      // ranura en la pieza de detrás (o en la única) desde abajo, en el centro
+      const target = v.layers ? P.objects[P.objects.length - 2] : front, cp = target.parts.find(pt => pt.cls === "cut");
+      const C = ClipperLib, S = 1000, toC = ps => ps.map(p => p.map(q => ({ X: Math.round(q[0] * S), Y: Math.round(q[1] * S) })));
+      const sx = target.w0 / 2, sy = target.h0, rect = [[sx - w / 2, sy - H / 2], [sx + w / 2, sy - H / 2], [sx + w / 2, sy + 2], [sx - w / 2, sy + 2]];
+      const cl = new C.Clipper(), out = new C.Paths(); cl.AddPaths(toC([cp.paths[0]]), C.PolyType.ptSubject, true); cl.AddPaths(toC([rect]), C.PolyType.ptClip, true);
+      cl.Execute(C.ClipType.ctDifference, out, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
+      cp.paths = out.map(p => { const q = p.map(z => [z.X / S, z.Y / S]); q.push(q[0].slice()); return q; }).concat(cp.paths.slice(1));
+      commit(); draw();
+    }
   }
   // --- bisagra flexible: líneas de corte al tresbolillo que dejan doblar la madera ---
   async function hingeDialog() {
@@ -497,11 +625,12 @@
     const btn = (id, label, svg) => `<button data-t="${id}"><svg viewBox="0 0 56 36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${svg}</svg>${label}</button>`;
     await dialog("Plantillas", `<div class="tplgrid">${Object.entries(KX.TEMPLATES).map(([k, T]) => btn(k, T.name, KX.previewSVG(k))).join("")}
       ${btn("box", "Caja con dientes", '<path d="M8 12l20-8 20 8v14l-20 8-20-8z"/><path d="M8 12l20 8 20-8M28 20v14"/>')}
+      ${btn("frame", "Marco de fotos", '<rect x="8" y="3" width="40" height="30" rx="3"/><rect x="15" y="9" width="26" height="18"/><path d="M15 27l8-8 6 6 4-4 8 6"/>')}
       ${btn("hinge", "Bisagra flexible", '<path d="M10 6v10M10 20v10M16 4v8M16 16v12M16 32v0M22 6v10M22 20v10M28 4v8M28 16v12M34 6v10M34 20v10M40 4v8M40 16v12M46 6v10M46 20v10"/>')}
       ${btn("focus", "Prueba de enfoque", '<path d="M6 30L50 8"/><path d="M6 30h44"/><path d="M14 26v4M24 21v9M34 16v14M44 11v19"/>')}
       ${btn("qr", "Código QR", '<rect x="16" y="4" width="10" height="10"/><rect x="30" y="4" width="10" height="10"/><rect x="16" y="20" width="10" height="10"/><path d="M31 21h3v3h-3zM37 27h3v3h-3zM31 27h3"/>')}</div>
       <p class="muted" style="margin:0;font-size:13px">Son puntos de partida: en el panel cambias la forma, los agujeros, el marco, el icono, el texto y las medidas. Y si quieres, editas los puntos del contorno o la separas en piezas.</p>`, [], (b, fin) => {
-      b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.t; if (t === "box") boxDialog(null); else if (t === "hinge") hingeDialog(); else if (t === "focus") focusDialog(); else if (t === "qr") addQR(); else addTemplate(t); });
+      b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.t; if (t === "box") boxDialog(null); else if (t === "hinge") hingeDialog(); else if (t === "frame") frameDialog(null); else if (t === "focus") focusDialog(); else if (t === "qr") addQR(); else addTemplate(t); });
     });
   }
 
@@ -778,6 +907,7 @@
     // pantalla 2: lo que hay dentro de un pack
     const inside = pk => `<div class="row" style="margin-bottom:8px;align-items:center"><button data-back>← Packs</button><b style="margin-left:6px">${esc(pk.n)}</b></div>
       ${pk.info ? `<p class="muted" style="margin:0 0 8px;font-size:13px">${esc(pk.info)}</p>` : ""}
+      ${pk.id === "marcos-fotos" ? `<button class="primary" data-framegen style="width:100%;margin-bottom:8px">Hacer un marco a mi medida y con el diseño que quiera…</button>` : ""}
       ${pk.mine ? `<div class="disgrid">${pk.items.map(it => `<div class="minecell"><button data-mine="${esc(it.id)}">${img(pk, it.id)}<b>${esc(it.n)}</b><span class="muted">${r1(it.w)}×${r1(it.h)} mm</span></button><button class="ghost minedel" data-minedel="${esc(it.id)}" title="Borrar de Mis diseños">Borrar</button></div>`).join("")}</div>` : ""}
       <div class="disgrid">${pk.mine ? "" : pk.items.map(it => `<button data-f="${esc(pk.id + "/" + it.f)}" data-n="${esc(it.n)}" title="${esc(it.d)}"${it.fig ? ` data-fig="${esc(pk.id + "/" + it.fig)}" data-info="${esc(it.info || "")}"` : ""}>${img(pk, it.f)}<b>${esc(it.n)}</b><span class="muted">${it.fig ? "Ranuras a tu medida" : r1(it.w) + "×" + r1(it.h) + " mm"}</span></button>`).join("")}</div>
       <p class="muted" style="margin:8px 0 0;font-size:13px">Se ponen a su tamaño real; luego lo cambias, añades texto o los repites como cualquier diseño.</p>`;
@@ -789,6 +919,7 @@
         box.innerHTML = pk ? inside(pk) : home(); box.scrollTop = 0;
         box.querySelectorAll("[data-pk]").forEach(x => x.onclick = () => show(x.dataset.pk));
         const bk = box.querySelector("[data-back]"); if (bk) bk.onclick = () => show(null);
+        const fg = box.querySelector("[data-framegen]"); if (fg) fg.onclick = () => { fin(null); frameDialog(null); };
         box.querySelectorAll("[data-mine]").forEach(x => x.onclick = () => { const it = pk.items.find(i => i.id === x.dataset.mine); fin(null); placeMine(it).catch(e => toast(e.message, true)); });
         box.querySelectorAll("[data-minedel]").forEach(x => x.onclick = async () => {
           if (!x.classList.contains("armed")) { x.classList.add("armed"); x.textContent = "¿Seguro?"; return; }
@@ -1633,6 +1764,7 @@
       const hasImg = o.parts.some(p => p.kind === "img");
       if ((hasPaths || hasImg) && !["tpl", "box", "qr", "marks"].includes(o.type)) tools.push(`<button class="grow" data-o="contour">${o.contour ? "Cambiar contorno…" : "Contorno de corte…"}</button>`);
       if (hasPaths && ["path", "shape", "svg", "dxf", "image"].includes(o.type) && !editing) tools.push(`<button class="grow" data-o="nodes">✎ Editar puntos</button>`);
+      if (o.frameCfg) tools.unshift(`<button class="grow primary" data-o="frameedit">Cambiar marco…</button>`);
       tools.unshift(`<button class="grow" data-o="array">Repetir en filas…</button>`, `<button class="grow" data-o="mine">★ Guardar en Mis diseños…</button>`, `<button class="grow" data-o="nest">Colocar / llenar la plancha…</button>`, `<button class="grow" data-o="price">Calcular precio…</button>`);
       const imgI = o.parts.findIndex(p => p.kind === "img");
       if (imgI >= 0) { tools.push(`<button class="grow" data-bg="${imgI}">✂ Quitar fondo…</button>`, `<button class="grow" data-trace="${imgI}">⬡ Vectorizar…</button>`, `<button class="grow" data-o="puzzle">Puzle sobre la foto…</button>`); }
@@ -1811,6 +1943,7 @@
     else if (a === "mine") { await saveMine([o]); return; }
     else if (a === "nest") { await nestDialog(); return; }
     else if (a === "puzzle") { await puzzleDialog(o); return; }
+    else if (a === "frameedit") { await frameDialog(o); return; }
     else if (a === "stand") { await standDialog(o); return; }
     else if (a === "standname") { await standingName(o); return; }
     else if (a === "price") { await priceDialog(); return; }
