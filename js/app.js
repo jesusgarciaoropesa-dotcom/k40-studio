@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.18.0";
+  const VERSION = "2.19.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -95,7 +95,7 @@
     return [
       { id: uid(), name: "Imagen y relleno", color: "#e8e2d6", mode: "raster", speed: 100, passes: 1, on: true, step: 4 },
       { id: uid(), name: "Grabado de línea", color: "#3d7bff", mode: "line", speed: 40, passes: 1, on: true },
-      { id: uid(), name: "Corte", color: "#ff3b30", mode: "cut", speed: 10, passes: 1, on: true, kerf: 0, tabsN: 0, tabsW: 0.6, tabsOuter: true, inside: true },
+      { id: uid(), name: "Corte", color: "#ff3b30", mode: "cut", speed: 10, passes: 1, on: true, kerf: fitKerf(), tabsN: 0, tabsW: 0.6, tabsOuter: true, inside: true },
     ];
   }
   let P = newProject(), SRC = {}, sel = null, tab = "obj", showPath = false, realView = false, BG = null;
@@ -104,9 +104,77 @@
   function newProject() { return { id: uid(), name: "Sin título", layers: defaultLayers(), objects: [], created: Date.now() }; }
   const layerById = id => P.layers.find(l => l.id === id);
   const layerFor = mode => P.layers.find(l => l.mode === mode) || addLayer(mode);
+  // --- ajuste de corte y encaje: se guarda en este aparato, por material; solo afecta a lo que se cree a partir de ahora ---
+  function fitAll() { return LS.get("fits", []); }
+  function fitActive() { const a = fitAll(); return a.find(f => f.id === LS.get("fitOn", null)) || null; }
+  function fitKerf() { const f = fitActive(); return f ? f.kerf : 0; }
+  const FIT_K = [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3];        // kerf probado en cada pareja agujero/pieza
+  const FIT_H = [-0.1, 0, 0.05, 0.1, 0.15, 0.2, 0.3];         // holgura probada en cada ranura del peine
+  // trazados de la prueba (mm, en su sitio): ya llevan su compensación, por eso van en una capa de corte con kerf 0
+  function fitTestPaths(t, kerf) {
+    const sq = (x, y, w) => [[x, y], [x + w, y], [x + w, y + w], [x, y + w], [x, y]], cut = [], line = [], S = 12, n = FIT_K.length;
+    const digit = (txt, x, y, h) => { // números de un trazo, como en los diseños
+      const D = { "0": [[[0, 0], [.6, 0], [.6, 1], [0, 1], [0, 0]]], "1": [[[.15, .2], [.35, 0], [.35, 1]]], "2": [[[0, .15], [.15, 0], [.5, 0], [.6, .15], [.6, .4], [0, 1], [.6, 1]]], "3": [[[0, 0], [.6, 0], [.25, .45], [.6, .6], [.6, .9], [.5, 1], [0, 1]]], "4": [[[.45, 1], [.45, 0], [0, .7], [.6, .7]]], "5": [[[.6, 0], [0, 0], [0, .45], [.5, .45], [.6, .6], [.6, .9], [.5, 1], [0, 1]]], "6": [[[.55, 0], [.1, 0], [0, .15], [0, 1], [.6, 1], [.6, .5], [0, .5]]], "7": [[[0, 0], [.6, 0], [.2, 1]]] };
+      [...txt].forEach((c, k) => (D[c] || []).forEach(pl => line.push(pl.map(q => [x + k * h * .85 + q[0] * h - h * .3, y + q[1] * h]))));
+    };
+    // placa con los agujeros (cada uno encogido kerf/2 por lado) y las piezas (cada una crecida kerf/2 por lado)
+    const W = 10 + n * 20;
+    cut.push(...KG.kerf([[[0, 0], [W, 0], [W, 30], [0, 30], [0, 0]]], kerf));
+    for (let i = 0; i < n; i++) {
+      const x = 10 + i * 20, k = FIT_K[i], c = k / 2;
+      cut.push(sq(x + c, 4 + c, S - k));
+      digit(String(i + 1), x + S / 2, 19, 6);
+      const px = x, py = 36;
+      cut.push(sq(px - c, py - c, S + k));
+      digit(String(i + 1), px + S / 2, py + 3, 6);
+    }
+    // peine de ranuras para el grosor t (las ranuras ya llevan el kerf guardado)
+    const y0 = 56, Wc = 10 + FIT_H.length * 18, comb = [[0, y0], [Wc, y0]];
+    let pts = [[0, y0]];
+    FIT_H.forEach((h, i) => { const x = 10 + i * 18, w = Math.max(0.3, t + h - kerf); pts.push([x - w / 2, y0], [x - w / 2, y0 + 14], [x + w / 2, y0 + 14], [x + w / 2, y0]); digit(String(i + 1), x, y0 + 18, 6); });
+    pts.push([Wc, y0], [Wc, y0 + 30], [0, y0 + 30], [0, y0]);
+    cut.push(pts);
+    return { cut, line };
+  }
+  async function fitTest() {
+    const a = fitActive();
+    const v = await dialog("Prueba de ajuste de corte", `<p style="margin:0 0 8px">Sirve para que lo que tiene que encajar encaje a la primera. Se hace una vez por material y se guarda en esta tablet.</p>
+      <ol style="margin:0 0 8px;padding-left:20px;font-size:14px"><li>Pon el material en la mesa y corta la prueba con la velocidad y potencia de corte que uses para él.</li>
+      <li><b>Arriba</b>: mete cada pieza en el agujero con su mismo número. Fíjate en la primera que entra justa, sin bailar y sin tener que forzarla.</li>
+      <li><b>Abajo</b>: mete un trozo del mismo tablero en las ranuras del peine y fíjate en la que encaja como quieres.</li>
+      <li>Vuelve aquí y pulsa «Ya la he cortado».</li></ol>
+      <div class="g2">${num("ftT", "Grosor del tablero (mm)", a ? a.t : LS.get("figT", 3), 'step="0.1" min="0.5" max="12"')}<label class="f"><span>Material</span><input id="ftN" value="${esc(a ? a.name : "DM 3 mm")}"></label></div>`,
+      [{ label: "Cancelar", value: null }, { label: "Ya la he cortado", value: "res" }, { label: "Poner la prueba en la mesa", cls: "primary", value: () => ({ t: clamp(+$("ftT").value || 3, 0.5, 12), name: $("ftN").value.trim() || "Material" }) }]);
+    if (!v) return;
+    if (v === "res") return fitResult();
+    LS.set("fitDraft", v);
+    const r = fitTestPaths(v.t, 0), bb = KG.bbox(r.cut), sh = p => p.map(q => [q[0] - bb.x, q[1] - bb.y]);
+    let L = P.layers.find(l => l.mode === "cut" && l.fitTest);
+    if (!L) { L = addLayer("cut"); L.name = "Corte de la prueba de ajuste"; L.kerf = 0; L.fitTest = true; }
+    const o = baseObj("path", "Prueba de ajuste · " + v.name, bb.w, bb.h);
+    o.parts.push({ layer: L.id, kind: "paths", paths: r.cut.map(sh), cls: "cut" });
+    if (r.line.length) o.parts.push({ layer: layerFor("line").id, kind: "paths", paths: r.line.map(sh), cls: "line" });
+    o.fixed = true;
+    placeNew(o); toast("Prueba en la mesa. Córtala y luego vuelve a «Ajuste de corte» para elegir el resultado.");
+  }
+  async function fitResult() {
+    const d = LS.get("fitDraft", null) || { t: 3, name: "Material" };
+    const opt = (id, arr, unit) => `<div class="seg fitpick" id="${id}">${arr.map((v, i) => `<button data-i="${i}">${i + 1}</button>`).join("")}</div>`;
+    const r = await dialog("Resultado de la prueba", `<p class="muted" style="margin:0 0 8px;font-size:13px">Prueba de ${esc(d.name)} de ${r1(d.t)} mm.</p>
+      <label class="f"><span>Arriba: primera pieza que entra justa en su agujero</span>${opt("fpK", FIT_K)}</label>
+      <label class="f"><span>Abajo: ranura del peine que encaja como quieres</span>${opt("fpH", FIT_H)}</label>
+      <label class="f"><span>Nombre para guardarlo</span><input id="fpN" value="${esc(d.name)}"></label>
+      <p class="muted" style="margin:8px 0 0;font-size:13px">Lo que ya tienes hecho no cambia. El ajuste se usa en las capas de corte nuevas y en las figuras para montar que pongas a partir de ahora.</p>`,
+      [{ label: "Cancelar", value: null }, { label: "Guardar ajuste", cls: "primary", check: () => { if (!document.querySelector("#fpK .on") || !document.querySelector("#fpH .on")) { toast("Elige un número arriba y otro abajo", true); return false; } }, value: () => ({ k: +document.querySelector("#fpK .on").dataset.i, h: +document.querySelector("#fpH .on").dataset.i, name: $("fpN").value.trim() || d.name }) }],
+      b => b.querySelectorAll(".fitpick").forEach(g => g.querySelectorAll("button").forEach(x => x.onclick = e => { e.preventDefault(); g.querySelectorAll("button").forEach(y => y.classList.toggle("on", y === x)); })));
+    if (!r) return;
+    const f = { id: uid(), name: r.name, t: d.t, kerf: FIT_K[r.k], holgura: Math.round((FIT_H[r.h] + FIT_K[r.k]) * 100) / 100, date: Date.now() };
+    const all = fitAll().filter(x => x.name !== f.name); all.push(f); LS.set("fits", all); LS.set("fitOn", f.id);
+    toast(`Guardado «${f.name}»: kerf ${f.kerf} mm, holgura ${f.holgura} mm`); renderPanel();
+  }
   function addLayer(mode) {
     const used = new Set(P.layers.map(l => l.color)), color = LAYER_COLORS.find(c => !used.has(c)) || LAYER_COLORS[P.layers.length % LAYER_COLORS.length];
-    const L = { id: uid(), name: MODES[mode] + " " + (P.layers.filter(l => l.mode === mode).length + 1), color, mode, speed: mode === "cut" ? 10 : mode === "line" ? 40 : 100, passes: 1, on: true, step: 4, kerf: 0, tabsN: 0, tabsW: 0.6, tabsOuter: true, inside: true };
+    const L = { id: uid(), name: MODES[mode] + " " + (P.layers.filter(l => l.mode === mode).length + 1), color, mode, speed: mode === "cut" ? 10 : mode === "line" ? 40 : 100, passes: 1, on: true, step: 4, kerf: mode === "cut" ? fitKerf() : 0, tabsN: 0, tabsW: 0.6, tabsOuter: true, inside: true };
     if (mode === "cut") P.layers.push(L); else if (mode === "raster") P.layers.unshift(L); else { const i = P.layers.findIndex(l => l.mode === "cut"); P.layers.splice(i < 0 ? P.layers.length : i, 0, L); }
     return L;
   }
@@ -408,12 +476,25 @@
   async function addFig(path, name, info) {
     const fig = await (await fetch("disenos/" + path)).json();
     const v = await dialog("Grosor del material", `<p class="muted" style="margin:0 0 8px;font-size:13px">Las ranuras se hacen a esta medida para que las piezas encajen. Mide tu tablero con un calibre si puedes.</p>
-      <div class="g2">${num("figT", "Grosor (mm)", LS.get("figT", fig.t0 || 3), 'step="0.1" min="0.5" max="12"')}${num("figG", "Holgura (mm)", LS.get("figG", 0.1), 'step="0.05" min="-0.5" max="1"')}</div>
+      <div class="g2">${num("figT", "Grosor (mm)", fitActive() ? fitActive().t : LS.get("figT", fig.t0 || 3), 'step="0.1" min="0.5" max="12"')}${num("figG", "Holgura (mm)", fitActive() ? fitActive().holgura : LS.get("figG", 0.1), 'step="0.05" min="-0.5" max="1"')}</div>
+      ${fitActive() ? `<p class="muted" style="margin:8px 0 0;font-size:13px">Valores del ajuste «${esc(fitActive().name)}». El kerf lo pone la capa de corte.</p>` : `<p class="muted" style="margin:8px 0 0;font-size:13px">Consejo: haz la prueba de ajuste (Máquina → Ajuste de corte y encaje) y estos valores saldrán solos.</p>`}
       <p class="muted" style="margin:8px 0 0;font-size:13px">Si entran muy duras, sube la holgura; si bailan, bájala (puede ser negativa). No le cambies el tamaño en la mesa: las ranuras dejarían de medir lo mismo que el material.${info ? "<br>" + esc(info) : ""}</p>`,
       [{ label: "Cancelar", value: null }, { label: "Poner en la mesa", cls: "primary", value: () => ({ t: clamp(+$("figT").value || 3, 0.5, 12), g: clamp(+$("figG").value || 0, -0.5, 1) }) }]);
     if (!v) return;
     LS.set("figT", v.t); LS.set("figG", v.g);
     await addVectorImport(name + " · " + r1(v.t) + " mm", buildFig(fig, v.t, v.g), "SVG");
+    const o = selObj();
+    if (o) {
+      o.fixed = true;
+      // con un ajuste en uso, las ranuras se cortan en una capa con su kerf (si no, la holgura guardada no cuadraría)
+      const f = fitActive();
+      if (f) {
+        let L = P.layers.find(l => l.mode === "cut" && !l.fitTest && (l.kerf || 0) === f.kerf);
+        if (!L) { L = addLayer("cut"); L.name = "Corte · ajuste " + f.name; L.kerf = f.kerf; }
+        o.parts.forEach(pt => { if (pt.cls === "cut") pt.layer = L.id; });
+      }
+      commit(); renderPanel(); draw();
+    }
   }
   async function designsDialog() {
     let idx;
@@ -1019,11 +1100,11 @@
       g.beginPath(); g.moveTo(cs[0][0], cs[0][1]); for (let i = 1; i < 4; i++) g.lineTo(cs[i][0], cs[i][1]); g.closePath();
       g.strokeStyle = "#ff7a1a"; g.lineWidth = 1.5; g.setLineDash([6, 4]); g.stroke(); g.setLineDash([]);
       const rh = rotHandle(o); g.beginPath(); g.moveTo((cs[0][0] + cs[1][0]) / 2, (cs[0][1] + cs[1][1]) / 2); g.lineTo(rh[0], rh[1]); g.strokeStyle = "#ff7a1a"; g.lineWidth = 1.5; g.stroke();
-      if (o.type !== "test") for (const c of cs) { g.beginPath(); g.arc(c[0], c[1], 9, 0, 7); g.fillStyle = "#14120f"; g.fill(); g.lineWidth = 2.5; g.strokeStyle = "#ff7a1a"; g.stroke(); }
+      if (o.type !== "test" && !o.fixed) for (const c of cs) { g.beginPath(); g.arc(c[0], c[1], 9, 0, 7); g.fillStyle = "#14120f"; g.fill(); g.lineWidth = 2.5; g.strokeStyle = "#ff7a1a"; g.stroke(); }
       g.beginPath(); g.arc(rh[0], rh[1], 13, 0, 7); g.fillStyle = "#ff7a1a"; g.fill();
       g.strokeStyle = "#1d0e02"; g.lineWidth = 2; g.beginPath(); g.arc(rh[0], rh[1], 6, -2.4, 1.6); g.stroke();
       // medidas
-      const bb = KG.objBox(o), [bx, by] = toScr(bb.x + bb.w / 2, bb.y + bb.h), label = `${r1(o.w)} × ${r1(o.h)} mm` + (o.rot ? ` · ${r1(o.rot)}°` : "");
+      const bb = KG.objBox(o), [bx, by] = toScr(bb.x + bb.w / 2, bb.y + bb.h), label = `${r1(o.w)} × ${r1(o.h)} mm` + (o.rot ? ` · ${r1(o.rot)}°` : "") + (o.fixed ? " · bloqueado" : "");
       g.font = "600 12px system-ui"; const tw = g.measureText(label).width + 16;
       g.fillStyle = "rgba(20,18,15,.9)"; roundRect(g, bx - tw / 2, by + 10, tw, 24, 12); g.fill(); g.fillStyle = "#f2ece1"; g.textAlign = "center"; g.fillText(label, bx, by + 26); g.textAlign = "left";
     }
@@ -1064,7 +1145,7 @@
   function hitHandle(sx, sy) {
     const o = selObj(); if (!o || nodeEdit) return null;
     const rh = rotHandle(o); if (Math.hypot(sx - rh[0], sy - rh[1]) < 24) return { kind: "rot" };
-    if (o.type === "test" || o.type === "box" || o.type === "marks") return null; // prueba y caja van siempre a tamaño real
+    if (o.type === "test" || o.type === "box" || o.type === "marks" || o.fixed) return null; // prueba, caja y tamaños bloqueados no se estiran
     const cs = KG.corners(o).map(p => toScr(p[0], p[1]));
     for (let i = 0; i < 4; i++) if (Math.hypot(sx - cs[i][0], sy - cs[i][1]) < 24) return { kind: "corner", i };
     return null;
@@ -1204,9 +1285,9 @@
   function objPanel() {
     const o = selObj();
     if (!o) {
-      const list = P.objects.slice().reverse().map(x => `<button class="ghost" data-pick="${x.id}" style="justify-content:flex-start;width:100%"><span class="sw" style="background:${(layerById((x.parts[0] || {}).layer) || {}).color || "#888"}"></span>${esc(x.name)}<span class="muted" style="margin-left:auto;font-size:12px">${r1(x.w)}×${r1(x.h)}</span></button>`).join("");
+      const list = P.objects.slice().reverse().map(x => `<button class="ghost" data-pick="${x.id}" style="justify-content:flex-start;width:100%"><span class="sw" style="background:${(layerById((x.parts[0] || {}).layer) || {}).color || "#888"}"></span>${esc(x.name)}<span class="muted" style="margin-left:auto;font-size:12px">${x.fixed ? "bloqueado · " : ""}${r1(x.w)}×${r1(x.h)}</span></button>`).join("");
       return `<div class="empty">Toca un diseño en la mesa para moverlo, girarlo o cambiar su tamaño.</div>
-        ${P.objects.length ? `<div class="card"><h4>En la mesa (${P.objects.length})</h4>${list}</div>` : ""}
+        ${P.objects.length ? `<div class="card"><h4>En la mesa (${P.objects.length})</h4>${list}<div class="row" style="margin-top:6px"><button class="grow" data-fixall="1">Bloquear el tamaño de todo</button><button class="grow" data-fixall="0">Desbloquear todo</button></div></div>` : ""}
         <div class="card"><h4>Añadir</h4><div class="g2"><button data-act="open">Archivo</button><button data-act="text">Texto</button><button data-act="shape">Forma</button><button data-act="test">Prueba</button><button data-act="dis">Diseños</button></div></div>`;
     }
     const L0 = layerById((o.parts[0] || {}).layer);
@@ -1217,6 +1298,7 @@
     secPos += `<div class="card ocard">${`<div class="g4">${num("oX", "X", r1(o.x), 'step="0.5"')}${num("oY", "Y", r1(o.y), 'step="0.5"')}${num("oW", "Ancho", r1(o.w), 'step="0.5" min="1"')}${num("oH", "Alto", r1(o.h), 'step="0.5" min="1"')}</div>
       <div class="orot"><label class="f grow"><span>Giro <b id="oRotV">${r1(o.rot)}°</b></span><input id="oRot" type="range" min="-180" max="180" step="1" value="${o.rot}"></label>
         <label class="chk sm" title="Mantener proporción"><input type="checkbox" id="oLock" ${o.lock ? "checked" : ""}> Proporción</label></div>
+      ${o.fixed ? `<p class="muted" style="margin:6px 0 0;font-size:13px">Tamaño bloqueado. Para cambiarlo, toca el candado de arriba.</p>` : ""}
       <div class="obtns"><button data-o="rotl" title="Girar a la izquierda">⟲ 90°</button><button data-o="rotr" title="Girar a la derecha">⟳ 90°</button><button class="${o.flipX ? "on" : ""}" data-o="flipx" title="Espejo horizontal">⇋</button><button class="${o.flipY ? "on" : ""}" data-o="flipy" title="Espejo vertical">⇵</button><button data-o="cx" title="Centrar en horizontal">↔</button><button data-o="cy" title="Centrar en vertical">↕</button><button data-o="corner" title="A la esquina">⌜</button></div>`}</div>`;
     if (o.type === "text") {
       const t = o.text, hl = r1(t.size * (o.h / o.h0));
@@ -1300,7 +1382,7 @@
     const tabsO = [["edit", o.type === "test" ? "Prueba" : o.type === "image" ? "Imagen" : "Editar", ed], ["pos", "Posición", secPos], ["tools", "Herramientas", secTools], ["laser", "Láser", secLaser]].filter(t => t[2]);
     let cur = LS.get("osec", "edit"); if (!tabsO.some(t => t[0] === cur)) cur = tabsO[0][0];
     h += `<div class="card ocard ohcard"><div class="ohead"><span class="sw" style="background:${o.type === "test" ? "#888" : (L0 || {}).color}"></span><input id="oName" value="${esc(o.name)}">
-        <button class="ico" data-o="dup" title="Duplicar" aria-label="Duplicar">⧉</button><button class="ico danger" data-o="del" title="Eliminar" aria-label="Eliminar">✕</button></div><div class="seg osub">${tabsO.map(t => `<button data-osec="${t[0]}" class="${t[0] === cur ? "on" : ""}">${t[1]}</button>`).join("")}</div></div>`;
+        <button class="ico${o.fixed ? " on" : ""}" data-o="fix" title="${o.fixed ? "Tamaño bloqueado: toca para desbloquear" : "Bloquear el tamaño"}" aria-label="Bloquear tamaño" aria-pressed="${o.fixed ? "true" : "false"}">${o.fixed ? `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>` : `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>`}</button><button class="ico" data-o="dup" title="Duplicar" aria-label="Duplicar">⧉</button><button class="ico danger" data-o="del" title="Eliminar" aria-label="Eliminar">✕</button></div><div class="seg osub">${tabsO.map(t => `<button data-osec="${t[0]}" class="${t[0] === cur ? "on" : ""}">${t[1]}</button>`).join("")}</div></div>`;
     h += tabsO.find(t => t[0] === cur)[2];
     return h;
   }
@@ -1343,6 +1425,7 @@
     const $ = id => document.getElementById(id) || document.createElement("input");
     const b = $("pbody");
     b.querySelectorAll("[data-pick]").forEach(x => x.onclick = () => { sel = x.dataset.pick; renderPanel(); draw(); });
+    b.querySelectorAll("[data-fixall]").forEach(x => x.onclick = () => { const v = x.dataset.fixall === "1"; P.objects.forEach(q => { q.fixed = v; }); commit(); renderPanel(); draw(); toast(v ? "Tamaño bloqueado en todos los diseños" : "Tamaños desbloqueados"); });
     b.querySelectorAll("[data-act]").forEach(x => x.onclick = () => ACT[x.dataset.act]());
     const o = selObj(); if (!o) return;
     const live = () => { o._prev = null; planCache.v = -1; draw(); };
@@ -1352,7 +1435,8 @@
     let tplT = null; const afterSize = () => { if (o.type === "shape") rebuildShape(o); if (o.type === "tpl") { clearTimeout(tplT); tplT = setTimeout(async () => { await rebuildTpl(o); planCache.v = -1; draw(); }, 200); } if (o.type === "qr") { o.qr.size = Math.max(o.w, o.h); o.w = o.h = o.qr.size; rebuildQR(o); } };
     onNum("oW", v => { v = Math.max(1, v); if (o.lock || o.type === "qr") o.h = o.h * v / o.w; o.w = v; afterSize(); updObjFields(); });
     onNum("oH", v => { v = Math.max(1, v); if (o.lock || o.type === "qr") o.w = o.w * v / o.h; o.h = v; afterSize(); updObjFields(); });
-    if (o.type === "box") { $("oW").disabled = $("oH").disabled = true; }
+    if (o.type === "box" || o.fixed) { $("oW").disabled = $("oH").disabled = true; }
+    if (o.fixed && $("txtSize")) $("txtSize").disabled = true;
     $("oLock").onchange = e => { o.lock = e.target.checked; commit(); };
     $("oRot").oninput = e => { o.rot = +e.target.value; $("oRotV").textContent = o.rot + "°"; live(); }; $("oRot").onchange = () => commit();
     b.querySelectorAll("[data-o]").forEach(x => x.onclick = () => objAction(o, x.dataset.o, x));
@@ -1433,6 +1517,7 @@
     else if (a === "cx") { const bb = KG.objBox(o); o.x += bedW() / 2 - (bb.x + bb.w / 2); }
     else if (a === "cy") { const bb = KG.objBox(o); o.y += bedH() / 2 - (bb.y + bb.h / 2); }
     else if (a === "corner") { const bb = KG.objBox(o); o.x -= bb.x; o.y -= bb.y; }
+    else if (a === "fix") { o.fixed = !o.fixed; toast(o.fixed ? "Tamaño bloqueado: puedes moverlo y girarlo, pero no estirarlo" : "Tamaño desbloqueado"); }
     else if (a === "dup") { const c = JSON.parse(JSON.stringify(o, replacer)); c.id = uid(); c.x += 5; c.y += 5; c.name = o.name + " (copia)"; P.objects.push(c); sel = c.id; }
     else if (a === "del") { P.objects = P.objects.filter(x => x !== o); sel = null; }
     else if (a === "testedit") { await testDialog(o); return; }
@@ -1477,6 +1562,7 @@
         ${used(L.id) ? `<div class="row lrun"><button class="grow primary" data-lgo="${L.id}">▶ Solo esta capa${doneLayers.has(L.id) ? " ✓" : ""}</button><button data-lframe="${L.id}">Marco</button></div>` : ""}
         <details class="lmore" data-det="lmore_${L.id}" ${LS.get("lmore_" + L.id, false) ? "open" : ""}><summary>Más opciones${L.mode === "cut" && (L.kerf || L.tabsN) ? ` · kerf ${L.kerf || 0} · puentes ${L.tabsN || 0}` : ""}</summary>
           <div class="lmore-b">
+          ${L.mode === "cut" && fitActive() && !L.fitTest && (L.kerf || 0) !== fitActive().kerf ? `<button data-lfit="${L.id}" style="width:100%">Usar el ajuste «${esc(fitActive().name)}» (kerf ${fitActive().kerf} mm)</button>` : ""}
           ${L.mode === "cut" ? `<div class="g3"><label class="f"><span>Kerf (mm)</span>${stepper("lk_" + L.id, L.kerf || 0, 0, 1, 0.02)}</label><label class="f"><span>Puentes</span>${stepper("lt_" + L.id, L.tabsN || 0, 0, 12, 1)}</label><label class="f"><span>Ancho puente</span>${stepper("lw_" + L.id, L.tabsW || 0.6, 0.2, 5, 0.1)}</label></div>
           <label class="chk"><input type="checkbox" data-l="tabsOuter" data-id="${L.id}" ${L.tabsOuter !== false ? "checked" : ""}> Puentes solo en el contorno exterior</label>
           <label class="chk"><input type="checkbox" data-l="inside" data-id="${L.id}" ${L.inside !== false ? "checked" : ""}> Cortar primero lo de dentro</label>` : ""}
@@ -1509,6 +1595,7 @@
       if (m === "raster" && !ly.step) ly.step = 4; commit(); renderPanel(); draw();
     });
     b.querySelectorAll("[data-addl]").forEach(x => x.onclick = () => { addLayer(x.dataset.addl); commit(); renderPanel(); });
+    b.querySelectorAll("[data-lfit]").forEach(x => x.onclick = () => { const L = layerById(x.dataset.lfit), f = fitActive(); if (L && f) { L.kerf = f.kerf; commit(); renderPanel(); toast("Kerf " + f.kerf + " mm en «" + L.name + "»"); } });
     b.querySelectorAll("[data-ldel]").forEach(x => x.onclick = () => { P.layers = P.layers.filter(l => l.id !== x.dataset.ldel); commit(); renderPanel(); });
     b.querySelectorAll("[data-lup],[data-ldown]").forEach(x => x.onclick = () => {
       const id = x.dataset.lup || x.dataset.ldown, i = P.layers.findIndex(l => l.id === id), j = i + (x.dataset.lup ? -1 : 1);
@@ -1614,6 +1701,11 @@
           <button data-pt="edit" data-id="${q.id}" title="Cambiar">✎</button><button data-pt="del" data-id="${q.id}" class="danger" title="Borrar">✕</button></div>`).join("")}
         <button data-pt="new">+ Guardar un soporte</button>
         <p class="muted" style="margin:0;font-size:12px">Pulsa ⌂, lleva el cabezal al soporte y guárdalo. Se ven como cruces azules en la mesa.</p></details>
+      <details class="card mdet" ${LS.get("detFit", true) ? "open" : ""} data-det="detFit"><summary><h4>Ajuste de corte y encaje${fitActive() ? " · " + esc(fitActive().name) : ""}</h4></summary>
+        ${fitAll().length ? fitAll().map(f => `<div class="ptrow"><div class="grow"><b>${esc(f.name)}</b> <small class="muted">${r1(f.t)} mm · kerf ${f.kerf} · holgura ${f.holgura}</small></div>
+          ${f.id === LS.get("fitOn", null) ? `<span class="muted" style="font-size:12px">En uso</span>` : `<button data-fit="use" data-id="${f.id}">Usar</button>`}<button data-fit="del" data-id="${f.id}" class="danger" title="Borrar">✕</button></div>`).join("") : `<p class="muted" style="margin:0;font-size:13px">Aún no hay ajustes guardados.</p>`}
+        <div class="row"><button class="grow primary" data-fit="test">Hacer la prueba</button>${fitActive() ? `<button class="grow" data-fit="off">No usar ninguno</button>` : ""}</div>
+        <p class="muted" style="margin:0;font-size:12px">El ajuste en uso se aplica a las capas de corte nuevas y a las figuras para montar que añadas. Lo que ya está hecho no cambia; si quieres aplicarlo a un proyecto, en Capas → Corte → «Usar el ajuste».</p></details>
       <details class="card mdet" ${LS.get("detCfg", false) ? "open" : ""} data-det="detCfg"><summary><h4>Ajustes de la máquina</h4></summary>
         ${cfg ? `<div class="g2">${num("mW", "Ancho mesa (mm)", cfg.bed_w, 'min="50"')}${num("mH", "Alto mesa (mm)", cfg.bed_h, 'min="50"')}</div>
         <label class="f"><span>Placa</span><select id="mB"><option value="LASER-M2" ${cfg.board === "LASER-M2" ? "selected" : ""}>M2 Nano (la habitual del K40)</option><option value="LASER-M3" ${cfg.board === "LASER-M3" ? "selected" : ""}>M3 Nano</option></select></label>`
@@ -1624,6 +1716,14 @@
   function updateMachineLive() { const p = $("mPos"); if (p) p.textContent = S.state === "disconnected" ? "Sin conectar" : S.lost ? "Posición sin fijar" : `X ${S.x_mm.toFixed(1)}   Y ${S.y_mm.toFixed(1)}`; const m = $("mMsg"); if (m) m.textContent = (LABEL[S.state] || "") + (S.message && S.state !== "idle" ? " · " + S.message : "") + (S.progress && S.state === "running" ? " · " + S.progress : ""); }
   function bindMachine() {
     const b = $("pbody"); updateMachineLive();
+    b.querySelectorAll("[data-fit]").forEach(x => x.onclick = async () => {
+      const a = x.dataset.fit, id = x.dataset.id;
+      if (a === "test") return fitTest();
+      if (a === "use") LS.set("fitOn", id);
+      if (a === "off") LS.set("fitOn", null);
+      if (a === "del") { if (!x.classList.contains("armed")) { x.classList.add("armed"); x.textContent = "¿Borrar?"; setTimeout(() => x.isConnected && renderPanel(), 3000); return; } LS.set("fits", fitAll().filter(f => f.id !== id)); if (LS.get("fitOn", null) === id) LS.set("fitOn", null); }
+      renderPanel();
+    });
     const ps = $("ptSel"); if (ps) ps.onchange = () => LS.set("ptSel", ps.value);
     b.querySelectorAll("[data-pt]").forEach(x => x.onclick = () => {
       const a = x.dataset.pt, q = savedPts().find(z => z.id === (x.dataset.id || (ps && ps.value)));
