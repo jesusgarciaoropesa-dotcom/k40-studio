@@ -1,0 +1,88 @@
+{
+ "id": "negocios",
+ "n": "Negocios y empresas",
+ "cat": "Cosas útiles",
+ "d": "Carteles con QR, portatarjetas, abierto/cerrado, placas, trofeos, llaveros con logo",
+ "info": "Donde hay un cuadrado marcado va un código QR: ponlo con la herramienta QR de K40 Studio. El logo o el nombre del negocio, con Texto o importando su imagen.",
+ "items": [
+  {
+   "f": "01-cartel-qr.svg",
+   "fig": "01-cartel-qr.json",
+   "n": "Cartel de mesa con QR",
+   "d": "Cartel de pie de 90×130 mm con hueco para un QR (carta, reseñas, Bizum…)",
+   "info": "Pon el QR en el cuadrado con la herramienta QR y encaja el pie por debajo.",
+   "w": 158.5,
+   "h": 134.0,
+   "m3d": 1
+  },
+  {
+   "f": "02-letrero-wifi.svg",
+   "fig": "02-letrero-wifi.json",
+   "n": "Letrero WiFi",
+   "d": "Cartel de pie con el símbolo del wifi, hueco para el QR de la red y líneas para el nombre y la clave",
+   "info": "Encaja el pie por debajo, cruzado.",
+   "w": 174.0,
+   "h": 144.0,
+   "m3d": 1
+  },
+  {
+   "f": "03-portatarjetas.svg",
+   "fig": "03-portatarjetas.json",
+   "n": "Portatarjetas de visita",
+   "d": "Portatarjetas de mesa: base con dos ranuras, frente bajo y respaldo (pon el logo en el respaldo)",
+   "info": "Clava las pestañas del frente y del respaldo en las ranuras de la base; un punto de cola si queda flojo.",
+   "w": 210.0,
+   "h": 92.0,
+   "m3d": 1
+  },
+  {
+   "f": "04-abierto-cerrado.svg",
+   "n": "Abierto / Cerrado",
+   "d": "Dos placas de 180×70 mm para pegar espalda con espalda y colgar en la puerta con un cordón",
+   "w": 184.0,
+   "h": 154.0
+  },
+  {
+   "f": "05-placa-puerta.svg",
+   "n": "Placa de puerta",
+   "d": "Placa de 200×60 mm con dos agujeros para tornillo; nombre y cargo con Texto",
+   "w": 204.0,
+   "h": 64.0
+  },
+  {
+   "f": "06-reservado.svg",
+   "fig": "06-reservado.json",
+   "n": "Cartel «Reservado»",
+   "d": "Cartel de mesa «Reservado» de 120 mm de pie",
+   "info": "Encaja el pie por debajo, cruzado.",
+   "w": 214.3,
+   "h": 77.0,
+   "m3d": 1
+  },
+  {
+   "f": "07-trofeo-estrella.svg",
+   "fig": "07-trofeo-estrella.json",
+   "n": "Trofeo estrella",
+   "d": "Trofeo de reconocimiento de 13 cm con estrella y placa para el nombre",
+   "info": "Encaja el pie por debajo, cruzado.",
+   "w": 180.3,
+   "h": 132.0,
+   "m3d": 1
+  },
+  {
+   "f": "08-llaveros-logo.svg",
+   "n": "Llaveros con logo",
+   "d": "10 llaveros de 44×58 mm con círculo para el logo y línea para el nombre o la web",
+   "w": 256.0,
+   "h": 128.0
+  },
+  {
+   "f": "09-posavasos-logo.svg",
+   "n": "Posavasos con logo",
+   "d": "6 posavasos de 90 mm con círculo central para el logo del bar o la empresa",
+   "w": 286.0,
+   "h": 190.0
+  }
+ ],
+ "cover": "01-cartel-qr.svg"
+}

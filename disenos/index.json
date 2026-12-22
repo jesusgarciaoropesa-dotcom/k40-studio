@@ -926,6 +926,330 @@
    "cover": "01-hogar-dulce-hogar.svg"
   },
   {
+   "id": "lamparas",
+   "n": "Lámparas nocturnas",
+   "cat": "Decoración",
+   "d": "Base con luz LED y paneles calados intercambiables",
+   "info": "La base son 3 capas pegadas: la de abajo con salida para el cable, la del medio hueca para una tira LED a pilas o USB, y la de arriba con la ranura donde se clava el panel. La ranura es para madera de 3 mm.",
+   "items": [
+    {
+     "f": "01-luna-estrellas.svg",
+     "n": "Luna y estrellas",
+     "d": "Panel calado de 120×150 mm: cielo de estrellas, luna creciente y montañas (con su base de 3 capas para la luz)",
+     "w": 264.0,
+     "h": 160.0
+    },
+    {
+     "f": "02-bosque.svg",
+     "n": "Bosque",
+     "d": "Panel de 120×150 mm con siluetas de pinos que se recortan contra la luz (con su base de 3 capas para la luz)",
+     "w": 264.0,
+     "h": 160.0
+    },
+    {
+     "f": "03-mandala.svg",
+     "n": "Mandala",
+     "d": "Panel de 120×150 mm con mandala calado: proyecta sombras en la pared (con su base de 3 capas para la luz)",
+     "w": 264.0,
+     "h": 160.0
+    },
+    {
+     "f": "04-corazones.svg",
+     "n": "Corazones",
+     "d": "Panel de 120×150 mm con corazones calados de varios tamaños (con su base de 3 capas para la luz)",
+     "w": 264.0,
+     "h": 160.0
+    },
+    {
+     "f": "05-nube-nombre.svg",
+     "n": "Nube para nombre",
+     "d": "Panel de 120×150 mm con estrellas y nube calada con una franja para el nombre del niño (con su base de 3 capas para la luz)",
+     "w": 264.0,
+     "h": 160.0
+    }
+   ],
+   "cover": "01-luna-estrellas.svg"
+  },
+  {
+   "id": "detalles-invitados",
+   "n": "Detalles para invitados",
+   "cat": "Fiestas y regalos",
+   "d": "Números de mesa, meseros, abanicos, perchas, minutas y más",
+   "info": "Pon los nombres o la fecha con la herramienta Texto donde está la línea o el hueco. Con «Llaveros y chapas en serie» puedes sacar un detalle por invitado.",
+   "items": [
+    {
+     "f": "01-numeros-mesa-1-6.svg",
+     "n": "Números de mesa 1–6",
+     "d": "Números de mesa del 1 al 6 con borde de ondas y su pie (ranuras para madera de 3 mm)",
+     "w": 296.4,
+     "h": 182.4
+    },
+    {
+     "f": "02-numeros-mesa-7-12.svg",
+     "n": "Números de mesa 7–12",
+     "d": "Números de mesa del 7 al 12 con borde de ondas y su pie (ranuras para madera de 3 mm)",
+     "w": 296.4,
+     "h": 182.4
+    },
+    {
+     "f": "03-mesero.svg",
+     "n": "Mesero «Encuentra tu mesa»",
+     "d": "Panel de 280×190 mm con 6 mesas para escribir los invitados (en Texto o a mano)",
+     "w": 284.0,
+     "h": 194.0
+    },
+    {
+     "f": "04-abanico.svg",
+     "n": "Abanico de varillas",
+     "d": "9 varillas de abanico con encaje arriba; se unen por el agujero con un remache y se pegan a tela o papel",
+     "w": 198.0,
+     "h": 154.0
+    },
+    {
+     "f": "05-percha.svg",
+     "n": "Percha para nombre",
+     "d": "Percha de 30 cm para el vestido de novia, damas o niños: el nombre va sobre la línea curva y el gancho de alambre por el agujero",
+     "w": 304.0,
+     "h": 84.0
+    },
+    {
+     "f": "06-minuta.svg",
+     "n": "Minuta de menú",
+     "d": "Minuta de 110×190 mm con borde de ondas y líneas para escribir los platos",
+     "w": 119.2,
+     "h": 199.2
+    },
+    {
+     "f": "07-llavero-marcasitios.svg",
+     "n": "Llaveros marcasitios",
+     "d": "8 llaveros de 66×32 mm que sirven de marcasitios: nombre sobre la línea y luego se lo llevan",
+     "w": 263.0,
+     "h": 76.0
+    },
+    {
+     "f": "08-libro-firmas.svg",
+     "n": "Tapa de libro de firmas",
+     "d": "Tapa de 160×200 mm con corona y «&» (iniciales a los lados) y hueco para la fecha; dos agujeros para anillas",
+     "w": 164.0,
+     "h": 204.0
+    },
+    {
+     "f": "09-servilleteros.svg",
+     "n": "Servilleteros",
+     "d": "4 servilleteros planos de 64×46 mm: la servilleta pasa por el hueco; nombre sobre la línea",
+     "w": 284.0,
+     "h": 50.0
+    }
+   ],
+   "cover": "03-mesero.svg"
+  },
+  {
+   "id": "bebes-ninos",
+   "n": "Bebés y niños",
+   "cat": "Fiestas y regalos",
+   "d": "Tablero de hitos, hucha, móvil de cuna, reloj para aprender, abecedario",
+   "info": "Para juguetes de niños pequeños usa contrachapado sin tóxicos y lija los bordes. Las piezas pequeñas no son para menores de 3 años.",
+   "items": [
+    {
+     "f": "01-tablero-hitos.svg",
+     "n": "Tablero «Mi primer año»",
+     "d": "Disco de 188 mm con los 12 meses para las fotos mes a mes del bebé (una ficha marca el mes)",
+     "w": 192.0,
+     "h": 192.0
+    },
+    {
+     "f": "02-hucha-cerdito.svg",
+     "n": "Hucha cerdito por capas",
+     "d": "Cerdito de 6 capas (unos 11 cm) que se pegan: las capas 3 y 4 llevan la ranura para las monedas, la 1 un tapón para sacarlas",
+     "w": 359.1,
+     "h": 200.9
+    },
+    {
+     "f": "03-movil-cuna.svg",
+     "n": "Móvil de cuna",
+     "d": "Aro de 156 mm con 6 agujeros y luna, estrellas, nubes y sol para colgar con hilo",
+     "w": 269.2,
+     "h": 160.0
+    },
+    {
+     "f": "04-reloj-aprender.svg",
+     "n": "Reloj para aprender la hora",
+     "d": "Esfera de 188 mm con horas grandes y minutos de 5 en 5, y dos agujas (agujero de 8,4 mm para la máquina de reloj)",
+     "w": 252.5,
+     "h": 192.0
+    },
+    {
+     "f": "05-placa-corona.svg",
+     "n": "Placa con corona",
+     "d": "Placa de puerta de 170×110 mm con corona; pon el nombre con Texto",
+     "w": 174.0,
+     "h": 115.5
+    },
+    {
+     "f": "06-placa-arcoiris.svg",
+     "n": "Placa arcoíris",
+     "d": "Arcoíris de 170 mm con franja para el nombre (para pintar cada arco de un color)",
+     "w": 174.0,
+     "h": 118.0
+    },
+    {
+     "f": "07-caja-diente.svg",
+     "n": "Caja del ratoncito Pérez",
+     "d": "Cajita redonda de 52 mm por capas: fondo, 2 aros y tapa doble con ventana de diente (pega la tapa interior bajo la de arriba)",
+     "w": 296.0,
+     "h": 64.8
+    },
+    {
+     "f": "08-abecedario-a-m.svg",
+     "n": "Abecedario A–M",
+     "d": "Letras de la A a la M de unos 45 mm, gruesas y redondeadas para jugar y aprender",
+     "w": 255.2,
+     "h": 179.9
+    },
+    {
+     "f": "09-abecedario-n-z.svg",
+     "n": "Abecedario N–Z",
+     "d": "Letras de la N a la Z de unos 45 mm, gruesas y redondeadas para jugar y aprender",
+     "w": 273.7,
+     "h": 197.5
+    }
+   ],
+   "cover": "01-tablero-hitos.svg"
+  },
+  {
+   "id": "negocios",
+   "n": "Negocios y empresas",
+   "cat": "Cosas útiles",
+   "d": "Carteles con QR, portatarjetas, abierto/cerrado, placas, trofeos, llaveros con logo",
+   "info": "Donde hay un cuadrado marcado va un código QR: ponlo con la herramienta QR de K40 Studio. El logo o el nombre del negocio, con Texto o importando su imagen.",
+   "items": [
+    {
+     "f": "01-cartel-qr.svg",
+     "fig": "01-cartel-qr.json",
+     "n": "Cartel de mesa con QR",
+     "d": "Cartel de pie de 90×130 mm con hueco para un QR (carta, reseñas, Bizum…)",
+     "info": "Pon el QR en el cuadrado con la herramienta QR y encaja el pie por debajo.",
+     "w": 158.5,
+     "h": 134.0,
+     "m3d": 1
+    },
+    {
+     "f": "02-letrero-wifi.svg",
+     "fig": "02-letrero-wifi.json",
+     "n": "Letrero WiFi",
+     "d": "Cartel de pie con el símbolo del wifi, hueco para el QR de la red y líneas para el nombre y la clave",
+     "info": "Encaja el pie por debajo, cruzado.",
+     "w": 174.0,
+     "h": 144.0,
+     "m3d": 1
+    },
+    {
+     "f": "03-portatarjetas.svg",
+     "fig": "03-portatarjetas.json",
+     "n": "Portatarjetas de visita",
+     "d": "Portatarjetas de mesa: base con dos ranuras, frente bajo y respaldo (pon el logo en el respaldo)",
+     "info": "Clava las pestañas del frente y del respaldo en las ranuras de la base; un punto de cola si queda flojo.",
+     "w": 210.0,
+     "h": 92.0,
+     "m3d": 1
+    },
+    {
+     "f": "04-abierto-cerrado.svg",
+     "n": "Abierto / Cerrado",
+     "d": "Dos placas de 180×70 mm para pegar espalda con espalda y colgar en la puerta con un cordón",
+     "w": 184.0,
+     "h": 154.0
+    },
+    {
+     "f": "05-placa-puerta.svg",
+     "n": "Placa de puerta",
+     "d": "Placa de 200×60 mm con dos agujeros para tornillo; nombre y cargo con Texto",
+     "w": 204.0,
+     "h": 64.0
+    },
+    {
+     "f": "06-reservado.svg",
+     "fig": "06-reservado.json",
+     "n": "Cartel «Reservado»",
+     "d": "Cartel de mesa «Reservado» de 120 mm de pie",
+     "info": "Encaja el pie por debajo, cruzado.",
+     "w": 214.3,
+     "h": 77.0,
+     "m3d": 1
+    },
+    {
+     "f": "07-trofeo-estrella.svg",
+     "fig": "07-trofeo-estrella.json",
+     "n": "Trofeo estrella",
+     "d": "Trofeo de reconocimiento de 13 cm con estrella y placa para el nombre",
+     "info": "Encaja el pie por debajo, cruzado.",
+     "w": 180.3,
+     "h": 132.0,
+     "m3d": 1
+    },
+    {
+     "f": "08-llaveros-logo.svg",
+     "n": "Llaveros con logo",
+     "d": "10 llaveros de 44×58 mm con círculo para el logo y línea para el nombre o la web",
+     "w": 256.0,
+     "h": 128.0
+    },
+    {
+     "f": "09-posavasos-logo.svg",
+     "n": "Posavasos con logo",
+     "d": "6 posavasos de 90 mm con círculo central para el logo del bar o la empresa",
+     "w": 286.0,
+     "h": 190.0
+    }
+   ],
+   "cover": "01-cartel-qr.svg"
+  },
+  {
+   "id": "huerto-jardin",
+   "n": "Huerto y jardín",
+   "cat": "Cosas útiles",
+   "d": "Marcadores de plantas, cartel del huerto y etiquetas",
+   "info": "Para el exterior usa contrachapado marino o dale aceite de linaza; el DM se hincha con el agua.",
+   "items": [
+    {
+     "f": "01-marcadores-huerto.svg",
+     "n": "Marcadores de huerto",
+     "d": "8 estacas de 162 mm para el huerto con el nombre grabado",
+     "w": 286.0,
+     "h": 166.0
+    },
+    {
+     "f": "02-marcadores-aromaticas.svg",
+     "n": "Marcadores de aromáticas",
+     "d": "8 estacas para aromáticas con el nombre grabado",
+     "w": 286.0,
+     "h": 166.0
+    },
+    {
+     "f": "03-cartel-huerto.svg",
+     "n": "Cartel «Mi huerto»",
+     "d": "Cartel de 180 mm con estaca para clavar en la tierra",
+     "w": 184.0,
+     "h": 204.0
+    },
+    {
+     "f": "04-etiquetas-macetas.svg",
+     "n": "Etiquetas para macetas",
+     "d": "10 etiquetas de 50×86 mm para colgar de las macetas: planta y fecha de siembra en las líneas",
+     "w": 282.0,
+     "h": 190.0
+    },
+    {
+     "f": "05-etiquetas-semillas.svg",
+     "n": "Tapas para tarros de semillas",
+     "d": "12 discos festoneados de 52 mm para las tapas de los tarros de semillas (nombre en la línea)",
+     "w": 269.9,
+     "h": 184.0
+    }
+   ],
+   "cover": "03-cartel-huerto.svg"
+  },
+  {
    "id": "casa-cocina",
    "n": "Casa y cocina",
    "cat": "Cosas útiles",

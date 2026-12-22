@@ -1,0 +1,73 @@
+{
+ "id": "bebes-ninos",
+ "n": "Bebés y niños",
+ "cat": "Fiestas y regalos",
+ "d": "Tablero de hitos, hucha, móvil de cuna, reloj para aprender, abecedario",
+ "info": "Para juguetes de niños pequeños usa contrachapado sin tóxicos y lija los bordes. Las piezas pequeñas no son para menores de 3 años.",
+ "items": [
+  {
+   "f": "01-tablero-hitos.svg",
+   "n": "Tablero «Mi primer año»",
+   "d": "Disco de 188 mm con los 12 meses para las fotos mes a mes del bebé (una ficha marca el mes)",
+   "w": 192.0,
+   "h": 192.0
+  },
+  {
+   "f": "02-hucha-cerdito.svg",
+   "n": "Hucha cerdito por capas",
+   "d": "Cerdito de 6 capas (unos 11 cm) que se pegan: las capas 3 y 4 llevan la ranura para las monedas, la 1 un tapón para sacarlas",
+   "w": 359.1,
+   "h": 200.9
+  },
+  {
+   "f": "03-movil-cuna.svg",
+   "n": "Móvil de cuna",
+   "d": "Aro de 156 mm con 6 agujeros y luna, estrellas, nubes y sol para colgar con hilo",
+   "w": 269.2,
+   "h": 160.0
+  },
+  {
+   "f": "04-reloj-aprender.svg",
+   "n": "Reloj para aprender la hora",
+   "d": "Esfera de 188 mm con horas grandes y minutos de 5 en 5, y dos agujas (agujero de 8,4 mm para la máquina de reloj)",
+   "w": 252.5,
+   "h": 192.0
+  },
+  {
+   "f": "05-placa-corona.svg",
+   "n": "Placa con corona",
+   "d": "Placa de puerta de 170×110 mm con corona; pon el nombre con Texto",
+   "w": 174.0,
+   "h": 115.5
+  },
+  {
+   "f": "06-placa-arcoiris.svg",
+   "n": "Placa arcoíris",
+   "d": "Arcoíris de 170 mm con franja para el nombre (para pintar cada arco de un color)",
+   "w": 174.0,
+   "h": 118.0
+  },
+  {
+   "f": "07-caja-diente.svg",
+   "n": "Caja del ratoncito Pérez",
+   "d": "Cajita redonda de 52 mm por capas: fondo, 2 aros y tapa doble con ventana de diente (pega la tapa interior bajo la de arriba)",
+   "w": 296.0,
+   "h": 64.8
+  },
+  {
+   "f": "08-abecedario-a-m.svg",
+   "n": "Abecedario A–M",
+   "d": "Letras de la A a la M de unos 45 mm, gruesas y redondeadas para jugar y aprender",
+   "w": 255.2,
+   "h": 179.9
+  },
+  {
+   "f": "09-abecedario-n-z.svg",
+   "n": "Abecedario N–Z",
+   "d": "Letras de la N a la Z de unos 45 mm, gruesas y redondeadas para jugar y aprender",
+   "w": 273.7,
+   "h": 197.5
+  }
+ ],
+ "cover": "01-tablero-hitos.svg"
+}

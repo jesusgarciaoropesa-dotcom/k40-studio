@@ -1,0 +1,45 @@
+{
+ "id": "lamparas",
+ "n": "Lámparas nocturnas",
+ "cat": "Decoración",
+ "d": "Base con luz LED y paneles calados intercambiables",
+ "info": "La base son 3 capas pegadas: la de abajo con salida para el cable, la del medio hueca para una tira LED a pilas o USB, y la de arriba con la ranura donde se clava el panel. La ranura es para madera de 3 mm.",
+ "items": [
+  {
+   "f": "01-luna-estrellas.svg",
+   "n": "Luna y estrellas",
+   "d": "Panel calado de 120×150 mm: cielo de estrellas, luna creciente y montañas (con su base de 3 capas para la luz)",
+   "w": 264.0,
+   "h": 160.0
+  },
+  {
+   "f": "02-bosque.svg",
+   "n": "Bosque",
+   "d": "Panel de 120×150 mm con siluetas de pinos que se recortan contra la luz (con su base de 3 capas para la luz)",
+   "w": 264.0,
+   "h": 160.0
+  },
+  {
+   "f": "03-mandala.svg",
+   "n": "Mandala",
+   "d": "Panel de 120×150 mm con mandala calado: proyecta sombras en la pared (con su base de 3 capas para la luz)",
+   "w": 264.0,
+   "h": 160.0
+  },
+  {
+   "f": "04-corazones.svg",
+   "n": "Corazones",
+   "d": "Panel de 120×150 mm con corazones calados de varios tamaños (con su base de 3 capas para la luz)",
+   "w": 264.0,
+   "h": 160.0
+  },
+  {
+   "f": "05-nube-nombre.svg",
+   "n": "Nube para nombre",
+   "d": "Panel de 120×150 mm con estrellas y nube calada con una franja para el nombre del niño (con su base de 3 capas para la luz)",
+   "w": 264.0,
+   "h": 160.0
+  }
+ ],
+ "cover": "01-luna-estrellas.svg"
+}

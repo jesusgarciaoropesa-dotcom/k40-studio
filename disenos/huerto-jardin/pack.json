@@ -1,0 +1,45 @@
+{
+ "id": "huerto-jardin",
+ "n": "Huerto y jardín",
+ "cat": "Cosas útiles",
+ "d": "Marcadores de plantas, cartel del huerto y etiquetas",
+ "info": "Para el exterior usa contrachapado marino o dale aceite de linaza; el DM se hincha con el agua.",
+ "items": [
+  {
+   "f": "01-marcadores-huerto.svg",
+   "n": "Marcadores de huerto",
+   "d": "8 estacas de 162 mm para el huerto con el nombre grabado",
+   "w": 286.0,
+   "h": 166.0
+  },
+  {
+   "f": "02-marcadores-aromaticas.svg",
+   "n": "Marcadores de aromáticas",
+   "d": "8 estacas para aromáticas con el nombre grabado",
+   "w": 286.0,
+   "h": 166.0
+  },
+  {
+   "f": "03-cartel-huerto.svg",
+   "n": "Cartel «Mi huerto»",
+   "d": "Cartel de 180 mm con estaca para clavar en la tierra",
+   "w": 184.0,
+   "h": 204.0
+  },
+  {
+   "f": "04-etiquetas-macetas.svg",
+   "n": "Etiquetas para macetas",
+   "d": "10 etiquetas de 50×86 mm para colgar de las macetas: planta y fecha de siembra en las líneas",
+   "w": 282.0,
+   "h": 190.0
+  },
+  {
+   "f": "05-etiquetas-semillas.svg",
+   "n": "Tapas para tarros de semillas",
+   "d": "12 discos festoneados de 52 mm para las tapas de los tarros de semillas (nombre en la línea)",
+   "w": 269.9,
+   "h": 184.0
+  }
+ ],
+ "cover": "03-cartel-huerto.svg"
+}

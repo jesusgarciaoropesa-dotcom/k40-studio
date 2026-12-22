@@ -1,0 +1,73 @@
+{
+ "id": "detalles-invitados",
+ "n": "Detalles para invitados",
+ "cat": "Fiestas y regalos",
+ "d": "Números de mesa, meseros, abanicos, perchas, minutas y más",
+ "info": "Pon los nombres o la fecha con la herramienta Texto donde está la línea o el hueco. Con «Llaveros y chapas en serie» puedes sacar un detalle por invitado.",
+ "items": [
+  {
+   "f": "01-numeros-mesa-1-6.svg",
+   "n": "Números de mesa 1–6",
+   "d": "Números de mesa del 1 al 6 con borde de ondas y su pie (ranuras para madera de 3 mm)",
+   "w": 296.4,
+   "h": 182.4
+  },
+  {
+   "f": "02-numeros-mesa-7-12.svg",
+   "n": "Números de mesa 7–12",
+   "d": "Números de mesa del 7 al 12 con borde de ondas y su pie (ranuras para madera de 3 mm)",
+   "w": 296.4,
+   "h": 182.4
+  },
+  {
+   "f": "03-mesero.svg",
+   "n": "Mesero «Encuentra tu mesa»",
+   "d": "Panel de 280×190 mm con 6 mesas para escribir los invitados (en Texto o a mano)",
+   "w": 284.0,
+   "h": 194.0
+  },
+  {
+   "f": "04-abanico.svg",
+   "n": "Abanico de varillas",
+   "d": "9 varillas de abanico con encaje arriba; se unen por el agujero con un remache y se pegan a tela o papel",
+   "w": 198.0,
+   "h": 154.0
+  },
+  {
+   "f": "05-percha.svg",
+   "n": "Percha para nombre",
+   "d": "Percha de 30 cm para el vestido de novia, damas o niños: el nombre va sobre la línea curva y el gancho de alambre por el agujero",
+   "w": 304.0,
+   "h": 84.0
+  },
+  {
+   "f": "06-minuta.svg",
+   "n": "Minuta de menú",
+   "d": "Minuta de 110×190 mm con borde de ondas y líneas para escribir los platos",
+   "w": 119.2,
+   "h": 199.2
+  },
+  {
+   "f": "07-llavero-marcasitios.svg",
+   "n": "Llaveros marcasitios",
+   "d": "8 llaveros de 66×32 mm que sirven de marcasitios: nombre sobre la línea y luego se lo llevan",
+   "w": 263.0,
+   "h": 76.0
+  },
+  {
+   "f": "08-libro-firmas.svg",
+   "n": "Tapa de libro de firmas",
+   "d": "Tapa de 160×200 mm con corona y «&» (iniciales a los lados) y hueco para la fecha; dos agujeros para anillas",
+   "w": 164.0,
+   "h": 204.0
+  },
+  {
+   "f": "09-servilleteros.svg",
+   "n": "Servilleteros",
+   "d": "4 servilleteros planos de 64×46 mm: la servilleta pasa por el hueco; nombre sobre la línea",
+   "w": 284.0,
+   "h": 50.0
+  }
+ ],
+ "cover": "03-mesero.svg"
+}

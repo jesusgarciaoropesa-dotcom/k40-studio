@@ -189,3 +189,21 @@ def capa_cuadro(w, h, silueta, borde=6, r=3):
     g = unary_union([marco, silueta.intersection(box(0, 0, w, h))])
     g = mayor(g.buffer(-.3).buffer(.3))
     return Polygon(g.exterior, [r for r in g.interiors if Polygon(r).area > 1.5])
+
+def de_pie(pk, fid, nombre, placa, base_y, titulo, ayuda="", lineas=None, pie_largo=None, prof=None):
+    """Placa que se tiene de pie con un pie cruzado por debajo (ranuras a media madera).
+    placa: polígono con su base recta en y = base_y. lineas: listas de puntos que se graban."""
+    from _lib import slot, rrect, M_id, M_cruce
+    x0, y0, x1, y1 = placa.bounds; cx = (x0 + x1) / 2; h = base_y - y0
+    d = min(12, h * .25); L = pie_largo or max(40, (x1 - x0) * .55); P = prof or 16
+    px = x1 + 15; pie = rrect(px, base_y - P, px + L, base_y, 3)
+    pk.add_fig(fid, nombre, [(placa, [slot(cx, base_y, -90, d)], lineas or []), (pie, [slot(px + L / 2, base_y - P, 90, P - d if P - d > 4 else P / 2)], [])], titulo,
+               ayuda or "Encaja el pie por debajo, cruzado.", montaje=[M_id(), M_cruce(cx, base_y, px + L / 2, base_y)])
+
+def txt_lineas(txt, fuente, x, y, alto):
+    """Texto como contornos para grabar en línea (sirve dentro de las figuras, que solo graban líneas)."""
+    from _lib import texto
+    g = texto(txt, fuente, x, y, alto); out = []
+    for p in getattr(g, "geoms", [g]):
+        out.append(list(p.exterior.coords)); out += [list(r.coords) for r in p.interiors]
+    return out
