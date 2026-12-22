@@ -1,0 +1,37 @@
+{
+ "id": "joyeria",
+ "n": "Joyeros",
+ "cat": "Cosas útiles",
+ "d": "Árbol para joyas, soporte de pendientes y bandeja de anillos",
+ "info": "",
+ "items": [
+  {
+   "f": "01-arbol-joyas.svg",
+   "fig": "01-arbol-joyas.json",
+   "n": "Árbol para joyas",
+   "d": "Árbol para colgar collares, pulseras y anillos, de 15 cm, con pie cruzado",
+   "info": "Encaja el pie por debajo de la base del árbol.",
+   "w": 184.0,
+   "h": 142.0,
+   "m3d": 1
+  },
+  {
+   "f": "02-soporte-pendientes.svg",
+   "fig": "02-soporte-pendientes.json",
+   "n": "Soporte de pendientes",
+   "d": "Placa de 12x10 cm con 45 agujeros para pendientes y un pie cruzado",
+   "info": "Encaja el pie por debajo de la placa.",
+   "w": 204.0,
+   "h": 116.0,
+   "m3d": 1
+  },
+  {
+   "f": "03-bandeja-anillos.svg",
+   "n": "Bandeja de anillos",
+   "d": "Bandeja de 12x6 cm con 5 ranuras para anillos (pégala sobre otra base lisa del mismo tamaño)",
+   "w": 124.0,
+   "h": 64.0
+  }
+ ],
+ "cover": "01-arbol-joyas.svg"
+}

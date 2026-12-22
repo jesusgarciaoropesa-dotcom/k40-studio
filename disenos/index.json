@@ -71,6 +71,58 @@
    "cover": "00-hoja-completa-300x200.svg"
   },
   {
+   "id": "navidad-2",
+   "n": "Navidad 2",
+   "cat": "Fiestas y regalos",
+   "d": "Muñeco de nieve, campana, bastón, gorro, regalo y letrero",
+   "info": "",
+   "items": [
+    {
+     "f": "01-muneco-nieve.svg",
+     "n": "Muñeco de nieve",
+     "d": "Muñeco de nieve colgante de 10 cm",
+     "w": 52.0,
+     "h": 102.0
+    },
+    {
+     "f": "02-campana.svg",
+     "n": "Campana",
+     "d": "Campana colgante de 7 cm",
+     "w": 44.0,
+     "h": 65.0
+    },
+    {
+     "f": "03-baston.svg",
+     "n": "Bastón de caramelo",
+     "d": "Bastón de caramelo de 8 cm con rayas grabadas (cuélgalo del gancho)",
+     "w": 37.0,
+     "h": 85.0
+    },
+    {
+     "f": "04-gorro.svg",
+     "n": "Gorro de Papá Noel",
+     "d": "Gorro de Papá Noel de 7 cm, se cuelga por la borla",
+     "w": 66.0,
+     "h": 54.0
+    },
+    {
+     "f": "05-regalo.svg",
+     "n": "Regalo",
+     "d": "Paquete de regalo colgante de 6 cm con lazo",
+     "w": 52.0,
+     "h": 58.0
+    },
+    {
+     "f": "06-letrero-feliz-navidad.svg",
+     "n": "Letrero «Feliz Navidad»",
+     "d": "Letrero colgante «Feliz Navidad» con dos agujeros para la cuerda",
+     "w": 163.7,
+     "h": 34.0
+    }
+   ],
+   "cover": "01-muneco-nieve.svg"
+  },
+  {
    "id": "san-valentin",
    "n": "San Valentín",
    "items": [
@@ -476,6 +528,74 @@
    ]
   },
   {
+   "id": "relojes",
+   "n": "Relojes",
+   "cat": "Cosas útiles",
+   "d": "Esferas de reloj de pared para mecanismo de cuarzo",
+   "info": "Agujero central de 8 mm: comprueba que coincide con el eje de tu mecanismo antes de cortar.",
+   "items": [
+    {
+     "f": "01-reloj-clasico.svg",
+     "n": "Reloj clásico",
+     "d": "Reloj de 18 cm con números y minutos grabados",
+     "w": 184.0,
+     "h": 184.0
+    },
+    {
+     "f": "02-reloj-minimalista.svg",
+     "n": "Reloj minimalista",
+     "d": "Reloj de 18 cm con rayas grabadas, sin números",
+     "w": 184.0,
+     "h": 184.0
+    },
+    {
+     "f": "03-reloj-romano.svg",
+     "n": "Reloj romano calado",
+     "d": "Reloj de 18 cm con aro de números romanos y centro calado",
+     "w": 184.0,
+     "h": 184.0
+    }
+   ],
+   "cover": "01-reloj-clasico.svg"
+  },
+  {
+   "id": "joyeria",
+   "n": "Joyeros",
+   "cat": "Cosas útiles",
+   "d": "Árbol para joyas, soporte de pendientes y bandeja de anillos",
+   "info": "",
+   "items": [
+    {
+     "f": "01-arbol-joyas.svg",
+     "fig": "01-arbol-joyas.json",
+     "n": "Árbol para joyas",
+     "d": "Árbol para colgar collares, pulseras y anillos, de 15 cm, con pie cruzado",
+     "info": "Encaja el pie por debajo de la base del árbol.",
+     "w": 184.0,
+     "h": 142.0,
+     "m3d": 1
+    },
+    {
+     "f": "02-soporte-pendientes.svg",
+     "fig": "02-soporte-pendientes.json",
+     "n": "Soporte de pendientes",
+     "d": "Placa de 12x10 cm con 45 agujeros para pendientes y un pie cruzado",
+     "info": "Encaja el pie por debajo de la placa.",
+     "w": 204.0,
+     "h": 116.0,
+     "m3d": 1
+    },
+    {
+     "f": "03-bandeja-anillos.svg",
+     "n": "Bandeja de anillos",
+     "d": "Bandeja de 12x6 cm con 5 ranuras para anillos (pégala sobre otra base lisa del mismo tamaño)",
+     "w": 124.0,
+     "h": 64.0
+    }
+   ],
+   "cover": "01-arbol-joyas.svg"
+  },
+  {
    "id": "decoracion-montar",
    "n": "Decoración para montar",
    "cat": "Figuras para montar",
@@ -662,6 +782,51 @@
     }
    ],
    "cover": "01-avion.svg"
+  },
+  {
+   "id": "juguetes",
+   "n": "Juguetes",
+   "cat": "Figuras para montar",
+   "d": "Encajable de formas, damas, memoria y peonza de dedo",
+   "info": "Lija bien los bordes si son para niños pequeños.",
+   "items": [
+    {
+     "f": "01-encajable-formas.svg",
+     "n": "Encajable de formas",
+     "d": "Tablero de 20 cm con 5 formas para encajar (círculo, estrella, corazón, cuadrado y triángulo)",
+     "w": 204.0,
+     "h": 104.4
+    },
+    {
+     "f": "02-tablero-damas.svg",
+     "n": "Tablero de damas",
+     "d": "Tablero de damas o ajedrez de 17 cm con las casillas grabadas",
+     "w": 174.0,
+     "h": 174.0
+    },
+    {
+     "f": "03-fichas-damas.svg",
+     "n": "Fichas de damas",
+     "d": "24 fichas de 17 mm: 12 con círculo grabado y 12 con punto",
+     "w": 161.0,
+     "h": 61.0
+    },
+    {
+     "f": "04-juego-memoria.svg",
+     "n": "Juego de memoria",
+     "d": "Juego de memoria: 16 fichas de 3 cm con 8 parejas de dibujos",
+     "w": 136.0,
+     "h": 136.0
+    },
+    {
+     "f": "05-peonza.svg",
+     "n": "Peonza",
+     "d": "Peonza: disco de 5,6 cm y eje que entra a presión en el agujero cuadrado (si queda flojo, una gota de cola)",
+     "w": 80.0,
+     "h": 62.0
+    }
+   ],
+   "cover": "01-encajable-formas.svg"
   }
  ]
 }

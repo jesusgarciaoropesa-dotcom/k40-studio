@@ -1,0 +1,52 @@
+{
+ "id": "navidad-2",
+ "n": "Navidad 2",
+ "cat": "Fiestas y regalos",
+ "d": "Muñeco de nieve, campana, bastón, gorro, regalo y letrero",
+ "info": "",
+ "items": [
+  {
+   "f": "01-muneco-nieve.svg",
+   "n": "Muñeco de nieve",
+   "d": "Muñeco de nieve colgante de 10 cm",
+   "w": 52.0,
+   "h": 102.0
+  },
+  {
+   "f": "02-campana.svg",
+   "n": "Campana",
+   "d": "Campana colgante de 7 cm",
+   "w": 44.0,
+   "h": 65.0
+  },
+  {
+   "f": "03-baston.svg",
+   "n": "Bastón de caramelo",
+   "d": "Bastón de caramelo de 8 cm con rayas grabadas (cuélgalo del gancho)",
+   "w": 37.0,
+   "h": 85.0
+  },
+  {
+   "f": "04-gorro.svg",
+   "n": "Gorro de Papá Noel",
+   "d": "Gorro de Papá Noel de 7 cm, se cuelga por la borla",
+   "w": 66.0,
+   "h": 54.0
+  },
+  {
+   "f": "05-regalo.svg",
+   "n": "Regalo",
+   "d": "Paquete de regalo colgante de 6 cm con lazo",
+   "w": 52.0,
+   "h": 58.0
+  },
+  {
+   "f": "06-letrero-feliz-navidad.svg",
+   "n": "Letrero «Feliz Navidad»",
+   "d": "Letrero colgante «Feliz Navidad» con dos agujeros para la cuerda",
+   "w": 163.7,
+   "h": 34.0
+  }
+ ],
+ "cover": "01-muneco-nieve.svg"
+}

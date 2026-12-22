@@ -1,0 +1,31 @@
+{
+ "id": "relojes",
+ "n": "Relojes",
+ "cat": "Cosas útiles",
+ "d": "Esferas de reloj de pared para mecanismo de cuarzo",
+ "info": "Agujero central de 8 mm: comprueba que coincide con el eje de tu mecanismo antes de cortar.",
+ "items": [
+  {
+   "f": "01-reloj-clasico.svg",
+   "n": "Reloj clásico",
+   "d": "Reloj de 18 cm con números y minutos grabados",
+   "w": 184.0,
+   "h": 184.0
+  },
+  {
+   "f": "02-reloj-minimalista.svg",
+   "n": "Reloj minimalista",
+   "d": "Reloj de 18 cm con rayas grabadas, sin números",
+   "w": 184.0,
+   "h": 184.0
+  },
+  {
+   "f": "03-reloj-romano.svg",
+   "n": "Reloj romano calado",
+   "d": "Reloj de 18 cm con aro de números romanos y centro calado",
+   "w": 184.0,
+   "h": 184.0
+  }
+ ],
+ "cover": "01-reloj-clasico.svg"
+}

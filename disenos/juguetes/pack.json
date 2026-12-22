@@ -1,0 +1,45 @@
+{
+ "id": "juguetes",
+ "n": "Juguetes",
+ "cat": "Figuras para montar",
+ "d": "Encajable de formas, damas, memoria y peonza de dedo",
+ "info": "Lija bien los bordes si son para niños pequeños.",
+ "items": [
+  {
+   "f": "01-encajable-formas.svg",
+   "n": "Encajable de formas",
+   "d": "Tablero de 20 cm con 5 formas para encajar (círculo, estrella, corazón, cuadrado y triángulo)",
+   "w": 204.0,
+   "h": 104.4
+  },
+  {
+   "f": "02-tablero-damas.svg",
+   "n": "Tablero de damas",
+   "d": "Tablero de damas o ajedrez de 17 cm con las casillas grabadas",
+   "w": 174.0,
+   "h": 174.0
+  },
+  {
+   "f": "03-fichas-damas.svg",
+   "n": "Fichas de damas",
+   "d": "24 fichas de 17 mm: 12 con círculo grabado y 12 con punto",
+   "w": 161.0,
+   "h": 61.0
+  },
+  {
+   "f": "04-juego-memoria.svg",
+   "n": "Juego de memoria",
+   "d": "Juego de memoria: 16 fichas de 3 cm con 8 parejas de dibujos",
+   "w": 136.0,
+   "h": 136.0
+  },
+  {
+   "f": "05-peonza.svg",
+   "n": "Peonza",
+   "d": "Peonza: disco de 5,6 cm y eje que entra a presión en el agujero cuadrado (si queda flojo, una gota de cola)",
+   "w": 80.0,
+   "h": 62.0
+  }
+ ],
+ "cover": "01-encajable-formas.svg"
+}

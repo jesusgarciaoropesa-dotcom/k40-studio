@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.24.0";
+  const VERSION = "2.25.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -588,6 +588,29 @@
     pz.parts.push({ layer: layerFor("cut").id, kind: "paths", paths, cls: "cut" });
     P.objects.push(pz); o.fixed = true; sel = pz.id; commit(); renderPanel(); draw();
     toast(`Puzle de ${v.cols * v.rows} piezas encima de la foto. Se moverán juntos si mueves los dos.`);
+  }
+  // --- nombre de pie: el texto se une con una barra por debajo, se convierte en contorno de corte y luego se le pone peana o soportes ---
+  async function standingName(o) {
+    const pt = o.parts[0]; if (!pt || !pt.paths || !pt.paths.length) return;
+    const C = ClipperLib, S = 1000, toC = ps => ps.map(p => p.map(q => ({ X: Math.round(q[0] * S), Y: Math.round(q[1] * S) })));
+    const k = o.h / o.h0, W = o.w0;
+    // línea base = donde acaba por abajo la mayoría de las letras (mediana del fondo de cada trazo grande)
+    const bots = pt.paths.filter(p => p.length > 2 && Math.abs(KG.area(p)) > 1).map(p => Math.max(...p.map(q => q[1]))).sort((a, b) => a - b);
+    const base = bots.length ? bots[Math.floor(bots.length / 2)] : o.h0;
+    // grosor extra para que las letras finas aguanten y queden unidas
+    const co = new C.ClipperOffset(2, 0.25 * S), grown = new C.Paths(); co.AddPaths(toC(pt.paths.filter(p => p.length > 2)), C.JoinType.jtRound, C.EndType.etClosedPolygon); co.Execute(grown, 1.0 / k * S);
+    const bar = [[1, base - 1.5 / k], [W - 1, base - 1.5 / k], [W - 1, base + 3.5 / k], [1, base + 3.5 / k]];
+    const cl = new C.Clipper(), out = new C.Paths(); cl.AddPaths(grown, C.PolyType.ptSubject, true); cl.AddPaths(toC([bar]), C.PolyType.ptClip, true);
+    cl.Execute(C.ClipType.ctUnion, out, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
+    // solo la pieza más grande (lo que no queda unido a la barra se perdería al cortar)
+    const rings = out.map(p => { const r = p.map(q => [q.X / S, q.Y / S]); r.push(r[0].slice()); return r; });
+    const outer = rings.reduce((a, b) => Math.abs(KG.area(b)) > Math.abs(KG.area(a)) ? b : a);
+    const keep = rings.filter(r => r === outer || KG.area(r) * KG.area(outer) < 0);
+    const lost = rings.filter(r => !keep.includes(r) && Math.abs(KG.area(r)) > 2).length;
+    const no = pathObjFrom(o, o.text.text.split("\n")[0] + " (de pie)", layerFor("cut").id, "cut", keep);
+    P.objects = P.objects.filter(x => x !== o); P.objects.push(no); sel = no.id; commit(); renderPanel(); draw();
+    if (lost) toast(`Ojo: ${lost} trozo(s) no quedaban unidos (puntos de la i, tildes…) y se han quitado`, true);
+    await standDialog(no);
   }
   // --- hacer que una silueta se tenga de pie: pestañas + peana, o ranuras + soportes cruzados ---
   async function standDialog(o) {
@@ -1606,6 +1629,7 @@
       const hasPaths = o.parts.some(p => p.kind === "paths" && !p.contour);
       const tools = [];
       if (["text", "tpl", "qr"].includes(o.type)) tools.push(`<button class="grow" data-o="names">Nombres en serie…</button>`);
+      if (o.type === "text") tools.push(`<button class="grow" data-o="standname">Nombre de pie (para cortar)…</button>`);
       const hasImg = o.parts.some(p => p.kind === "img");
       if ((hasPaths || hasImg) && !["tpl", "box", "qr", "marks"].includes(o.type)) tools.push(`<button class="grow" data-o="contour">${o.contour ? "Cambiar contorno…" : "Contorno de corte…"}</button>`);
       if (hasPaths && ["path", "shape", "svg", "dxf", "image"].includes(o.type) && !editing) tools.push(`<button class="grow" data-o="nodes">✎ Editar puntos</button>`);
@@ -1788,6 +1812,7 @@
     else if (a === "nest") { await nestDialog(); return; }
     else if (a === "puzzle") { await puzzleDialog(o); return; }
     else if (a === "stand") { await standDialog(o); return; }
+    else if (a === "standname") { await standingName(o); return; }
     else if (a === "price") { await priceDialog(); return; }
     else if (a === "names") { await namesDialog(o); return; }
     else if (a === "contour") { await contourDialog(o); return; }
