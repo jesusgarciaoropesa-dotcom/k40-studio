@@ -2,7 +2,7 @@
    Funciona en dos modos (se elige solo): "servidor" (el PC con el puente Python) y "USB directo" (Chrome en la tablet). */
 (function () {
   "use strict";
-  const VERSION = "2.35.0";
+  const VERSION = "2.36.0";
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -273,6 +273,71 @@
     }
   }
   // --- llaveros y chapas en serie: una lista de nombres, una hoja llena; lo que no cabe queda para la siguiente tanda ---
+  // --- nombres recortados en serie: marcasitios, nombres para pegar en perchas o cajas, toppers, llaveros ---
+  // Lo que más venden las tiendas: el nombre entero en una sola pieza, con las letras soldadas por una barra bajo la línea base.
+  function weldName(paths, k, opt) {
+    const C = ClipperLib, S = 1000, toC = ps => ps.map(p => p.map(q => ({ X: Math.round(q[0] * S), Y: Math.round(q[1] * S) })));
+    const big = paths.filter(p => p.length > 2);
+    const bots = big.filter(p => Math.abs(KG.area(p)) > 0.5).map(p => Math.max(...p.map(q => q[1]))).sort((a, b) => a - b);
+    const bb = KG.bbox(big), base = bots.length ? bots[Math.floor(bots.length / 2)] : bb.y + bb.h;
+    const co = new C.ClipperOffset(2, 0.25 * S), grown = new C.Paths(); co.AddPaths(toC(big), C.JoinType.jtRound, C.EndType.etClosedPolygon); co.Execute(grown, opt.thick * S);
+    const bh = opt.bar, rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    const extra = [rect(bb.x + 1, base - bh * .45, bb.x + bb.w - 1, base + bh * .55)];
+    const union = (a, b) => { const cl = new C.Clipper(), out = new C.Paths(); cl.AddPaths(a, C.PolyType.ptSubject, true); cl.AddPaths(b, C.PolyType.ptClip, true); cl.Execute(C.ClipType.ctUnion, out, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero); return out; };
+    let out = union(grown, toC(extra));
+    // trozos sueltos (puntos de la i, tildes, mayúsculas que no tocan la barra): un puntal hasta la barra
+    for (let it = 0; it < 3; it++) {
+      const rings = out.map(p => p.map(q => [q.X / S, q.Y / S]));
+      const outers = rings.filter(r => KG.area(r) * KG.area(rings.reduce((a, b) => Math.abs(KG.area(b)) > Math.abs(KG.area(a)) ? b : a)) > 0);
+      if (outers.length < 2) break;
+      const main = outers.reduce((a, b) => Math.abs(KG.area(b)) > Math.abs(KG.area(a)) ? b : a), add = [];
+      for (const r of outers) { if (r === main || Math.abs(KG.area(r)) < 0.3) continue;
+        const b = KG.bbox([r]), cx = b.x + b.w / 2, w = Math.max(1.2, opt.bar * .45);
+        add.push(b.y + b.h < base ? rect(cx - w / 2, b.y + b.h - 1, cx + w / 2, base) : rect(cx - w / 2, base, cx + w / 2, b.y + 1)); }
+      out = union(out, toC(add));
+    }
+    if (opt.style === "topper") { const xs = opt.sticks === 1 ? [bb.x + bb.w / 2] : [bb.x + bb.w * .25, bb.x + bb.w * .75];
+      out = union(out, toC(xs.map(x => [[x - 2.5, base], [x + 2.5, base], [x + 2.5, base + 60], [x, base + 67], [x - 2.5, base + 60]]))); }
+    if (opt.style === "llavero") { const R = Math.max(5, opt.h * .3), cx = bb.x - R * .6, cy = base - R * .55, ring = [];
+      for (let i = 0; i < 32; i++) ring.push([cx + R * Math.cos(i / 16 * Math.PI), cy + R * Math.sin(i / 16 * Math.PI)]);
+      out = union(out, toC([ring, rect(cx, base - bh * .45, bb.x + 2, base + bh * .55)]));
+      const hole = []; for (let i = 0; i < 24; i++) hole.push([cx - R * .15 + R * .42 * Math.cos(-i / 12 * Math.PI), cy - R * .1 + R * .42 * Math.sin(-i / 12 * Math.PI)]);
+      const cl = new C.Clipper(), o2 = new C.Paths(); cl.AddPaths(out, C.PolyType.ptSubject, true); cl.AddPaths(toC([hole]), C.PolyType.ptClip, true); cl.Execute(C.ClipType.ctDifference, o2, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero); out = o2; }
+    const rings = out.map(p => { const r = p.map(q => [q.X / S, q.Y / S]); r.push(r[0].slice()); return r; });
+    const outer = rings.reduce((a, b) => Math.abs(KG.area(b)) > Math.abs(KG.area(a)) ? b : a);
+    return rings.filter(r => r === outer || KG.area(r) * KG.area(outer) < 0);
+  }
+  async function cutNamesDialog() {
+    const c = LS.get("names", { names: "", font: "greatvibes", h: 25, style: "solo", sticks: 2, gap: 3 });
+    const fonts = KT.FONTS.filter(f => f[2] === "Manuscritas" || f[2] === "A mano" || ["playfair", "baloo", "fredoka", "abril", "cormorant"].includes(f[0]));
+    const v = await dialog("Nombres recortados", `<p class="muted" style="margin:0 0 8px;font-size:13px">El nombre entero sale de una pieza: las letras se sueldan con una barra por debajo y los puntos y tildes llevan un puntal. Es lo que se usa para marcasitios, nombres en relieve para perchas o cajas, toppers y llaveros.</p>
+      <label class="f"><span>Nombres (uno por línea)</span><textarea id="nmN" rows="7" placeholder="Lucía&#10;Mario&#10;Carmen">${esc(c.names)}</textarea></label>
+      <label class="f"><span>Letra</span><select id="nmF">${fonts.map(f => `<option value="${f[0]}" ${f[0] === c.font ? "selected" : ""}>${f[1]}</option>`).join("")}</select></label>
+      <div class="seg" id="nmS" style="margin:8px 0">${[["solo", "Solo el nombre"], ["topper", "Topper con palito"], ["llavero", "Llavero"]].map(([k, l]) => `<button data-v="${k}" class="${k === c.style ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div class="g3">${num("nmH", "Alto de las mayúsculas (mm)", c.h, 'step="1" min="8" max="120"')}${num("nmG", "Separación (mm)", c.gap, 'step="0.5" min="1" max="20"')}<label class="f" id="nmPW"><span>Palitos</span><select id="nmP"><option value="1" ${c.sticks === 1 ? "selected" : ""}>1</option><option value="2" ${c.sticks !== 1 ? "selected" : ""}>2</option></select></label></div>
+      <p class="muted" style="margin:4px 0 0;font-size:13px">Para marcasitios: 20–25 mm y letra caligráfica. En DM de 3 mm no bajes de 15 mm o las letras finas se rompen.</p>`,
+      [{ label: "Cancelar", value: null }, { label: "Crear", cls: "primary", value: () => ({ names: $("nmN").value, font: $("nmF").value, h: clamp(+$("nmH").value || 25, 8, 120), gap: clamp(+$("nmG").value || 3, 1, 20), style: document.querySelector("#nmS .on").dataset.v, sticks: +$("nmP").value }) }],
+      b => { const bs = b.querySelectorAll("#nmS button"), pw = b.querySelector("#nmPW"); const upd = () => pw.style.visibility = b.querySelector("#nmS .on").dataset.v === "topper" ? "visible" : "hidden"; upd();
+        bs.forEach(x => x.onclick = e => { e.preventDefault(); bs.forEach(y => y.classList.toggle("on", y === x)); upd(); }); });
+    if (!v) return; LS.set("names", v);
+    const list = v.names.split(/\r?\n|;|\t/).map(x => x.trim()).filter(Boolean);
+    if (!list.length) { toast("Escribe al menos un nombre", true); return; }
+    const L = layerFor("cut").id, made = []; let x = 0, y = 0, rowH = 0, left = 0;
+    for (const name of list) {
+      const r = await KT.build({ text: name, font: v.font, size: v.h, align: "left" });
+      if (!r.paths.length) continue;
+      const rings = weldName(r.paths, 1, { thick: Math.max(0.35, v.h * .018), bar: Math.max(2, v.h * .1), style: v.style, sticks: v.sticks, h: v.h });
+      const bb = KG.bbox(rings); if (!bb) continue;
+      if (x > 0 && x + bb.w > bedW()) { x = 0; y += rowH + v.gap; rowH = 0; }
+      if (y + bb.h > bedH()) { left++; continue; }
+      const o = baseObj("path", name, bb.w, bb.h); o.parts.push({ layer: L, kind: "paths", cls: "cut", paths: rings.map(p => p.map(q => [q[0] - bb.x, q[1] - bb.y])) });
+      o.w = bb.w; o.h = bb.h; o.x = x; o.y = y; o.lock = true; made.push(o);
+      x += bb.w + v.gap; rowH = Math.max(rowH, bb.h);
+    }
+    if (!made.length) { toast("No cabe ningún nombre con ese tamaño", true); return; }
+    P.objects.push(...made); sel = made[0].id; commit(); renderPanel(); draw();
+    toast(`${made.length} nombre(s) en la mesa` + (left ? `; ${left} no caben: bórralos de la lista y vuelve a crear para la siguiente tanda` : ""), !!left);
+  }
   async function seriesDialog() {
     const c = LS.get("series", { kind: "llaveroNombre", font: "script", names: "", gap: 3, rot: true });
     const kinds = ["llaveroNombre", "llavero", "corazon", "mascota", "etiqueta", "medalla", "estrella", "posavasos"].filter(k => KX.TEMPLATES[k]);
@@ -1036,6 +1101,7 @@
     const btn = (id, label, svg) => `<button data-t="${id}"><svg viewBox="0 0 56 36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${svg}</svg>${label}</button>`;
     await dialog("Plantillas", `<div class="tplgrid">${Object.entries(KX.TEMPLATES).map(([k, T]) => btn(k, T.name, KX.previewSVG(k))).join("")}
       ${btn("box", "Caja con dientes", '<path d="M8 12l20-8 20 8v14l-20 8-20-8z"/><path d="M8 12l20 8 20-8M28 20v14"/>')}
+      ${btn("names", "Nombres recortados (marcasitios)", '<path d="M6 24c4-14 8-14 8-2s4 0 6-6 4 10 8 4 4-8 6 0 6 4 8-2"/><path d="M6 27h44"/>')}
       ${btn("series", "Llaveros en serie", '<rect x="4" y="6" width="22" height="10" rx="3"/><rect x="30" y="6" width="22" height="10" rx="3"/><rect x="4" y="20" width="22" height="10" rx="3"/><rect x="30" y="20" width="22" height="10" rx="3"/><circle cx="8" cy="11" r="1.5"/><circle cx="34" cy="11" r="1.5"/><circle cx="8" cy="25" r="1.5"/><circle cx="34" cy="25" r="1.5"/>')}
       ${btn("pattern", "Mandalas y patrones", '<circle cx="28" cy="18" r="14"/><circle cx="28" cy="18" r="4"/><path d="M28 4v28M14 18h28M18 8l20 20M38 8L18 28"/>')}
       ${btn("map", "Mapa de calles", '<path d="M6 30l10-22 10 14 8-8 16 16"/><path d="M4 18h48M20 4v28"/>')}
@@ -1044,7 +1110,7 @@
       ${btn("hinge", "Bisagra flexible", '<path d="M10 6v10M10 20v10M16 4v8M16 16v12M16 32v0M22 6v10M22 20v10M28 4v8M28 16v12M34 6v10M34 20v10M40 4v8M40 16v12M46 6v10M46 20v10"/>')}
       ${btn("qr", "Código QR", '<rect x="16" y="4" width="10" height="10"/><rect x="30" y="4" width="10" height="10"/><rect x="16" y="20" width="10" height="10"/><path d="M31 21h3v3h-3zM37 27h3v3h-3zM31 27h3"/>')}</div>
       <p class="muted" style="margin:0;font-size:13px">Son puntos de partida: en el panel cambias la forma, los agujeros, el marco, el icono, el texto y las medidas. Y si quieres, editas los puntos del contorno o la separas en piezas.</p>`, [], (b, fin) => {
-      b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.t; if (t === "box") boxDialog(null); else if (t === "hinge") hingeDialog(); else if (t === "frame") frameDialog(null); else if (t === "series") seriesDialog(); else if (t === "pattern") patternDialog(null); else if (t === "map") mapDialog(); else if (t === "jig") jigDialog(); else if (t === "focus") focusDialog(); else if (t === "qr") addQR(); else addTemplate(t); });
+      b.querySelectorAll("[data-t]").forEach(x => x.onclick = () => { fin(null); const t = x.dataset.t; if (t === "box") boxDialog(null); else if (t === "hinge") hingeDialog(); else if (t === "frame") frameDialog(null); else if (t === "series") seriesDialog(); else if (t === "names") cutNamesDialog(); else if (t === "pattern") patternDialog(null); else if (t === "map") mapDialog(); else if (t === "jig") jigDialog(); else if (t === "focus") focusDialog(); else if (t === "qr") addQR(); else addTemplate(t); });
     });
   }
 

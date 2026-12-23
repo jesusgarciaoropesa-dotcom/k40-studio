@@ -13,6 +13,22 @@ for i in range(12):
     body += lines_of(Point(95 + 60 * math.cos(a), 95 + 60 * math.sin(a)).buffer(2.4, 24))
 body += fill(texto("Mi primer", "dancing", 95, 88, 13)) + fill(texto("año", "dancing", 95, 106, 13)) + fill(unary_union([estrella(78, 116, 3, 1.3), estrella(112, 116, 3, 1.3), corazon(95, 120, 3)]))
 P.add("01-tablero-hitos", "Tablero «Mi primer año»", body, "Disco de 188 mm con los 12 meses para las fotos mes a mes del bebé (una ficha marca el mes)")
+# Discos de hitos: lo que más se vende para las fotos mes a mes (un disco por mes, todos iguales, con corona de hojas)
+def disco(cx, cy, top, num, sub):
+    d = festoneado(Point(cx, cy).buffer(45, 96), 2.2)
+    g = corona_hojas(cx, cy + 2, 37, 11, 7, 3, 70)
+    if num: g = g.union(texto(num, "playfair", cx, cy + 12, 30)); g = g.union(texto(sub, "greatvibes", cx, cy + 27, 9))
+    else: g = g.union(texto(top[0], "greatvibes", cx, cy - 1, 11)); g = g.union(texto(top[1], "greatvibes", cx, cy + 15, 11))
+    g = g.union(corazon(cx, cy - 28, 3.2))
+    return cut(d) + fill(g)
+hitos = [(None, ("Recién", "nacido"))] + [(str(i), "mes" if i == 1 else "meses") for i in range(1, 12)] + [("1", "año"), (None, ("Mi primer", "cumple"))]
+for k in range(0, 14, 6):
+    grupo = hitos[k:k + 6]; body = ""
+    for j, (n, t) in enumerate(grupo):
+        cx, cy = 48 + (j % 3) * 98, 48 + (j // 3) * 98
+        body += disco(cx, cy, t if n is None else None, n, t if n else None)
+    nombres = [("Recién nacido" if n is None and t[0] == "Recién" else ("1 año" if t == "año" else ("Mi primer cumple" if n is None else f"{n} {t}"))) for n, t in grupo]
+    P.add(f"01{'abc'[k // 6]}-discos-hitos", f"Discos de hitos: {nombres[0]} – {nombres[-1]}", body, "Discos de 94 mm con borde de ondas y corona de hojas para la foto de cada mes del bebé (pon el nombre arriba con Texto si quieres)")
 # 2. Hucha cerdito por capas
 def cerdo():
     g = unary_union([Point(60, 55).buffer(40, 96).intersection(box(0, 0, 200, 200)), affinity.scale(Point(60, 55).buffer(40, 96), 1.2, .95), Point(98, 46).buffer(22, 64),

@@ -3,42 +3,49 @@
  "n": "Detalles para invitados",
  "cat": "Fiestas y regalos",
  "d": "Números de mesa, meseros, abanicos, perchas, minutas y más",
- "info": "Pon los nombres o la fecha con la herramienta Texto donde está la línea o el hueco. Con «Llaveros y chapas en serie» puedes sacar un detalle por invitado.",
+ "info": "Para marcasitios y nombres de invitados usa Plantillas → «Nombres recortados»: hace cada nombre de una pieza. Donde hay una línea o un hueco va el texto (con Texto).",
  "items": [
   {
-   "f": "01-numeros-mesa-1-6.svg",
-   "n": "Números de mesa 1–6",
-   "d": "Números de mesa del 1 al 6 con borde de ondas y su pie (ranuras para madera de 3 mm)",
-   "w": 296.4,
-   "h": 182.4
+   "f": "01-numero-mesa-raton.svg",
+   "n": "Número de mesa en arco de ratán",
+   "d": "Arco de 84×126 mm: trasera con ranura, marco delantero con rejilla de ratán, pie cruzado y el número recortado para pegar en el centro (haz uno por mesa)",
+   "w": 264.0,
+   "h": 130.0
   },
   {
-   "f": "02-numeros-mesa-7-12.svg",
-   "n": "Números de mesa 7–12",
-   "d": "Números de mesa del 7 al 12 con borde de ondas y su pie (ranuras para madera de 3 mm)",
-   "w": 296.4,
-   "h": 182.4
+   "f": "02-numeros-para-pegar.svg",
+   "n": "Números 1–12 para pegar",
+   "d": "Números de 46 mm en letra clásica para pegar sobre los arcos, placas o espejos de las mesas",
+   "w": 269.8,
+   "h": 177.4
   },
   {
    "f": "03-mesero.svg",
    "n": "Mesero «Encuentra tu mesa»",
-   "d": "Panel de 280×190 mm con 6 mesas para escribir los invitados (en Texto o a mano)",
+   "d": "Panel de 280×190 mm con 6 mesas para los invitados; el título va recortado aparte para pegarlo en relieve en el recuadro de arriba",
    "w": 284.0,
    "h": 194.0
   },
   {
-   "f": "04-abanico.svg",
-   "n": "Abanico de varillas",
-   "d": "9 varillas de abanico con encaje arriba; se unen por el agujero con un remache y se pegan a tela o papel",
-   "w": 198.0,
-   "h": 154.0
+   "f": "03b-titulo-mesero.svg",
+   "n": "Título «Encuentra tu mesa» recortado",
+   "d": "Las letras del mesero en una pieza para pegar en relieve (en otro color o en espejo)",
+   "w": 166.7,
+   "h": 29.7
   },
   {
-   "f": "05-percha.svg",
-   "n": "Percha para nombre",
-   "d": "Percha de 30 cm para el vestido de novia, damas o niños: el nombre va sobre la línea curva y el gancho de alambre por el agujero",
-   "w": 304.0,
-   "h": 84.0
+   "f": "04-abanico.svg",
+   "n": "Abanico calado",
+   "d": "Abanico de 19 cm: 14 varillas caladas y 2 caberas (las de fuera, más anchas, con rama grabada; pon los nombres en ellas). Se unen con un remache por el agujero de abajo y una cinta por las ranuras de arriba",
+   "w": 314.0,
+   "h": 196.0
+  },
+  {
+   "f": "05-percha-relieve.svg",
+   "n": "Nombres para percha en relieve",
+   "d": "Palabras de unos 13 cm para pegar sobre una percha de madera; para otros nombres usa Plantillas → «Nombres recortados»",
+   "w": 165.9,
+   "h": 177.5
   },
   {
    "f": "06-minuta.svg",

@@ -929,88 +929,102 @@
    "id": "lamparas",
    "n": "Lámparas nocturnas",
    "cat": "Decoración",
-   "d": "Base con luz LED y paneles calados intercambiables",
-   "info": "La base son 3 capas pegadas: la de abajo con salida para el cable, la del medio hueca para una tira LED a pilas o USB, y la de arriba con la ranura donde se clava el panel. La ranura es para madera de 3 mm.",
+   "d": "Placas de metacrilato grabadas para base LED (luz de canto)",
+   "info": "Corta en metacrilato transparente de 3 mm (mejor colado que extruido: el grabado queda blanco y brilla más). El grabado es lo que se ilumina. La pestaña de abajo (100×6 mm) entra en la ranura de una base LED comprada o en la base de 3 capas de este pack. Graba primero y corta después sin mover la plancha.",
    "items": [
     {
-     "f": "01-luna-estrellas.svg",
-     "n": "Luna y estrellas",
-     "d": "Panel calado de 120×150 mm: cielo de estrellas, luna creciente y montañas (con su base de 3 capas para la luz)",
-     "w": 264.0,
+     "f": "01-luna-nubes.svg",
+     "n": "Luna con nubes",
+     "d": "Placa de 150 mm: luna creciente, nubes y estrellas; pon el nombre en la nube con Texto",
+     "w": 127.7,
+     "h": 153.9
+    },
+    {
+     "f": "02-montanas.svg",
+     "n": "Montañas y pinos",
+     "d": "Placa en arco: montañas, luna llena, estrellas y bosque grabados",
+     "w": 154.0,
      "h": 160.0
     },
     {
-     "f": "02-bosque.svg",
-     "n": "Bosque",
-     "d": "Panel de 120×150 mm con siluetas de pinos que se recortan contra la luz (con su base de 3 capas para la luz)",
-     "w": 264.0,
-     "h": 160.0
+     "f": "03-corazon.svg",
+     "n": "Corazón para nombres",
+     "d": "Corazón de 150 mm con doble borde y rama; los nombres o la fecha van en el centro con Texto",
+     "w": 144.0,
+     "h": 137.2
     },
     {
-     "f": "03-mandala.svg",
+     "f": "04-osito-luna.svg",
+     "n": "Osito en la luna",
+     "d": "Placa para la habitación del bebé: osito durmiendo sobre la luna y estrellas",
+     "w": 131.7,
+     "h": 138.0
+    },
+    {
+     "f": "05-mandala.svg",
      "n": "Mandala",
-     "d": "Panel de 120×150 mm con mandala calado: proyecta sombras en la pared (con su base de 3 capas para la luz)",
-     "w": 264.0,
-     "h": 160.0
+     "d": "Placa redonda de 148 mm con mandala de pétalos grabado",
+     "w": 152.0,
+     "h": 159.0
     },
     {
-     "f": "04-corazones.svg",
-     "n": "Corazones",
-     "d": "Panel de 120×150 mm con corazones calados de varios tamaños (con su base de 3 capas para la luz)",
-     "w": 264.0,
-     "h": 160.0
-    },
-    {
-     "f": "05-nube-nombre.svg",
-     "n": "Nube para nombre",
-     "d": "Panel de 120×150 mm con estrellas y nube calada con una franja para el nombre del niño (con su base de 3 capas para la luz)",
-     "w": 264.0,
-     "h": 160.0
+     "f": "06-base-led.svg",
+     "n": "Base de madera para la luz",
+     "d": "Base de 3 capas de 130×46 mm: la de abajo con salida de cable, la del medio hueca para una tira LED y la de arriba con la ranura para la placa (3,2 mm)",
+     "w": 134.0,
+     "h": 154.0
     }
    ],
-   "cover": "01-luna-estrellas.svg"
+   "cover": "01-luna-nubes.svg"
   },
   {
    "id": "detalles-invitados",
    "n": "Detalles para invitados",
    "cat": "Fiestas y regalos",
    "d": "Números de mesa, meseros, abanicos, perchas, minutas y más",
-   "info": "Pon los nombres o la fecha con la herramienta Texto donde está la línea o el hueco. Con «Llaveros y chapas en serie» puedes sacar un detalle por invitado.",
+   "info": "Para marcasitios y nombres de invitados usa Plantillas → «Nombres recortados»: hace cada nombre de una pieza. Donde hay una línea o un hueco va el texto (con Texto).",
    "items": [
     {
-     "f": "01-numeros-mesa-1-6.svg",
-     "n": "Números de mesa 1–6",
-     "d": "Números de mesa del 1 al 6 con borde de ondas y su pie (ranuras para madera de 3 mm)",
-     "w": 296.4,
-     "h": 182.4
+     "f": "01-numero-mesa-raton.svg",
+     "n": "Número de mesa en arco de ratán",
+     "d": "Arco de 84×126 mm: trasera con ranura, marco delantero con rejilla de ratán, pie cruzado y el número recortado para pegar en el centro (haz uno por mesa)",
+     "w": 264.0,
+     "h": 130.0
     },
     {
-     "f": "02-numeros-mesa-7-12.svg",
-     "n": "Números de mesa 7–12",
-     "d": "Números de mesa del 7 al 12 con borde de ondas y su pie (ranuras para madera de 3 mm)",
-     "w": 296.4,
-     "h": 182.4
+     "f": "02-numeros-para-pegar.svg",
+     "n": "Números 1–12 para pegar",
+     "d": "Números de 46 mm en letra clásica para pegar sobre los arcos, placas o espejos de las mesas",
+     "w": 269.8,
+     "h": 177.4
     },
     {
      "f": "03-mesero.svg",
      "n": "Mesero «Encuentra tu mesa»",
-     "d": "Panel de 280×190 mm con 6 mesas para escribir los invitados (en Texto o a mano)",
+     "d": "Panel de 280×190 mm con 6 mesas para los invitados; el título va recortado aparte para pegarlo en relieve en el recuadro de arriba",
      "w": 284.0,
      "h": 194.0
     },
     {
-     "f": "04-abanico.svg",
-     "n": "Abanico de varillas",
-     "d": "9 varillas de abanico con encaje arriba; se unen por el agujero con un remache y se pegan a tela o papel",
-     "w": 198.0,
-     "h": 154.0
+     "f": "03b-titulo-mesero.svg",
+     "n": "Título «Encuentra tu mesa» recortado",
+     "d": "Las letras del mesero en una pieza para pegar en relieve (en otro color o en espejo)",
+     "w": 166.7,
+     "h": 29.7
     },
     {
-     "f": "05-percha.svg",
-     "n": "Percha para nombre",
-     "d": "Percha de 30 cm para el vestido de novia, damas o niños: el nombre va sobre la línea curva y el gancho de alambre por el agujero",
-     "w": 304.0,
-     "h": 84.0
+     "f": "04-abanico.svg",
+     "n": "Abanico calado",
+     "d": "Abanico de 19 cm: 14 varillas caladas y 2 caberas (las de fuera, más anchas, con rama grabada; pon los nombres en ellas). Se unen con un remache por el agujero de abajo y una cinta por las ranuras de arriba",
+     "w": 314.0,
+     "h": 196.0
+    },
+    {
+     "f": "05-percha-relieve.svg",
+     "n": "Nombres para percha en relieve",
+     "d": "Palabras de unos 13 cm para pegar sobre una percha de madera; para otros nombres usa Plantillas → «Nombres recortados»",
+     "w": 165.9,
+     "h": 177.5
     },
     {
      "f": "06-minuta.svg",
@@ -1056,6 +1070,27 @@
      "d": "Disco de 188 mm con los 12 meses para las fotos mes a mes del bebé (una ficha marca el mes)",
      "w": 192.0,
      "h": 192.0
+    },
+    {
+     "f": "01a-discos-hitos.svg",
+     "n": "Discos de hitos: Recién nacido – 5 meses",
+     "d": "Discos de 94 mm con borde de ondas y corona de hojas para la foto de cada mes del bebé (pon el nombre arriba con Texto si quieres)",
+     "w": 294.4,
+     "h": 196.4
+    },
+    {
+     "f": "01b-discos-hitos.svg",
+     "n": "Discos de hitos: 6 meses – 11 meses",
+     "d": "Discos de 94 mm con borde de ondas y corona de hojas para la foto de cada mes del bebé (pon el nombre arriba con Texto si quieres)",
+     "w": 294.4,
+     "h": 196.4
+    },
+    {
+     "f": "01c-discos-hitos.svg",
+     "n": "Discos de hitos: 1 año – Mi primer cumple",
+     "d": "Discos de 94 mm con borde de ondas y corona de hojas para la foto de cada mes del bebé (pon el nombre arriba con Texto si quieres)",
+     "w": 196.4,
+     "h": 98.4
     },
     {
      "f": "02-hucha-cerdito.svg",
