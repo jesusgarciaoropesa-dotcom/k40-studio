@@ -8,9 +8,19 @@
   {
    "f": "01-luna-nubes.svg",
    "n": "Luna con nubes",
-   "d": "Placa de 150 mm: luna creciente, nubes y estrellas; pon el nombre en la nube con Texto",
+   "d": "Placa de 150 mm: luna creciente, nubes y estrellas, con el nombre en la nube",
    "w": 127.7,
-   "h": 153.9
+   "h": 153.9,
+   "tx": [
+    {
+     "x": 74.0,
+     "y": 131.94,
+     "s": 11,
+     "t": "Lucía",
+     "f": "dancing",
+     "w": 62
+    }
+   ]
   },
   {
    "f": "02-montanas.svg",
@@ -22,9 +32,19 @@
   {
    "f": "03-corazon.svg",
    "n": "Corazón para nombres",
-   "d": "Corazón de 150 mm con doble borde y rama; los nombres o la fecha van en el centro con Texto",
+   "d": "Corazón de 150 mm con doble borde, rama y los nombres",
    "w": 144.0,
-   "h": 137.2
+   "h": 137.2,
+   "tx": [
+    {
+     "x": 72.0,
+     "y": 63.16,
+     "s": 16,
+     "t": "Lucía & Mario",
+     "f": "greatvibes",
+     "w": 80
+    }
+   ]
   },
   {
    "f": "04-osito-luna.svg",

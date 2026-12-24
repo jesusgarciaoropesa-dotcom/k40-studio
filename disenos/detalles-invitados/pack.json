@@ -57,23 +57,149 @@
   {
    "f": "07-llavero-marcasitios.svg",
    "n": "Llaveros marcasitios",
-   "d": "8 llaveros de 66×32 mm que sirven de marcasitios: nombre sobre la línea y luego se lo llevan",
+   "d": "8 llaveros de 66×32 mm que sirven de marcasitios: toca cada nombre para cambiarlo",
    "w": 263.0,
-   "h": 76.0
+   "h": 76.0,
+   "tx": [
+    {
+     "x": 37.0,
+     "y": 21.0,
+     "s": 9,
+     "t": "Nombre",
+     "f": "dancing",
+     "w": 34
+    },
+    {
+     "x": 103.0,
+     "y": 21.0,
+     "s": 9,
+     "t": "Nombre",
+     "f": "dancing",
+     "w": 34
+    },
+    {
+     "x": 169.0,
+     "y": 21.0,
+     "s": 9,
+     "t": "Nombre",
+     "f": "dancing",
+     "w": 34
+    },
+    {
+     "x": 235.0,
+     "y": 21.0,
+     "s": 9,
+     "t": "Nombre",
+     "f": "dancing",
+     "w": 34
+    },
+    {
+     "x": 37.0,
+     "y": 61.0,
+     "s": 9,
+     "t": "Nombre",
+     "f": "dancing",
+     "w": 34
+    },
+    {
+     "x": 103.0,
+     "y": 61.0,
+     "s": 9,
+     "t": "Nombre",
+     "f": "dancing",
+     "w": 34
+    },
+    {
+     "x": 169.0,
+     "y": 61.0,
+     "s": 9,
+     "t": "Nombre",
+     "f": "dancing",
+     "w": 34
+    },
+    {
+     "x": 235.0,
+     "y": 61.0,
+     "s": 9,
+     "t": "Nombre",
+     "f": "dancing",
+     "w": 34
+    }
+   ]
   },
   {
    "f": "08-libro-firmas.svg",
    "n": "Tapa de libro de firmas",
-   "d": "Tapa de 160×200 mm con corona y «&» (iniciales a los lados) y hueco para la fecha; dos agujeros para anillas",
+   "d": "Tapa de 160×200 mm con corona, iniciales y fecha (tócalas para cambiarlas); dos agujeros para anillas",
    "w": 164.0,
-   "h": 204.0
+   "h": 204.0,
+   "tx": [
+    {
+     "x": 66.0,
+     "y": 94.0,
+     "s": 24,
+     "t": "L",
+     "f": "greatvibes",
+     "w": 24
+    },
+    {
+     "x": 114.0,
+     "y": 94.0,
+     "s": 24,
+     "t": "M",
+     "f": "greatvibes",
+     "w": 24
+    },
+    {
+     "x": 90.0,
+     "y": 169.0,
+     "s": 12,
+     "t": "12 · 06 · 2027",
+     "f": "playfair",
+     "w": 104
+    }
+   ]
   },
   {
    "f": "09-servilleteros.svg",
    "n": "Servilleteros",
-   "d": "4 servilleteros planos de 64×46 mm: la servilleta pasa por el hueco; nombre sobre la línea",
+   "d": "4 servilleteros planos de 64×46 mm: la servilleta pasa por el hueco; toca el nombre para cambiarlo",
    "w": 284.0,
-   "h": 50.0
+   "h": 50.0,
+   "tx": [
+    {
+     "x": 34.0,
+     "y": 40.5,
+     "s": 7,
+     "t": "Nombre",
+     "f": "dancing",
+     "w": 36
+    },
+    {
+     "x": 106.0,
+     "y": 40.5,
+     "s": 7,
+     "t": "Nombre",
+     "f": "dancing",
+     "w": 36
+    },
+    {
+     "x": 178.0,
+     "y": 40.5,
+     "s": 7,
+     "t": "Nombre",
+     "f": "dancing",
+     "w": 36
+    },
+    {
+     "x": 250.0,
+     "y": 40.5,
+     "s": 7,
+     "t": "Nombre",
+     "f": "dancing",
+     "w": 36
+    }
+   ]
   }
  ],
  "cover": "03-mesero.svg"

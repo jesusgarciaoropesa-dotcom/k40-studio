@@ -86,11 +86,16 @@ def numero(txt, x, y, h, centrado=True):
 class Pack:
     def __init__(self, carpeta, nombre, cat, desc, info=""):
         self.dir = pathlib.Path(carpeta); self.n = nombre; self.cat = cat; self.d = desc; self.info = info; self.items = []
-    def add(self, fid, nombre, body, titulo, margen=2):
-        """Diseño normal: un SVG."""
+    def add(self, fid, nombre, body, titulo, margen=2, textos=None):
+        """Diseño normal: un SVG. textos = campos de texto editables que la app pone encima al colocar el diseño:
+        [(cx, cy, alto, "texto de ejemplo", fuente, ancho_max)] con (cx, cy) el centro del texto."""
         w, h, b = ajustar(body, margen)
         (self.dir / f"{fid}.svg").write_text(svg(w, h, b, titulo))
-        self.items.append({"f": f"{fid}.svg", "n": nombre, "d": titulo, "w": w, "h": h})
+        it = {"f": f"{fid}.svg", "n": nombre, "d": titulo, "w": w, "h": h}
+        if textos:
+            m = re.search(r"translate\((-?[\d.]+) (-?[\d.]+)\)", b); dx, dy = float(m.group(1)), float(m.group(2))
+            it["tx"] = [{"x": round(t[0] + dx, 2), "y": round(t[1] + dy, 2), "s": t[2], "t": t[3], "f": t[4] if len(t) > 4 else "greatvibes", "w": t[5] if len(t) > 5 else 0} for t in textos]
+        self.items.append(it)
         return b, w, h
     def add_fig(self, fid, nombre, piezas, titulo, info="", t0=3.0, montaje=None):
         """Figura para montar. piezas = [(poligono, [ranuras], [líneas grabadas como listas de puntos])].

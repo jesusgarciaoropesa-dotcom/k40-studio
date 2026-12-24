@@ -5,12 +5,12 @@ from _lib import *; from _orn import *
 P = Pack(pathlib.Path(__file__).parent, "Lámparas nocturnas", "Decoración", "Placas de metacrilato grabadas para base LED (luz de canto)",
          "Corta en metacrilato transparente de 3 mm (mejor colado que extruido: el grabado queda blanco y brilla más). El grabado es lo que se ilumina. La pestaña de abajo (100×6 mm) entra en la ranura de una base LED comprada o en la base de 3 capas de este pack. Graba primero y corta después sin mover la plancha.")
 W, H = 150, 150          # placa (sin pestaña)
-def placa(contorno, grabado, fid, nombre, desc, lineas=None):
+def placa(contorno, grabado, fid, nombre, desc, lineas=None, textos=None):
     tab = box(W / 2 - 50, H - 1, W / 2 + 50, H + 6)
     g = mayor(unary_union([contorno.intersection(box(-5, -5, W + 5, H)), box(W / 2 - 55, H - 8, W / 2 + 55, H), tab]).buffer(.4).buffer(-.4))
     body = cut(g) + fill(grabado.intersection(g.buffer(-1.5)))
     if lineas: body += "".join(line(l) for l in lineas)
-    P.add(fid, nombre, body, desc)
+    P.add(fid, nombre, body, desc, textos=textos)
 rnd = random.Random(5)
 def estrellitas(n, zona, rmin=1.2, rmax=3.2):
     out = []
@@ -24,7 +24,7 @@ luna = Point(72, 70).buffer(62, 128).difference(Point(100, 50).buffer(52, 128))
 nubes = unary_union([Point(x, y).buffer(r, 48) for x, y, r in ((50, 128, 16), (72, 120, 20), (96, 130, 14), (112, 136, 10))] + [box(36, 132, 122, 146)])
 cont = unary_union([luna, nubes, Point(118, 30).buffer(9), Point(132, 62).buffer(6)]).buffer(2)
 gr = unary_union([luna.difference(luna.buffer(-2.2)), estrellitas(9, luna.buffer(-6), 1, 2.5), nubes.difference(nubes.buffer(-1.6)), estrella(118, 30, 9, 3.8), estrella(132, 62, 6, 2.6)])
-placa(cont, gr, "01-luna-nubes", "Luna con nubes", "Placa de 150 mm: luna creciente, nubes y estrellas; pon el nombre en la nube con Texto")
+placa(cont, gr, "01-luna-nubes", "Luna con nubes", "Placa de 150 mm: luna creciente, nubes y estrellas, con el nombre en la nube", textos=[(80, 136, 11, "Lucía", "dancing", 62)])
 # 2. Montañas y pinos
 ridge = Polygon([(-5, 150)] + perfil(-5, W + 5, 128, 46, .55, 21) + [(W + 5, 150)])
 ridge2 = Polygon([(-5, 150)] + perfil(-5, W + 5, 140, 30, .5, 9) + [(W + 5, 150)])
@@ -37,7 +37,7 @@ placa(cont, gr, "02-montanas", "Montañas y pinos", "Placa en arco: montañas, l
 # 3. Corazón para nombres
 h = corazon(75, 82, 70)
 gr = unary_union([h.buffer(-3).difference(h.buffer(-4.2)), h.buffer(-7).difference(h.buffer(-7.8)), rama(bezier((40, 112), (75, 104), (110, 112)), .8, 8, 7, 3)])
-placa(h, gr, "03-corazon", "Corazón para nombres", "Corazón de 150 mm con doble borde y rama; los nombres o la fecha van en el centro con Texto", [[(40, 92), (110, 92)]])
+placa(h, gr, "03-corazon", "Corazón para nombres", "Corazón de 150 mm con doble borde, rama y los nombres", textos=[(75, 84, 16, "Lucía & Mario", "greatvibes", 80)])
 # 4. Osito en la luna (silueta propia)
 lun = Point(75, 72).buffer(64, 128).difference(Point(104, 54).buffer(54, 128))
 oso = unary_union([Point(54, 96).buffer(13, 48), Point(54, 78).buffer(10, 48), Point(46, 70).buffer(4, 24), Point(62, 70).buffer(4, 24), affinity.scale(Point(40, 104).buffer(6), 1.4, .8)])

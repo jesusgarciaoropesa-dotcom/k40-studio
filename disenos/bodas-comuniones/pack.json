@@ -53,16 +53,44 @@
   {
    "f": "x02-marcasitios-rama.svg",
    "n": "Marcasitios con rama",
-   "d": "Tarjeta de 90×50 mm con rama grabada; pon el nombre encima con Texto",
+   "d": "Tarjeta de 90×50 mm con rama grabada y el nombre del invitado",
    "w": 94.0,
-   "h": 54.0
+   "h": 54.0,
+   "tx": [
+    {
+     "x": 47.0,
+     "y": 24.0,
+     "s": 14,
+     "t": "Nombre",
+     "f": "greatvibes",
+     "w": 72
+    }
+   ]
   },
   {
    "f": "x03-monograma.svg",
    "n": "Corona para iniciales",
-   "d": "Placa de 96 mm con corona y «&»: pon las dos iniciales a los lados con Texto",
+   "d": "Placa de 96 mm con corona, «&» y las dos iniciales",
    "w": 100.0,
-   "h": 100.0
+   "h": 100.0,
+   "tx": [
+    {
+     "x": 31.0,
+     "y": 54.0,
+     "s": 26,
+     "t": "A",
+     "f": "greatvibes",
+     "w": 22
+    },
+    {
+     "x": 69.0,
+     "y": 54.0,
+     "s": 26,
+     "t": "B",
+     "f": "greatvibes",
+     "w": 22
+    }
+   ]
   }
  ]
 }

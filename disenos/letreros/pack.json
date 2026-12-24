@@ -15,9 +15,19 @@
   {
    "f": "02-corona-monograma.svg",
    "n": "Corona para inicial",
-   "d": "Placa redonda de 116 mm con corona de laurel; pon tu inicial en el centro con Texto",
+   "d": "Placa redonda de 116 mm con corona de laurel y tu inicial en el centro",
    "w": 120.0,
-   "h": 120.0
+   "h": 120.0,
+   "tx": [
+    {
+     "x": 60.0,
+     "y": 60.0,
+     "s": 44,
+     "t": "A",
+     "f": "greatvibes",
+     "w": 50
+    }
+   ]
   },
   {
    "f": "03-bienvenidos.svg",
@@ -64,9 +74,19 @@
   {
    "f": "09-nube-bebe.svg",
    "n": "Nube para bebé",
-   "d": "Placa de nube de 140 mm para el nombre del bebé, con estrellas sueltas",
+   "d": "Placa de nube de 140 mm con el nombre del bebé y estrellas sueltas",
    "w": 128.8,
-   "h": 85.8
+   "h": 85.8,
+   "tx": [
+    {
+     "x": 63.0,
+     "y": 52.0,
+     "s": 22,
+     "t": "Lucía",
+     "f": "dancing",
+     "w": 92
+    }
+   ]
   }
  ],
  "cover": "01-hogar-dulce-hogar.svg"

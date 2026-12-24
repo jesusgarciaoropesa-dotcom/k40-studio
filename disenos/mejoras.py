@@ -26,8 +26,8 @@ pl = Point(60, 60).buffer(58, 128)
 pk.add("x04-corona-feliz-navidad", "Corona «Feliz Navidad»", cut(pl.difference(Point(60, 6).buffer(2, 24))) + fill(corona_hojas(60, 62, 44, 14, 9, 4.2, 70)) + fill(texto("Feliz", "greatvibes", 60, 58, 13)) + fill(texto("Navidad", "greatvibes", 60, 78, 13)) + fill(estrella(60, 22, 6, 2.6)),
        "Placa redonda de 116 mm con corona de laurel y «Feliz Navidad»")
 fb = festoneado(Point(40, 44).buffer(34, 96), 3)
-pk.add("x05-bola-festoneada", "Bola festoneada para nombre", cut(colgador(fb, 40, 7)) + fill(unary_union([copo_fractal(x, 26, 6, .9, 2) for x in (26, 40, 54)])) + lines_of(box(10, 38, 70, 56).intersection(Point(40, 44).buffer(30))) + fill(unary_union([copo_fractal(x, 64, 5, .8, 2) for x in (30, 50)])),
-       "Bola con borde de ondas, copos grabados y franja para el nombre")
+pk.add("x05-bola-festoneada", "Bola festoneada para nombre", cut(colgador(fb, 40, 7)) + fill(unary_union([copo_fractal(x, 26, 6, .9, 2) for x in (26, 40, 54)])) + fill(unary_union([copo_fractal(x, 64, 5, .8, 2) for x in (30, 50)])),
+       "Bola con borde de ondas, copos grabados y el nombre (tócalo para cambiarlo)", textos=[(40, 46, 14, "Lucía", "greatvibes", 54)])
 # árbol 3D de encaje: dos piezas cruzadas
 H, W = 140, 100
 def arbol3d(cx, slot_top):
@@ -85,8 +85,8 @@ pk = ampliar(D / "bodas-comuniones")
 cor = corona_hojas(0, -28, 22, 12, 7, 3.2, 60)
 pk.add("x01-topper-corona", "Topper con corona de laurel", cut(topper("Mr & Mrs", "greatvibes", 20, cor.buffer(.4))), "Topper de boda con corona de laurel encima")
 ms = rrect(0, 0, 90, 50, 6)
-pk.add("x02-marcasitios-rama", "Marcasitios con rama", cut(ms) + fill(rama(bezier((10, 40), (30, 30), (80, 38)), .8, 7, 6, 2.8)) + lines_of(rrect(3, 3, 87, 47, 4)), "Tarjeta de 90×50 mm con rama grabada; pon el nombre encima con Texto")
-pk.add("x03-monograma", "Corona para iniciales", cut(Point(50, 50).buffer(48, 128).difference(Point(50, 5).buffer(1.8, 24))) + fill(corona_hojas(50, 52, 37, 13, 7.5, 3.4, 40)) + fill(texto("&", "greatvibes", 50, 60, 16)), "Placa de 96 mm con corona y «&»: pon las dos iniciales a los lados con Texto")
+pk.add("x02-marcasitios-rama", "Marcasitios con rama", cut(ms) + fill(rama(bezier((10, 40), (30, 30), (80, 38)), .8, 7, 6, 2.8)) + lines_of(rrect(3, 3, 87, 47, 4)), "Tarjeta de 90×50 mm con rama grabada y el nombre del invitado", textos=[(45, 22, 14, "Nombre", "greatvibes", 72)])
+pk.add("x03-monograma", "Corona para iniciales", cut(Point(50, 50).buffer(48, 128).difference(Point(50, 5).buffer(1.8, 24))) + fill(corona_hojas(50, 52, 37, 13, 7.5, 3.4, 40)) + fill(texto("&", "greatvibes", 50, 60, 16)), "Placa de 96 mm con corona, «&» y las dos iniciales", textos=[(31, 54, 26, "A", "greatvibes", 22), (69, 54, 26, "B", "greatvibes", 22)])
 pk.guardar()
 
 # ----------------------------------------------------------------- Halloween

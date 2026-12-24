@@ -92,9 +92,19 @@
   {
    "f": "x05-bola-festoneada.svg",
    "n": "Bola festoneada para nombre",
-   "d": "Bola con borde de ondas, copos grabados y franja para el nombre",
+   "d": "Bola con borde de ondas, copos grabados y el nombre (tócalo para cambiarlo)",
    "w": 78.0,
-   "h": 82.5
+   "h": 82.5,
+   "tx": [
+    {
+     "x": 39.0,
+     "y": 45.5,
+     "s": 14,
+     "t": "Lucía",
+     "f": "greatvibes",
+     "w": 54
+    }
+   ]
   },
   {
    "f": "x06-arbol-3d-encaje.svg",

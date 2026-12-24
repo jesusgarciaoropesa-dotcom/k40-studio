@@ -45,9 +45,27 @@
   {
    "f": "05-placa-puerta.svg",
    "n": "Placa de puerta",
-   "d": "Placa de 200×60 mm con dos agujeros para tornillo; nombre y cargo con Texto",
+   "d": "Placa de 200×60 mm con dos agujeros para tornillo; toca el nombre y el cargo para cambiarlos",
    "w": 204.0,
-   "h": 64.0
+   "h": 64.0,
+   "tx": [
+    {
+     "x": 102.0,
+     "y": 28.0,
+     "s": 13,
+     "t": "Nombre Apellido",
+     "f": "playfair",
+     "w": 150
+    },
+    {
+     "x": 102.0,
+     "y": 45.0,
+     "s": 7,
+     "t": "Cargo o departamento",
+     "f": "lato",
+     "w": 120
+    }
+   ]
   },
   {
    "f": "06-reservado.svg",
@@ -72,9 +90,91 @@
   {
    "f": "08-llaveros-logo.svg",
    "n": "Llaveros con logo",
-   "d": "10 llaveros de 44×58 mm con círculo para el logo y línea para el nombre o la web",
+   "d": "10 llaveros de 44×58 mm con círculo para el logo y el nombre o la web debajo",
    "w": 256.0,
-   "h": 128.0
+   "h": 128.0,
+   "tx": [
+    {
+     "x": 24.0,
+     "y": 54.0,
+     "s": 5,
+     "t": "minegocio.es",
+     "f": "lato",
+     "w": 32
+    },
+    {
+     "x": 76.0,
+     "y": 54.0,
+     "s": 5,
+     "t": "minegocio.es",
+     "f": "lato",
+     "w": 32
+    },
+    {
+     "x": 128.0,
+     "y": 54.0,
+     "s": 5,
+     "t": "minegocio.es",
+     "f": "lato",
+     "w": 32
+    },
+    {
+     "x": 180.0,
+     "y": 54.0,
+     "s": 5,
+     "t": "minegocio.es",
+     "f": "lato",
+     "w": 32
+    },
+    {
+     "x": 232.0,
+     "y": 54.0,
+     "s": 5,
+     "t": "minegocio.es",
+     "f": "lato",
+     "w": 32
+    },
+    {
+     "x": 24.0,
+     "y": 120.0,
+     "s": 5,
+     "t": "minegocio.es",
+     "f": "lato",
+     "w": 32
+    },
+    {
+     "x": 76.0,
+     "y": 120.0,
+     "s": 5,
+     "t": "minegocio.es",
+     "f": "lato",
+     "w": 32
+    },
+    {
+     "x": 128.0,
+     "y": 120.0,
+     "s": 5,
+     "t": "minegocio.es",
+     "f": "lato",
+     "w": 32
+    },
+    {
+     "x": 180.0,
+     "y": 120.0,
+     "s": 5,
+     "t": "minegocio.es",
+     "f": "lato",
+     "w": 32
+    },
+    {
+     "x": 232.0,
+     "y": 120.0,
+     "s": 5,
+     "t": "minegocio.es",
+     "f": "lato",
+     "w": 32
+    }
+   ]
   },
   {
    "f": "09-posavasos-logo.svg",

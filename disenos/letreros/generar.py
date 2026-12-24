@@ -30,7 +30,7 @@ P.add("01-hogar-dulce-hogar", "Hogar dulce hogar", body, "Cartel de 200×80 mm c
 # 2. Corona para monograma
 c = Point(60, 60).buffer(58, 128)
 P.add("02-corona-monograma", "Corona para inicial", cut(c.difference(Point(60, 5).buffer(2, 24))) + fill(corona_hojas(60, 60, 44, 15, 9, 4.2, 50)) + lines_of(Point(60, 60).buffer(55, 128)),
-      "Placa redonda de 116 mm con corona de laurel; pon tu inicial en el centro con Texto")
+      "Placa redonda de 116 mm con corona de laurel y tu inicial en el centro", textos=[(60, 60, 44, "A", "greatvibes", 50)])
 # 3. Bienvenidos con festón
 f = festoneado(rrect(0, 0, 170, 70, 8), 3.5)
 fl = unary_union([affinity.translate(roseton(0, 0, 9, 2, 8), x, 35) for x in (18, 152)])
@@ -52,5 +52,5 @@ P.add("08-corona-puerta", "Corona de hojas", cut(cor.union(lazo).difference(Poin
 # 9. Nube para bebé
 nube = unary_union([Point(x, y).buffer(r, 48) for x, y, r in ((40, 50, 26), (75, 38, 32), (112, 48, 26), (60, 62, 22), (95, 62, 22))] + [box(30, 55, 125, 75)]).buffer(4, 16).buffer(-4, 16)
 est = unary_union([estrella(x, y, r, r * .45) for x, y, r in ((22, 20, 5), (135, 18, 4), (128, 85, 3.5))])
-P.add("09-nube-bebe", "Nube para bebé", cut(nube.union(est.buffer(0)).difference(Point(75, 12).buffer(2, 24))) + cut(est) + lines_of(nube.buffer(-3)), "Placa de nube de 140 mm para el nombre del bebé, con estrellas sueltas")
+P.add("09-nube-bebe", "Nube para bebé", cut(nube.union(est.buffer(0)).difference(Point(75, 12).buffer(2, 24))) + cut(est) + lines_of(nube.buffer(-3)), "Placa de nube de 140 mm con el nombre del bebé y estrellas sueltas", textos=[(75, 56, 22, "Lucía", "dancing", 92)])
 P.guardar("01-hogar-dulce-hogar.svg")

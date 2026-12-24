@@ -82,10 +82,10 @@ P.add("04-reloj-aprender", "Reloj para aprender la hora", body, "Esfera de 188 m
 cor = unary_union([Polygon([(0, 30), (8, 0), (22, 18), (35, -4), (48, 18), (62, 0), (70, 30)]), box(0, 28, 70, 38)]).union(unary_union([Point(x, y).buffer(3.5, 24) for x, y in ((8, 0), (35, -4), (62, 0))]))
 pl = unary_union([rrect(0, 40, 170, 110, 14), affinity.translate(cor, 50, 6)])
 P.add("05-placa-corona", "Placa con corona", cut(pl.difference(Point(14, 54).buffer(2.2, 24)).difference(Point(156, 54).buffer(2.2, 24))) + lines_of(rrect(6, 46, 164, 104, 10)) + fill(unary_union([estrella(22, 75, 5, 2.2), estrella(148, 75, 5, 2.2)])),
-      "Placa de puerta de 170×110 mm con corona; pon el nombre con Texto")
+      "Placa de puerta de 170×110 mm con corona y el nombre (tócalo para cambiarlo)", textos=[(85, 75, 24, "Lucía", "dancing", 110)])
 arc = unary_union([Point(85, 90).buffer(84 - 12 * i, 128).difference(Point(85, 90).buffer(84 - 12 * i - 10, 128)) for i in range(4)]).intersection(box(0, 0, 170, 90))
 arc = unary_union([arc, rrect(0, 82, 170, 120, 10)])
-P.add("06-placa-arcoiris", "Placa arcoíris", cut(arc.difference(Point(10, 110).buffer(2, 24)).difference(Point(160, 110).buffer(2, 24))) + lines_of(rrect(8, 88, 162, 114, 6)), "Arcoíris de 170 mm con franja para el nombre (para pintar cada arco de un color)")
+P.add("06-placa-arcoiris", "Placa arcoíris", cut(arc.difference(Point(10, 110).buffer(2, 24)).difference(Point(160, 110).buffer(2, 24))) + lines_of(rrect(8, 88, 162, 114, 6)), "Arcoíris de 170 mm con el nombre en la franja (para pintar cada arco de un color)", textos=[(85, 101, 16, "Mario", "dancing", 140)])
 # 7. Caja del ratoncito Pérez
 def diente(cx, cy, s):
     return Polygon([(cx - s, cy - s * .7), (cx - s * .5, cy - s * 1.05), (cx, cy - s * .8), (cx + s * .5, cy - s * 1.05), (cx + s, cy - s * .7), (cx + s * .85, cy + s * .2), (cx + s * .55, cy + s * 1.1), (cx + s * .2, cy + s * .4), (cx - s * .2, cy + s * .4), (cx - s * .55, cy + s * 1.1), (cx - s * .85, cy + s * .2)]).buffer(s * .12)

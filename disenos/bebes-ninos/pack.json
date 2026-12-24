@@ -57,16 +57,36 @@
   {
    "f": "05-placa-corona.svg",
    "n": "Placa con corona",
-   "d": "Placa de puerta de 170×110 mm con corona; pon el nombre con Texto",
+   "d": "Placa de puerta de 170×110 mm con corona y el nombre (tócalo para cambiarlo)",
    "w": 174.0,
-   "h": 115.5
+   "h": 115.5,
+   "tx": [
+    {
+     "x": 87.0,
+     "y": 78.5,
+     "s": 24,
+     "t": "Lucía",
+     "f": "dancing",
+     "w": 110
+    }
+   ]
   },
   {
    "f": "06-placa-arcoiris.svg",
    "n": "Placa arcoíris",
-   "d": "Arcoíris de 170 mm con franja para el nombre (para pintar cada arco de un color)",
+   "d": "Arcoíris de 170 mm con el nombre en la franja (para pintar cada arco de un color)",
    "w": 174.0,
-   "h": 118.0
+   "h": 118.0,
+   "tx": [
+    {
+     "x": 87.0,
+     "y": 97.0,
+     "s": 16,
+     "t": "Mario",
+     "f": "dancing",
+     "w": 140
+    }
+   ]
   },
   {
    "f": "07-caja-diente.svg",

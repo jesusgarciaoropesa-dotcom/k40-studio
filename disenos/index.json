@@ -100,9 +100,19 @@
     {
      "f": "x05-bola-festoneada.svg",
      "n": "Bola festoneada para nombre",
-     "d": "Bola con borde de ondas, copos grabados y franja para el nombre",
+     "d": "Bola con borde de ondas, copos grabados y el nombre (tócalo para cambiarlo)",
      "w": 78.0,
-     "h": 82.5
+     "h": 82.5,
+     "tx": [
+      {
+       "x": 39.0,
+       "y": 45.5,
+       "s": 14,
+       "t": "Lucía",
+       "f": "greatvibes",
+       "w": 54
+      }
+     ]
     },
     {
      "f": "x06-arbol-3d-encaje.svg",
@@ -377,16 +387,44 @@
     {
      "f": "x02-marcasitios-rama.svg",
      "n": "Marcasitios con rama",
-     "d": "Tarjeta de 90×50 mm con rama grabada; pon el nombre encima con Texto",
+     "d": "Tarjeta de 90×50 mm con rama grabada y el nombre del invitado",
      "w": 94.0,
-     "h": 54.0
+     "h": 54.0,
+     "tx": [
+      {
+       "x": 47.0,
+       "y": 24.0,
+       "s": 14,
+       "t": "Nombre",
+       "f": "greatvibes",
+       "w": 72
+      }
+     ]
     },
     {
      "f": "x03-monograma.svg",
      "n": "Corona para iniciales",
-     "d": "Placa de 96 mm con corona y «&»: pon las dos iniciales a los lados con Texto",
+     "d": "Placa de 96 mm con corona, «&» y las dos iniciales",
      "w": 100.0,
-     "h": 100.0
+     "h": 100.0,
+     "tx": [
+      {
+       "x": 31.0,
+       "y": 54.0,
+       "s": 26,
+       "t": "A",
+       "f": "greatvibes",
+       "w": 22
+      },
+      {
+       "x": 69.0,
+       "y": 54.0,
+       "s": 26,
+       "t": "B",
+       "f": "greatvibes",
+       "w": 22
+      }
+     ]
     }
    ]
   },
@@ -869,9 +907,19 @@
     {
      "f": "02-corona-monograma.svg",
      "n": "Corona para inicial",
-     "d": "Placa redonda de 116 mm con corona de laurel; pon tu inicial en el centro con Texto",
+     "d": "Placa redonda de 116 mm con corona de laurel y tu inicial en el centro",
      "w": 120.0,
-     "h": 120.0
+     "h": 120.0,
+     "tx": [
+      {
+       "x": 60.0,
+       "y": 60.0,
+       "s": 44,
+       "t": "A",
+       "f": "greatvibes",
+       "w": 50
+      }
+     ]
     },
     {
      "f": "03-bienvenidos.svg",
@@ -918,9 +966,19 @@
     {
      "f": "09-nube-bebe.svg",
      "n": "Nube para bebé",
-     "d": "Placa de nube de 140 mm para el nombre del bebé, con estrellas sueltas",
+     "d": "Placa de nube de 140 mm con el nombre del bebé y estrellas sueltas",
      "w": 128.8,
-     "h": 85.8
+     "h": 85.8,
+     "tx": [
+      {
+       "x": 63.0,
+       "y": 52.0,
+       "s": 22,
+       "t": "Lucía",
+       "f": "dancing",
+       "w": 92
+      }
+     ]
     }
    ],
    "cover": "01-hogar-dulce-hogar.svg"
@@ -935,9 +993,19 @@
     {
      "f": "01-luna-nubes.svg",
      "n": "Luna con nubes",
-     "d": "Placa de 150 mm: luna creciente, nubes y estrellas; pon el nombre en la nube con Texto",
+     "d": "Placa de 150 mm: luna creciente, nubes y estrellas, con el nombre en la nube",
      "w": 127.7,
-     "h": 153.9
+     "h": 153.9,
+     "tx": [
+      {
+       "x": 74.0,
+       "y": 131.94,
+       "s": 11,
+       "t": "Lucía",
+       "f": "dancing",
+       "w": 62
+      }
+     ]
     },
     {
      "f": "02-montanas.svg",
@@ -949,9 +1017,19 @@
     {
      "f": "03-corazon.svg",
      "n": "Corazón para nombres",
-     "d": "Corazón de 150 mm con doble borde y rama; los nombres o la fecha van en el centro con Texto",
+     "d": "Corazón de 150 mm con doble borde, rama y los nombres",
      "w": 144.0,
-     "h": 137.2
+     "h": 137.2,
+     "tx": [
+      {
+       "x": 72.0,
+       "y": 63.16,
+       "s": 16,
+       "t": "Lucía & Mario",
+       "f": "greatvibes",
+       "w": 80
+      }
+     ]
     },
     {
      "f": "04-osito-luna.svg",
@@ -1036,23 +1114,149 @@
     {
      "f": "07-llavero-marcasitios.svg",
      "n": "Llaveros marcasitios",
-     "d": "8 llaveros de 66×32 mm que sirven de marcasitios: nombre sobre la línea y luego se lo llevan",
+     "d": "8 llaveros de 66×32 mm que sirven de marcasitios: toca cada nombre para cambiarlo",
      "w": 263.0,
-     "h": 76.0
+     "h": 76.0,
+     "tx": [
+      {
+       "x": 37.0,
+       "y": 21.0,
+       "s": 9,
+       "t": "Nombre",
+       "f": "dancing",
+       "w": 34
+      },
+      {
+       "x": 103.0,
+       "y": 21.0,
+       "s": 9,
+       "t": "Nombre",
+       "f": "dancing",
+       "w": 34
+      },
+      {
+       "x": 169.0,
+       "y": 21.0,
+       "s": 9,
+       "t": "Nombre",
+       "f": "dancing",
+       "w": 34
+      },
+      {
+       "x": 235.0,
+       "y": 21.0,
+       "s": 9,
+       "t": "Nombre",
+       "f": "dancing",
+       "w": 34
+      },
+      {
+       "x": 37.0,
+       "y": 61.0,
+       "s": 9,
+       "t": "Nombre",
+       "f": "dancing",
+       "w": 34
+      },
+      {
+       "x": 103.0,
+       "y": 61.0,
+       "s": 9,
+       "t": "Nombre",
+       "f": "dancing",
+       "w": 34
+      },
+      {
+       "x": 169.0,
+       "y": 61.0,
+       "s": 9,
+       "t": "Nombre",
+       "f": "dancing",
+       "w": 34
+      },
+      {
+       "x": 235.0,
+       "y": 61.0,
+       "s": 9,
+       "t": "Nombre",
+       "f": "dancing",
+       "w": 34
+      }
+     ]
     },
     {
      "f": "08-libro-firmas.svg",
      "n": "Tapa de libro de firmas",
-     "d": "Tapa de 160×200 mm con corona y «&» (iniciales a los lados) y hueco para la fecha; dos agujeros para anillas",
+     "d": "Tapa de 160×200 mm con corona, iniciales y fecha (tócalas para cambiarlas); dos agujeros para anillas",
      "w": 164.0,
-     "h": 204.0
+     "h": 204.0,
+     "tx": [
+      {
+       "x": 66.0,
+       "y": 94.0,
+       "s": 24,
+       "t": "L",
+       "f": "greatvibes",
+       "w": 24
+      },
+      {
+       "x": 114.0,
+       "y": 94.0,
+       "s": 24,
+       "t": "M",
+       "f": "greatvibes",
+       "w": 24
+      },
+      {
+       "x": 90.0,
+       "y": 169.0,
+       "s": 12,
+       "t": "12 · 06 · 2027",
+       "f": "playfair",
+       "w": 104
+      }
+     ]
     },
     {
      "f": "09-servilleteros.svg",
      "n": "Servilleteros",
-     "d": "4 servilleteros planos de 64×46 mm: la servilleta pasa por el hueco; nombre sobre la línea",
+     "d": "4 servilleteros planos de 64×46 mm: la servilleta pasa por el hueco; toca el nombre para cambiarlo",
      "w": 284.0,
-     "h": 50.0
+     "h": 50.0,
+     "tx": [
+      {
+       "x": 34.0,
+       "y": 40.5,
+       "s": 7,
+       "t": "Nombre",
+       "f": "dancing",
+       "w": 36
+      },
+      {
+       "x": 106.0,
+       "y": 40.5,
+       "s": 7,
+       "t": "Nombre",
+       "f": "dancing",
+       "w": 36
+      },
+      {
+       "x": 178.0,
+       "y": 40.5,
+       "s": 7,
+       "t": "Nombre",
+       "f": "dancing",
+       "w": 36
+      },
+      {
+       "x": 250.0,
+       "y": 40.5,
+       "s": 7,
+       "t": "Nombre",
+       "f": "dancing",
+       "w": 36
+      }
+     ]
     }
    ],
    "cover": "03-mesero.svg"
@@ -1116,16 +1320,36 @@
     {
      "f": "05-placa-corona.svg",
      "n": "Placa con corona",
-     "d": "Placa de puerta de 170×110 mm con corona; pon el nombre con Texto",
+     "d": "Placa de puerta de 170×110 mm con corona y el nombre (tócalo para cambiarlo)",
      "w": 174.0,
-     "h": 115.5
+     "h": 115.5,
+     "tx": [
+      {
+       "x": 87.0,
+       "y": 78.5,
+       "s": 24,
+       "t": "Lucía",
+       "f": "dancing",
+       "w": 110
+      }
+     ]
     },
     {
      "f": "06-placa-arcoiris.svg",
      "n": "Placa arcoíris",
-     "d": "Arcoíris de 170 mm con franja para el nombre (para pintar cada arco de un color)",
+     "d": "Arcoíris de 170 mm con el nombre en la franja (para pintar cada arco de un color)",
      "w": 174.0,
-     "h": 118.0
+     "h": 118.0,
+     "tx": [
+      {
+       "x": 87.0,
+       "y": 97.0,
+       "s": 16,
+       "t": "Mario",
+       "f": "dancing",
+       "w": 140
+      }
+     ]
     },
     {
      "f": "07-caja-diente.svg",
@@ -1198,9 +1422,27 @@
     {
      "f": "05-placa-puerta.svg",
      "n": "Placa de puerta",
-     "d": "Placa de 200×60 mm con dos agujeros para tornillo; nombre y cargo con Texto",
+     "d": "Placa de 200×60 mm con dos agujeros para tornillo; toca el nombre y el cargo para cambiarlos",
      "w": 204.0,
-     "h": 64.0
+     "h": 64.0,
+     "tx": [
+      {
+       "x": 102.0,
+       "y": 28.0,
+       "s": 13,
+       "t": "Nombre Apellido",
+       "f": "playfair",
+       "w": 150
+      },
+      {
+       "x": 102.0,
+       "y": 45.0,
+       "s": 7,
+       "t": "Cargo o departamento",
+       "f": "lato",
+       "w": 120
+      }
+     ]
     },
     {
      "f": "06-reservado.svg",
@@ -1225,9 +1467,91 @@
     {
      "f": "08-llaveros-logo.svg",
      "n": "Llaveros con logo",
-     "d": "10 llaveros de 44×58 mm con círculo para el logo y línea para el nombre o la web",
+     "d": "10 llaveros de 44×58 mm con círculo para el logo y el nombre o la web debajo",
      "w": 256.0,
-     "h": 128.0
+     "h": 128.0,
+     "tx": [
+      {
+       "x": 24.0,
+       "y": 54.0,
+       "s": 5,
+       "t": "minegocio.es",
+       "f": "lato",
+       "w": 32
+      },
+      {
+       "x": 76.0,
+       "y": 54.0,
+       "s": 5,
+       "t": "minegocio.es",
+       "f": "lato",
+       "w": 32
+      },
+      {
+       "x": 128.0,
+       "y": 54.0,
+       "s": 5,
+       "t": "minegocio.es",
+       "f": "lato",
+       "w": 32
+      },
+      {
+       "x": 180.0,
+       "y": 54.0,
+       "s": 5,
+       "t": "minegocio.es",
+       "f": "lato",
+       "w": 32
+      },
+      {
+       "x": 232.0,
+       "y": 54.0,
+       "s": 5,
+       "t": "minegocio.es",
+       "f": "lato",
+       "w": 32
+      },
+      {
+       "x": 24.0,
+       "y": 120.0,
+       "s": 5,
+       "t": "minegocio.es",
+       "f": "lato",
+       "w": 32
+      },
+      {
+       "x": 76.0,
+       "y": 120.0,
+       "s": 5,
+       "t": "minegocio.es",
+       "f": "lato",
+       "w": 32
+      },
+      {
+       "x": 128.0,
+       "y": 120.0,
+       "s": 5,
+       "t": "minegocio.es",
+       "f": "lato",
+       "w": 32
+      },
+      {
+       "x": 180.0,
+       "y": 120.0,
+       "s": 5,
+       "t": "minegocio.es",
+       "f": "lato",
+       "w": 32
+      },
+      {
+       "x": 232.0,
+       "y": 120.0,
+       "s": 5,
+       "t": "minegocio.es",
+       "f": "lato",
+       "w": 32
+      }
+     ]
     },
     {
      "f": "09-posavasos-logo.svg",
@@ -1270,16 +1594,276 @@
     {
      "f": "04-etiquetas-macetas.svg",
      "n": "Etiquetas para macetas",
-     "d": "10 etiquetas de 50×86 mm para colgar de las macetas: planta y fecha de siembra en las líneas",
+     "d": "10 etiquetas de 50×86 mm para colgar de las macetas con la planta y la fecha (tócalas para cambiarlas)",
      "w": 282.0,
-     "h": 190.0
+     "h": 190.0,
+     "tx": [
+      {
+       "x": 29.0,
+       "y": 54.0,
+       "s": 8,
+       "t": "Tomate",
+       "f": "dancing",
+       "w": 40
+      },
+      {
+       "x": 29.0,
+       "y": 70.0,
+       "s": 5,
+       "t": "Marzo 2027",
+       "f": "lato",
+       "w": 38
+      },
+      {
+       "x": 85.0,
+       "y": 54.0,
+       "s": 8,
+       "t": "Pimiento",
+       "f": "dancing",
+       "w": 40
+      },
+      {
+       "x": 85.0,
+       "y": 70.0,
+       "s": 5,
+       "t": "Marzo 2027",
+       "f": "lato",
+       "w": 38
+      },
+      {
+       "x": 141.0,
+       "y": 54.0,
+       "s": 8,
+       "t": "Lechuga",
+       "f": "dancing",
+       "w": 40
+      },
+      {
+       "x": 141.0,
+       "y": 70.0,
+       "s": 5,
+       "t": "Marzo 2027",
+       "f": "lato",
+       "w": 38
+      },
+      {
+       "x": 197.0,
+       "y": 54.0,
+       "s": 8,
+       "t": "Fresa",
+       "f": "dancing",
+       "w": 40
+      },
+      {
+       "x": 197.0,
+       "y": 70.0,
+       "s": 5,
+       "t": "Marzo 2027",
+       "f": "lato",
+       "w": 38
+      },
+      {
+       "x": 253.0,
+       "y": 54.0,
+       "s": 8,
+       "t": "Albahaca",
+       "f": "dancing",
+       "w": 40
+      },
+      {
+       "x": 253.0,
+       "y": 70.0,
+       "s": 5,
+       "t": "Marzo 2027",
+       "f": "lato",
+       "w": 38
+      },
+      {
+       "x": 29.0,
+       "y": 150.0,
+       "s": 8,
+       "t": "Menta",
+       "f": "dancing",
+       "w": 40
+      },
+      {
+       "x": 29.0,
+       "y": 166.0,
+       "s": 5,
+       "t": "Marzo 2027",
+       "f": "lato",
+       "w": 38
+      },
+      {
+       "x": 85.0,
+       "y": 150.0,
+       "s": 8,
+       "t": "Romero",
+       "f": "dancing",
+       "w": 40
+      },
+      {
+       "x": 85.0,
+       "y": 166.0,
+       "s": 5,
+       "t": "Marzo 2027",
+       "f": "lato",
+       "w": 38
+      },
+      {
+       "x": 141.0,
+       "y": 150.0,
+       "s": 8,
+       "t": "Perejil",
+       "f": "dancing",
+       "w": 40
+      },
+      {
+       "x": 141.0,
+       "y": 166.0,
+       "s": 5,
+       "t": "Marzo 2027",
+       "f": "lato",
+       "w": 38
+      },
+      {
+       "x": 197.0,
+       "y": 150.0,
+       "s": 8,
+       "t": "Pepino",
+       "f": "dancing",
+       "w": 40
+      },
+      {
+       "x": 197.0,
+       "y": 166.0,
+       "s": 5,
+       "t": "Marzo 2027",
+       "f": "lato",
+       "w": 38
+      },
+      {
+       "x": 253.0,
+       "y": 150.0,
+       "s": 8,
+       "t": "Calabacín",
+       "f": "dancing",
+       "w": 40
+      },
+      {
+       "x": 253.0,
+       "y": 166.0,
+       "s": 5,
+       "t": "Marzo 2027",
+       "f": "lato",
+       "w": 38
+      }
+     ]
     },
     {
      "f": "05-etiquetas-semillas.svg",
      "n": "Tapas para tarros de semillas",
-     "d": "12 discos festoneados de 52 mm para las tapas de los tarros de semillas (nombre en la línea)",
+     "d": "12 discos festoneados de 52 mm para las tapas de los tarros de semillas, con el nombre (tócalo para cambiarlo)",
      "w": 269.9,
-     "h": 184.0
+     "h": 184.0,
+     "tx": [
+      {
+       "x": 29.95,
+       "y": 34.99,
+       "s": 7,
+       "t": "Tomate",
+       "f": "dancing",
+       "w": 38
+      },
+      {
+       "x": 99.95,
+       "y": 34.99,
+       "s": 7,
+       "t": "Pimiento",
+       "f": "dancing",
+       "w": 38
+      },
+      {
+       "x": 169.95,
+       "y": 34.99,
+       "s": 7,
+       "t": "Lechuga",
+       "f": "dancing",
+       "w": 38
+      },
+      {
+       "x": 239.95,
+       "y": 34.99,
+       "s": 7,
+       "t": "Calabaza",
+       "f": "dancing",
+       "w": 38
+      },
+      {
+       "x": 29.95,
+       "y": 96.99,
+       "s": 7,
+       "t": "Judía",
+       "f": "dancing",
+       "w": 38
+      },
+      {
+       "x": 99.95,
+       "y": 96.99,
+       "s": 7,
+       "t": "Guisante",
+       "f": "dancing",
+       "w": 38
+      },
+      {
+       "x": 169.95,
+       "y": 96.99,
+       "s": 7,
+       "t": "Zanahoria",
+       "f": "dancing",
+       "w": 38
+      },
+      {
+       "x": 239.95,
+       "y": 96.99,
+       "s": 7,
+       "t": "Rábano",
+       "f": "dancing",
+       "w": 38
+      },
+      {
+       "x": 29.95,
+       "y": 158.99,
+       "s": 7,
+       "t": "Albahaca",
+       "f": "dancing",
+       "w": 38
+      },
+      {
+       "x": 99.95,
+       "y": 158.99,
+       "s": 7,
+       "t": "Perejil",
+       "f": "dancing",
+       "w": 38
+      },
+      {
+       "x": 169.95,
+       "y": 158.99,
+       "s": 7,
+       "t": "Cilantro",
+       "f": "dancing",
+       "w": 38
+      },
+      {
+       "x": 239.95,
+       "y": 158.99,
+       "s": 7,
+       "t": "Girasol",
+       "f": "dancing",
+       "w": 38
+      }
+     ]
     }
    ],
    "cover": "03-cartel-huerto.svg"

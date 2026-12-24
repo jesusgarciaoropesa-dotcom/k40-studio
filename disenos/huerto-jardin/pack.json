@@ -29,16 +29,276 @@
   {
    "f": "04-etiquetas-macetas.svg",
    "n": "Etiquetas para macetas",
-   "d": "10 etiquetas de 50×86 mm para colgar de las macetas: planta y fecha de siembra en las líneas",
+   "d": "10 etiquetas de 50×86 mm para colgar de las macetas con la planta y la fecha (tócalas para cambiarlas)",
    "w": 282.0,
-   "h": 190.0
+   "h": 190.0,
+   "tx": [
+    {
+     "x": 29.0,
+     "y": 54.0,
+     "s": 8,
+     "t": "Tomate",
+     "f": "dancing",
+     "w": 40
+    },
+    {
+     "x": 29.0,
+     "y": 70.0,
+     "s": 5,
+     "t": "Marzo 2027",
+     "f": "lato",
+     "w": 38
+    },
+    {
+     "x": 85.0,
+     "y": 54.0,
+     "s": 8,
+     "t": "Pimiento",
+     "f": "dancing",
+     "w": 40
+    },
+    {
+     "x": 85.0,
+     "y": 70.0,
+     "s": 5,
+     "t": "Marzo 2027",
+     "f": "lato",
+     "w": 38
+    },
+    {
+     "x": 141.0,
+     "y": 54.0,
+     "s": 8,
+     "t": "Lechuga",
+     "f": "dancing",
+     "w": 40
+    },
+    {
+     "x": 141.0,
+     "y": 70.0,
+     "s": 5,
+     "t": "Marzo 2027",
+     "f": "lato",
+     "w": 38
+    },
+    {
+     "x": 197.0,
+     "y": 54.0,
+     "s": 8,
+     "t": "Fresa",
+     "f": "dancing",
+     "w": 40
+    },
+    {
+     "x": 197.0,
+     "y": 70.0,
+     "s": 5,
+     "t": "Marzo 2027",
+     "f": "lato",
+     "w": 38
+    },
+    {
+     "x": 253.0,
+     "y": 54.0,
+     "s": 8,
+     "t": "Albahaca",
+     "f": "dancing",
+     "w": 40
+    },
+    {
+     "x": 253.0,
+     "y": 70.0,
+     "s": 5,
+     "t": "Marzo 2027",
+     "f": "lato",
+     "w": 38
+    },
+    {
+     "x": 29.0,
+     "y": 150.0,
+     "s": 8,
+     "t": "Menta",
+     "f": "dancing",
+     "w": 40
+    },
+    {
+     "x": 29.0,
+     "y": 166.0,
+     "s": 5,
+     "t": "Marzo 2027",
+     "f": "lato",
+     "w": 38
+    },
+    {
+     "x": 85.0,
+     "y": 150.0,
+     "s": 8,
+     "t": "Romero",
+     "f": "dancing",
+     "w": 40
+    },
+    {
+     "x": 85.0,
+     "y": 166.0,
+     "s": 5,
+     "t": "Marzo 2027",
+     "f": "lato",
+     "w": 38
+    },
+    {
+     "x": 141.0,
+     "y": 150.0,
+     "s": 8,
+     "t": "Perejil",
+     "f": "dancing",
+     "w": 40
+    },
+    {
+     "x": 141.0,
+     "y": 166.0,
+     "s": 5,
+     "t": "Marzo 2027",
+     "f": "lato",
+     "w": 38
+    },
+    {
+     "x": 197.0,
+     "y": 150.0,
+     "s": 8,
+     "t": "Pepino",
+     "f": "dancing",
+     "w": 40
+    },
+    {
+     "x": 197.0,
+     "y": 166.0,
+     "s": 5,
+     "t": "Marzo 2027",
+     "f": "lato",
+     "w": 38
+    },
+    {
+     "x": 253.0,
+     "y": 150.0,
+     "s": 8,
+     "t": "Calabacín",
+     "f": "dancing",
+     "w": 40
+    },
+    {
+     "x": 253.0,
+     "y": 166.0,
+     "s": 5,
+     "t": "Marzo 2027",
+     "f": "lato",
+     "w": 38
+    }
+   ]
   },
   {
    "f": "05-etiquetas-semillas.svg",
    "n": "Tapas para tarros de semillas",
-   "d": "12 discos festoneados de 52 mm para las tapas de los tarros de semillas (nombre en la línea)",
+   "d": "12 discos festoneados de 52 mm para las tapas de los tarros de semillas, con el nombre (tócalo para cambiarlo)",
    "w": 269.9,
-   "h": 184.0
+   "h": 184.0,
+   "tx": [
+    {
+     "x": 29.95,
+     "y": 34.99,
+     "s": 7,
+     "t": "Tomate",
+     "f": "dancing",
+     "w": 38
+    },
+    {
+     "x": 99.95,
+     "y": 34.99,
+     "s": 7,
+     "t": "Pimiento",
+     "f": "dancing",
+     "w": 38
+    },
+    {
+     "x": 169.95,
+     "y": 34.99,
+     "s": 7,
+     "t": "Lechuga",
+     "f": "dancing",
+     "w": 38
+    },
+    {
+     "x": 239.95,
+     "y": 34.99,
+     "s": 7,
+     "t": "Calabaza",
+     "f": "dancing",
+     "w": 38
+    },
+    {
+     "x": 29.95,
+     "y": 96.99,
+     "s": 7,
+     "t": "Judía",
+     "f": "dancing",
+     "w": 38
+    },
+    {
+     "x": 99.95,
+     "y": 96.99,
+     "s": 7,
+     "t": "Guisante",
+     "f": "dancing",
+     "w": 38
+    },
+    {
+     "x": 169.95,
+     "y": 96.99,
+     "s": 7,
+     "t": "Zanahoria",
+     "f": "dancing",
+     "w": 38
+    },
+    {
+     "x": 239.95,
+     "y": 96.99,
+     "s": 7,
+     "t": "Rábano",
+     "f": "dancing",
+     "w": 38
+    },
+    {
+     "x": 29.95,
+     "y": 158.99,
+     "s": 7,
+     "t": "Albahaca",
+     "f": "dancing",
+     "w": 38
+    },
+    {
+     "x": 99.95,
+     "y": 158.99,
+     "s": 7,
+     "t": "Perejil",
+     "f": "dancing",
+     "w": 38
+    },
+    {
+     "x": 169.95,
+     "y": 158.99,
+     "s": 7,
+     "t": "Cilantro",
+     "f": "dancing",
+     "w": 38
+    },
+    {
+     "x": 239.95,
+     "y": 158.99,
+     "s": 7,
+     "t": "Girasol",
+     "f": "dancing",
+     "w": 38
+    }
+   ]
   }
  ],
  "cover": "03-cartel-huerto.svg"

@@ -35,7 +35,7 @@ for i, (txt, fuente) in enumerate((("Abierto", "pinyon"), ("Cerrado", "pinyon"))
 P.add("04-abierto-cerrado", "Abierto / Cerrado", body, "Dos placas de 180×70 mm para pegar espalda con espalda y colgar en la puerta con un cordón")
 # 5. Placa de puerta
 pp = rrect(0, 0, 200, 60, 6).difference(Point(10, 30).buffer(2, 24)).difference(Point(190, 30).buffer(2, 24))
-P.add("05-placa-puerta", "Placa de puerta", cut(pp) + lines_of(rrect(18, 6, 182, 54, 4)) + line([(30, 40), (170, 40)]), "Placa de 200×60 mm con dos agujeros para tornillo; nombre y cargo con Texto")
+P.add("05-placa-puerta", "Placa de puerta", cut(pp) + lines_of(rrect(18, 6, 182, 54, 4)), "Placa de 200×60 mm con dos agujeros para tornillo; toca el nombre y el cargo para cambiarlos", textos=[(100, 26, 13, "Nombre Apellido", "playfair", 150), (100, 43, 7, "Cargo o departamento", "lato", 120)])
 # 6. Reservado
 r = Polygon([(0, 70), (10, 0), (110, 0), (120, 70)]).buffer(3, 8).intersection(box(-5, -5, 125, 70))
 de_pie(P, "06-reservado", "Cartel «Reservado»", r, 70, "Cartel de mesa «Reservado» de 120 mm de pie", "", txt_lineas("Reservado", "greatvibes", 60, 40, 18))
@@ -47,8 +47,8 @@ body = ""
 for i in range(10):
     x, y = (i % 5) * 52, (i // 5) * 66
     g = rrect(x, y + 8, x + 44, y + 58, 10).union(Point(x + 22, y + 8).buffer(8, 32)).difference(Point(x + 22, y + 5).buffer(2.4, 24))
-    body += cut(g) + lines_of(Point(x + 22, y + 34).buffer(14, 48)) + line([(x + 8, y + 52), (x + 36, y + 52)])
-P.add("08-llaveros-logo", "Llaveros con logo", body, "10 llaveros de 44×58 mm con círculo para el logo y línea para el nombre o la web")
+    body += cut(g) + lines_of(Point(x + 22, y + 34).buffer(14, 48))
+P.add("08-llaveros-logo", "Llaveros con logo", body, "10 llaveros de 44×58 mm con círculo para el logo y el nombre o la web debajo", textos=[((i % 5) * 52 + 22, (i // 5) * 66 + 52, 5, "minegocio.es", "lato", 32) for i in range(10)])
 # 9. Posavasos con logo
 body = ""
 for i in range(6):

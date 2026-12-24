@@ -23,12 +23,12 @@ body = ""
 for i in range(10):
     x, y = (i % 5) * 56, (i // 5) * 96
     g = Polygon([(x + 10, y), (x + 40, y), (x + 50, y + 14), (x + 50, y + 86), (x, y + 86), (x, y + 14)]).buffer(2, 8).difference(Point(x + 25, y + 10).buffer(2.5, 24))
-    body += cut(g) + line([(x + 8, y + 50), (x + 42, y + 50)]) + line([(x + 8, y + 64), (x + 42, y + 64)]) + fill(rama([(x + 12, y + 30), (x + 38, y + 30)], .5, 4, 4, 1.8))
-P.add("04-etiquetas-macetas", "Etiquetas para macetas", body, "10 etiquetas de 50×86 mm para colgar de las macetas: planta y fecha de siembra en las líneas")
+    body += cut(g) + fill(rama([(x + 12, y + 30), (x + 38, y + 30)], .5, 4, 4, 1.8))
+P.add("04-etiquetas-macetas", "Etiquetas para macetas", body, "10 etiquetas de 50×86 mm para colgar de las macetas con la planta y la fecha (tócalas para cambiarlas)", textos=[t for i, pl in enumerate(["Tomate", "Pimiento", "Lechuga", "Fresa", "Albahaca", "Menta", "Romero", "Perejil", "Pepino", "Calabacín"]) for t in (((i % 5) * 56 + 25, (i // 5) * 96 + 50, 8, pl, "dancing", 40), ((i % 5) * 56 + 25, (i // 5) * 96 + 66, 5, "Marzo 2027", "lato", 38))])
 body = ""
 for i in range(12):
     x, y = (i % 4) * 70, (i // 4) * 62
     g = festoneado(Point(x + 32, y + 28).buffer(26, 64), 2)
-    body += cut(g) + fill(hoja(x + 20, y + 16, 9, 4, -30)) + fill(hoja(x + 44, y + 16, 9, 4, 210)) + line([(x + 14, y + 34), (x + 50, y + 34)])
-P.add("05-etiquetas-semillas", "Tapas para tarros de semillas", body, "12 discos festoneados de 52 mm para las tapas de los tarros de semillas (nombre en la línea)")
+    body += cut(g) + fill(hoja(x + 20, y + 16, 9, 4, -30)) + fill(hoja(x + 44, y + 16, 9, 4, 210)) 
+P.add("05-etiquetas-semillas", "Tapas para tarros de semillas", body, "12 discos festoneados de 52 mm para las tapas de los tarros de semillas, con el nombre (tócalo para cambiarlo)", textos=[((i % 4) * 70 + 32, (i // 4) * 62 + 33, 7, n, "dancing", 38) for i, n in enumerate(["Tomate", "Pimiento", "Lechuga", "Calabaza", "Judía", "Guisante", "Zanahoria", "Rábano", "Albahaca", "Perejil", "Cilantro", "Girasol"])])
 P.guardar("03-cartel-huerto.svg")

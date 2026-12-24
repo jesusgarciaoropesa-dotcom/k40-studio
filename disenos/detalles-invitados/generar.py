@@ -83,18 +83,18 @@ body = ""
 for i in range(8):
     x, y = (i % 4) * 66, (i // 4) * 40
     g = rrect(x, y, x + 60, y + 32, 6).union(Point(x + 6, y + 16).buffer(7, 32)).difference(Point(x + 4, y + 16).buffer(2, 24))
-    body += cut(g) + line([(x + 16, y + 21), (x + 54, y + 21)]) + fill(corazon(x + 50, y + 9, 3))
-P.add("07-llavero-marcasitios", "Llaveros marcasitios", body, "8 llaveros de 66×32 mm que sirven de marcasitios: nombre sobre la línea y luego se lo llevan")
+    body += cut(g) + fill(corazon(x + 50, y + 9, 3))
+P.add("07-llavero-marcasitios", "Llaveros marcasitios", body, "8 llaveros de 66×32 mm que sirven de marcasitios: toca cada nombre para cambiarlo", textos=[((i % 4) * 66 + 34, (i // 4) * 40 + 19, 9, "Nombre", "dancing", 34) for i in range(8)])
 # 8. Tapa de libro de firmas
 lt = rrect(0, 0, 160, 200, 8)
 body = cut(lt.difference(Point(14, 50).buffer(3, 24)).difference(Point(14, 150).buffer(3, 24))) + fill(corona_hojas(88, 90, 46, 15, 9, 4, 50)) + fill(texto("&", "greatvibes", 88, 100, 22))
 body += lines_of(rrect(30, 150, 146, 184, 6))
-P.add("08-libro-firmas", "Tapa de libro de firmas", body, "Tapa de 160×200 mm con corona y «&» (iniciales a los lados) y hueco para la fecha; dos agujeros para anillas")
+P.add("08-libro-firmas", "Tapa de libro de firmas", body, "Tapa de 160×200 mm con corona, iniciales y fecha (tócalas para cambiarlas); dos agujeros para anillas", textos=[(64, 92, 24, "L", "greatvibes", 24), (112, 92, 24, "M", "greatvibes", 24), (88, 167, 12, "12 · 06 · 2027", "playfair", 104)])
 # 9. Servilleteros
 body = ""
 for i in range(4):
     x = i * 72
     g = rrect(x, 0, x + 64, 46, 10).difference(rrect(x + 10, 14, x + 54, 32, 9))
-    body += cut(g) + fill(rama(bezier((x + 12, 9), (x + 32, 5), (x + 52, 9)), .6, 5, 4, 1.8)) + line([(x + 14, 39), (x + 50, 39)])
-P.add("09-servilleteros", "Servilleteros", body, "4 servilleteros planos de 64×46 mm: la servilleta pasa por el hueco; nombre sobre la línea")
+    body += cut(g) + fill(rama(bezier((x + 12, 9), (x + 32, 5), (x + 52, 9)), .6, 5, 4, 1.8))
+P.add("09-servilleteros", "Servilleteros", body, "4 servilleteros planos de 64×46 mm: la servilleta pasa por el hueco; toca el nombre para cambiarlo", textos=[(i * 72 + 32, 38.5, 7, "Nombre", "dancing", 36) for i in range(4)])
 P.guardar("03-mesero.svg")
